@@ -1,41 +1,221 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"runtime"
 	"time"
 
+	"github.com/aki-colt/lightstack/internal/client"
 	"github.com/aki-colt/lightstack/internal/wire"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-func (x *screen) save(at int64, back bool) {
-	if x.busy {
+// Each view owns one serial queue. Only the UI thread touches its state.
+// A later position replaces an unsent save, never a request to leave.
+type progress struct {
+	item                    string
+	epoch, seq              int64
+	pending                 wire.Command
+	busy, returning, closed bool
+	failed                  error
+	seeking                 *seekWait
+	send                    func(wire.Command, func(wire.Reply, error))
+	leave                   func()
+	show                    func(wire.Command, wire.Reply)
+	status                  func(error)
+}
+
+func (q *progress) save(at int64) {
+	if q.seeking != nil || at < 0 {
 		return
 	}
-	x.entry.Seq++
-	c := wire.Command{Op: "save", Item: x.current.ID, Epoch: x.entry.Epoch, Seq: x.entry.Seq, Position: at}
-	x.send(c, func(wire.Reply) {
-		if back {
-			x.refresh()
-		} else {
-			x.notice.Set("进度已同步")
-		}
-	})
+	q.pending = wire.Command{Op: "save", Item: q.item, Position: at, Epoch: q.epoch}
+	q.flush()
 }
-func (x *screen) reader() {
-	pos, text := ui.NewSignal(x.entry.Position), ui.NewSignal(x.entry.Text)
-	line(func() { button("返回", x.refresh); heading(x.current.Title) })
-	move := func(delta int64) {
-		n := pos.Peek() + delta
-		if n < 0 || n >= x.current.Pages {
+
+func (q *progress) requestPage(n int64) {
+	q.pending = wire.Command{Op: "page", Item: q.item, Position: n}
+	q.flush()
+}
+
+func (q *progress) back() {
+	q.returning = true
+	q.flush()
+}
+
+func (q *progress) discard() {
+	if !q.closed {
+		q.closed = true
+		q.leave()
+	}
+}
+
+func (q *progress) canRetry() bool {
+	return q.failed != nil && !errors.Is(q.failed, client.ErrConflict) && q.seeking == nil && q.pending.Op != ""
+}
+
+func (q *progress) retry() {
+	if !q.canRetry() {
+		return
+	}
+	q.failed = nil
+	q.flush()
+}
+
+func (q *progress) flush() {
+	if q.closed || q.busy || q.failed != nil || q.seeking != nil {
+		return
+	}
+	c := q.pending
+	if c.Op == "" {
+		if q.returning {
+			q.discard()
+		}
+		return
+	}
+	if c.Op == "save" {
+		q.seq++
+		c.Seq = q.seq
+	}
+	q.pending = wire.Command{}
+	q.busy = true
+	q.send(c, func(r wire.Reply, err error) {
+		if q.closed {
 			return
 		}
-		x.send(wire.Command{Op: "page", Item: x.current.ID, Position: n}, func(r wire.Reply) {
-			pos.Set(n)
-			text.Set(r.Text)
-			x.save(n, false)
-		})
+		q.busy = false
+		if err != nil {
+			if q.pending.Op == "" && q.seeking == nil {
+				q.pending = c
+			}
+			q.failed = err
+			q.status(err)
+			return
+		}
+		if c.Op == "page" && q.pending.Op == "" {
+			q.show(c, r)
+			q.save(c.Position)
+			return
+		}
+		if c.Op == "save" && q.failed == nil && q.seeking == nil && q.pending.Op == "" {
+			q.status(nil)
+		}
+		q.flush()
+	})
+}
+
+type seekWait struct {
+	from, target     int64
+	settle, deadline time.Time
+	matched          bool
+}
+
+var errSeek = errors.New("无法确认跳转位置，未保存本次进度")
+
+func (q *progress) beginSeek(from, target int64, now time.Time) {
+	q.pending = wire.Command{}
+	q.seeking = &seekWait{from: from, target: target, settle: now.Add(150 * time.Millisecond), deadline: now.Add(8 * time.Second)}
+}
+
+// Some engines briefly echo the requested time before reporting the old
+// frame. Wait for consecutive samples near the target and save the reading.
+func (q *progress) observe(at int64, ready bool, now time.Time) {
+	w := q.seeking
+	if w == nil || q.closed || q.failed != nil {
+		return
+	}
+	if !now.Before(w.deadline) {
+		q.failed = errSeek
+		q.status(errSeek)
+		return
+	}
+	ok := ready && !now.Before(w.settle) && at >= 0 && at >= w.target-750 && at <= w.target+750 && (w.target == w.from || at != w.from)
+	if !ok || !w.matched {
+		w.matched = ok
+		return
+	}
+	q.seeking = nil
+	q.save(at)
+}
+
+func (x *screen) newProgress() *progress {
+	ctx, cancel := context.WithCancel(context.Background())
+	failure := ui.NewSignal("")
+	q := &progress{item: x.current.ID, epoch: x.entry.Epoch, seq: x.entry.Seq}
+	q.leave = func() {
+		x.notice.Set("")
+		x.page.Set("library")
+	}
+	q.status = func(err error) {
+		if err != nil {
+			x.notice.Set("")
+			failure.Set(err.Error())
+		} else {
+			failure.Set("")
+			x.notice.Set("进度已同步")
+		}
+	}
+	api := x.api
+	q.send = func(c wire.Command, done func(wire.Reply, error)) {
+		failure.Set("")
+		if c.Op == "save" {
+			x.notice.Set("正在保存进度…")
+		} else {
+			x.notice.Set("正在载入页面…")
+		}
+		go func() {
+			run, stop := context.WithTimeout(ctx, 20*time.Second)
+			defer stop()
+			r, err := api.Run(run, c)
+			x.context.Post(func() {
+				if q.closed {
+					return
+				}
+				if errors.Is(err, client.ErrLogin) {
+					q.closed = true
+					x.data = wire.Reply{}
+					x.entry = wire.Reply{}
+					x.current = wire.Item{}
+					x.tab = ""
+					x.page.Set("login")
+					x.notice.Set(err.Error())
+					return
+				}
+				done(r, err)
+			})
+		}()
+	}
+	ui.OnCleanup(func() { q.closed = true; cancel() })
+	ui.Dynamic(func() {
+		if msg := failure.Get(); msg != "" {
+			line(func() {
+				note(msg)
+				if q.canRetry() {
+					button("重试", q.retry)
+				}
+				button("放弃保存并返回", q.discard)
+			})
+		}
+	})
+	return q
+}
+
+func (x *screen) reader() {
+	pos, text := ui.NewSignal(x.entry.Position), ui.NewSignal(x.entry.Text)
+	q := x.newProgress()
+	q.show = func(c wire.Command, r wire.Reply) { pos.Set(c.Position); text.Set(r.Text) }
+	line(func() { button("返回", q.back); heading(x.current.Title) })
+	next := x.entry.Position
+	move := func(delta int64) {
+		n := next + delta
+		if n < 0 || n >= x.current.Pages || q.returning || q.failed != nil {
+			return
+		}
+		next = n
+		q.requestPage(n)
 	}
 	ui.Column().Style(full, s.Background(white), s.Padding(22), s.Gap(16)).Children(func() {
 		ui.Text(func() string { return text.Get() }).Style(full, s.TextColor(ink), s.FontSize(18), s.LineHeight(1.7)).Selectable()
@@ -47,9 +227,31 @@ func (x *screen) reader() {
 	})
 }
 func timestamp(ms int64) string { return fmt.Sprintf("%02d:%02d", ms/60000, ms/1000%60) }
+
+// Media Foundation may report buffering continuously while the clock advances.
+// The seek still requires two settled position samples near its target.
+func decoderReady(platform string, ready, buffering bool) bool {
+	return ready && (!buffering || platform == "windows")
+}
+
 func (x *screen) player() {
-	line(func() { button("返回", x.refresh); heading(x.current.Title) })
+	q := x.newProgress()
 	p, stop, e := x.movie(x.current.ID)
+	ready := false
+	back := func() {
+		if q.returning || q.failed != nil {
+			return
+		}
+		if ready && p.Err() == nil {
+			p.Pause()
+			q.save(p.Position().Milliseconds())
+		}
+		if q.seeking != nil {
+			x.notice.Set("正在确认跳转位置…")
+		}
+		q.back()
+	}
+	line(func() { button("返回", back); heading(x.current.Title) })
 	if e != nil {
 		note("播放器不可用，请检查运行环境。")
 		return
@@ -57,7 +259,6 @@ func (x *screen) player() {
 	clock := ui.NewSignal(int64(0))
 	comments := ui.NewSignal(true)
 	subs := ui.NewSignal(true)
-	ready := false
 	closed := false
 	var cancel func()
 	ui.OnCleanup(func() {
@@ -97,22 +298,30 @@ func (x *screen) player() {
 		})
 	})
 	seek := func(by int64) {
-		if !ready {
+		if !ready || q.returning || q.failed != nil {
 			return
 		}
-		at := max(0, p.Position().Milliseconds()+by)
+		from := p.Position().Milliseconds()
+		base := from
+		if q.seeking != nil {
+			base = q.seeking.target
+		}
+		at := max(0, base+by)
 		if d := p.Duration().Milliseconds(); d > 0 {
 			at = min(d, at)
 		}
+		q.beginSeek(from, at, time.Now())
 		p.Seek(time.Duration(at) * time.Millisecond)
-		x.save(at, false)
 	}
 	line(func() {
 		primary("播放 / 暂停", func() {
+			if q.returning || q.failed != nil {
+				return
+			}
 			if p.Playing() {
 				p.Pause()
 				if ready {
-					x.save(p.Position().Milliseconds(), false)
+					q.save(p.Position().Milliseconds())
 				}
 			} else {
 				p.Play()
@@ -129,38 +338,43 @@ func (x *screen) player() {
 		}
 	})
 	line(func() {
-		button("保存并返回", func() {
-			if ready {
-				p.Pause()
-				x.save(p.Position().Milliseconds(), true)
-			} else {
-				x.refresh()
-			}
-		})
+		button("保存并返回", back)
 	})
 	last := time.Now()
 	var tick func()
 	tick = func() {
-		if closed {
+		if closed || q.closed {
 			return
 		}
 		if p.Err() != nil {
-			x.notice.Set("无法播放，请检查权限、网络或编码。")
+			if q.failed == nil {
+				q.pending = wire.Command{}
+				q.failed = errors.New("无法播放，请检查权限、网络或编码。")
+				q.status(q.failed)
+			}
 			return
 		}
 		if !ready && p.Ready() {
 			ready = true
 			if x.entry.Position > 0 {
-				p.Seek(time.Duration(x.entry.Position) * time.Millisecond)
+				at := x.entry.Position
+				if d := p.Duration().Milliseconds(); d > 0 {
+					at = min(at, d)
+				}
+				q.beginSeek(p.Position().Milliseconds(), at, time.Now())
+				p.Seek(time.Duration(at) * time.Millisecond)
 			}
 		}
 		pos := p.Position().Milliseconds()
 		clock.Set(pos)
-		if ready && time.Since(last) > 5*time.Second && p.Playing() && !x.busy {
-			x.save(pos, false)
+		q.observe(pos, decoderReady(runtime.GOOS, p.Ready(), p.Buffering()), time.Now())
+		if ready && time.Since(last) > 5*time.Second && p.Playing() && !q.returning && q.failed == nil && q.seeking == nil {
+			q.save(pos)
 			last = time.Now()
 		}
-		cancel = x.context.After(66*time.Millisecond, tick)
+		if !q.closed {
+			cancel = x.context.After(66*time.Millisecond, tick)
+		}
 	}
 	cancel = x.context.After(66*time.Millisecond, tick)
 }
