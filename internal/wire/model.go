@@ -29,6 +29,7 @@ type Cue struct {
 	Text       string
 }
 type Reply struct {
+	ViewID      string `json:",omitempty"`
 	Account     string
 	Items       []Item
 	Memberships []Membership

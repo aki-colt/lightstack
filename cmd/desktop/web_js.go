@@ -16,6 +16,6 @@ func setup() *screen {
 	return &screen{api: r, remote: r, instance: r.Base}
 }
 func (s *screen) movie(id string) (*ui.VideoPlayer, func(), error) {
-	v, e := video.OpenURL(s.remote.Base + "stream/" + id)
+	v, e := video.OpenURL(s.remote.Base + "stream/" + id + "?view=" + s.remote.ViewID())
 	return v, func() {}, e
 }

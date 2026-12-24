@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/aki-colt/lightstack/internal/wire"
@@ -22,6 +23,7 @@ var ErrLogin = errors.New("请登录资料库")
 var ErrConflict = errors.New("位置或收藏已在别处更新，请返回后重新打开")
 
 type Remote struct {
+	view atomic.Pointer[string]
 	Base string
 	HTTP *http.Client
 }
@@ -36,6 +38,12 @@ func Connect(address string) (*Remote, error) {
 		h.Jar, _ = cookiejar.New(nil)
 	}
 	return &Remote{Base: strings.TrimRight(u.String(), "/") + "/api/v1/", HTTP: h}, nil
+}
+func (r *Remote) ViewID() string {
+	if v := r.view.Load(); v != nil {
+		return *v
+	}
+	return ""
 }
 func (r *Remote) Login(ctx context.Context, v wire.Login) error {
 	_, e := r.post(ctx, "login", v)
@@ -56,6 +64,9 @@ func (r *Remote) post(ctx context.Context, path string, v any) (out wire.Reply, 
 	if err != nil {
 		return out, err
 	}
+	if path != "login" {
+		req.Header.Set("X-Lightstack-View", r.ViewID())
+	}
 	req.Header.Set("X-Lightstack", "1")
 	req.Header.Set("Content-Type", "application/json")
 	if runtime.GOOS == "js" {
@@ -74,6 +85,12 @@ func (r *Remote) post(ctx context.Context, path string, v any) (out wire.Reply, 
 	case 200:
 		err = json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(&out)
 		if err == nil {
+			if path == "logout" {
+				r.view.Store(nil)
+			} else if out.ViewID != "" {
+				view := out.ViewID
+				r.view.Store(&view)
+			}
 			return out, nil
 		}
 	}

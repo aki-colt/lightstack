@@ -2,6 +2,7 @@
 package transport
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/json"
@@ -20,8 +21,10 @@ import (
 const cookieName = "lightstack_session"
 
 type session struct {
-	user    string
-	expires time.Time
+	user   string
+	view   string
+	ctx    context.Context
+	cancel context.CancelFunc
 }
 type api struct {
 	a        *app.App
@@ -91,7 +94,7 @@ func (h *api) login(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for k, s := range h.sessions {
-		if time.Now().After(s.expires) {
+		if s.ctx.Err() != nil {
 			delete(h.sessions, k)
 		}
 	}
@@ -100,11 +103,16 @@ func (h *api) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if old, e := r.Cookie(cookieName); e == nil {
-		delete(h.sessions, old.Value)
+		if prev, ok := h.sessions[old.Value]; ok {
+			prev.cancel()
+			delete(h.sessions, old.Value)
+		}
 	}
-	h.sessions[token] = session{l.Account, time.Now().Add(12 * time.Hour)}
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Hour)
+	view := rand.Text()
+	h.sessions[token] = session{l.Account, view, ctx, cancel}
 	cookie(w, r, token, 43200)
-	respond(w, wire.Reply{Account: l.Account})
+	respond(w, wire.Reply{Account: l.Account, ViewID: view})
 }
 func (h *api) authorized(w http.ResponseWriter, r *http.Request) {
 	c, e := r.Cookie(cookieName)
@@ -115,28 +123,43 @@ func (h *api) authorized(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
 	s, ok := h.sessions[c.Value]
 	logout := r.URL.Path == "/api/v1/logout"
-	if logout || time.Now().After(s.expires) {
-		delete(h.sessions, c.Value)
+	view := r.Header.Get("X-Lightstack-View")
+	if r.Method != "POST" {
+		view = r.URL.Query().Get("view")
 	}
-	h.mu.Unlock()
-	if !ok || time.Now().After(s.expires) {
+	browser := r.Header.Get("Sec-Fetch-Site") != "" || r.Header.Get("Origin") != ""
+	if !ok || s.ctx.Err() != nil || (view != "" && view != s.view) || (browser && logout && view == "") {
+		h.mu.Unlock()
 		w.WriteHeader(401)
 		return
 	}
+	if logout {
+		delete(h.sessions, c.Value)
+		s.cancel()
+	}
+	h.mu.Unlock()
 	if logout {
 		cookie(w, r, "", -1)
 		respond(w, wire.Reply{})
 		return
 	}
 	if id := r.PathValue("id"); id != "" {
-		Stream(h.a, id, w, r)
+		serveStream(h.a, id, w, r, s.ctx)
 		return
 	}
 	var cmd wire.Command
 	if !parse(w, r, &cmd) {
 		return
 	}
-	out, err := h.a.Run(r.Context(), s.user, c.Value, cmd)
+	if s.ctx.Err() != nil || (browser && view == "" && cmd.Op != "library") {
+		w.WriteHeader(401)
+		return
+	}
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	defer context.AfterFunc(s.ctx, cancel)()
+	out, err := h.a.Run(ctx, s.user, c.Value, cmd)
+	out.ViewID = s.view
 	switch {
 	case err == nil:
 		respond(w, out)
@@ -149,6 +172,22 @@ func (h *api) authorized(w http.ResponseWriter, r *http.Request) {
 	}
 }
 func Stream(a *app.App, id string, w http.ResponseWriter, r *http.Request) {
+	serveStream(a, id, w, r, r.Context())
+}
+
+// Hide WriterTo so each copy chunk rechecks the session, including Range requests.
+type guardedFile struct {
+	io.ReadSeeker
+	session context.Context
+}
+
+func (g guardedFile) Read(p []byte) (int, error) {
+	if err := g.session.Err(); err != nil {
+		return 0, err
+	}
+	return g.ReadSeeker.Read(p)
+}
+func serveStream(a *app.App, id string, w http.ResponseWriter, r *http.Request, ctx context.Context) {
 	item, ok := a.Media.Lookup(id)
 	if !ok || item.Kind != "video" {
 		w.WriteHeader(404)
@@ -162,5 +201,5 @@ func Stream(a *app.App, id string, w http.ResponseWriter, r *http.Request) {
 	defer f.Close()
 	w.Header().Set("Content-Type", "video/mp4")
 	w.Header().Set("ETag", `"`+id+`"`)
-	http.ServeContent(w, r, "video.mp4", time.Time{}, f)
+	http.ServeContent(w, r, "video.mp4", time.Time{}, guardedFile{f, ctx})
 }

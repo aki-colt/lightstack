@@ -125,6 +125,9 @@ func (x *screen) async(work func() (wire.Reply, error), done func(wire.Reply)) {
 			if e != nil {
 				if errors.Is(e, client.ErrLogin) {
 					x.data = wire.Reply{}
+					x.entry = wire.Reply{}
+					x.current = wire.Item{}
+					x.tab = ""
 					x.page.Set("login")
 				} else if x.page.Peek() == "loading" {
 					x.page.Set("error")
