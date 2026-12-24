@@ -7,7 +7,7 @@ import (
 	"fmt"
 )
 
-const schemaVersion = 4
+const schemaVersion = 5
 
 // MariaDB DDL may commit independently. Keep each version additive and
 // replayable, and advance its marker only after all of its statements succeed.
@@ -109,6 +109,13 @@ func (s *Store) migration(version int) []string {
  display_name %[3]s NOT NULL, note_text %[4]s NOT NULL,
  location_value BIGINT NOT NULL, revision BIGINT NOT NULL,
  PRIMARY KEY (account_id,item_id,bookmark_id))%[2]s`, key, engine, name, note),
+		}
+	case 5:
+		// Receipts outlive deletion but retain no user annotations.
+		return []string{
+			fmt.Sprintf(`CREATE TABLE IF NOT EXISTS ls_bookmark_receipts (
+ account_id %[1]s NOT NULL, item_id %[1]s NOT NULL, operation_id %[1]s NOT NULL,
+ bookmark_id %[1]s NOT NULL, PRIMARY KEY (account_id,item_id,operation_id))%[2]s`, key, engine),
 		}
 	default:
 		panic("missing schema migration")

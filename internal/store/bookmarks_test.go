@@ -143,6 +143,10 @@ func testBookmarkRace(t *testing.T, a, b *Store) {
 	if _, err := a.PutBookmark(ctx, user+"x", item, Bookmark{Name: "其他账号"}); err != nil {
 		t.Fatal(err)
 	}
+	op := rand.Text()
+	if _, err := a.CreateBookmarkOnce(ctx, user, item, op, Bookmark{Name: "补位"}); !errors.Is(err, ErrInvalid) {
+		t.Fatal(err)
+	}
 	v := <-edited
 	if err := b.DeleteBookmark(ctx, user, item, v.ID, v.Revision); err != nil {
 		t.Fatal(err)
@@ -150,8 +154,14 @@ func testBookmarkRace(t *testing.T, a, b *Store) {
 	if err := a.DeleteBookmark(ctx, user, item, v.ID, v.Revision); !errors.Is(err, ErrConflict) {
 		t.Fatal(err)
 	}
-	if _, err := a.PutBookmark(ctx, user, item, Bookmark{Name: "补位"}); err != nil {
+	// A failed reservation rolls its receipt back. A successful replay at
+	// full capacity returns the prior bookmark without reserving another slot.
+	extra, err := b.CreateBookmarkOnce(ctx, user, item, op, Bookmark{Name: "补位"})
+	if err != nil {
 		t.Fatal(err)
+	}
+	if retry, err := a.CreateBookmarkOnce(ctx, user, item, op, Bookmark{Name: "补位"}); err != nil || retry != extra {
+		t.Fatal(retry, err)
 	}
 	if _, err := a.PutBookmark(ctx, user, item, Bookmark{Name: "超限"}); !errors.Is(err, ErrInvalid) {
 		t.Fatal(err)
@@ -189,7 +199,8 @@ func TestBookmarksUpgradeAndSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	up := mustStore(t, "sqlite", file)
-	v, err := up.PutBookmark(ctx, "u", "item", Bookmark{Name: "重启前", Position: 901})
+	op, input := rand.Text(), Bookmark{Name: "重启前", Position: 901}
+	v, err := up.CreateBookmarkOnce(ctx, "u", "item", op, input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,6 +208,9 @@ func TestBookmarksUpgradeAndSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	after := mustStore(t, "sqlite", file)
+	if replay, err := after.CreateBookmarkOnce(ctx, "u", "item", op, input); err != nil || replay != v {
+		t.Fatal("receipt lost after reopening", replay, err)
+	}
 	if got, err := after.Bookmarks(ctx, "u", "item"); err != nil || len(got) != 1 || got[0] != v {
 		t.Fatal(got, err)
 	}
@@ -209,7 +223,7 @@ func TestBookmarksUpgradeAndSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer old.Close()
-	for db, version := range map[*sql.DB]int{old: 3, after.db: 4} {
+	for db, version := range map[*sql.DB]int{old: 3, after.db: 5} {
 		var actual int
 		err := db.QueryRowContext(ctx, `SELECT version_num FROM ls_schema,ls_progress,ls_settings,ls_membership_clock,ls_memberships
  WHERE epoch=2 AND write_seq=5 AND location_value=901 AND sort_order='title' AND enabled=false AND ticks=9 AND edge_id='edge' AND created_order=9`).Scan(&actual)
@@ -220,5 +234,75 @@ func TestBookmarksUpgradeAndSnapshot(t *testing.T) {
 	var count int
 	if err := old.QueryRowContext(ctx, "SELECT COUNT(*) FROM sqlite_schema WHERE name LIKE 'ls_bookmark%'").Scan(&count); err != nil || count != 0 {
 		t.Fatal(count, err)
+	}
+}
+
+func testBookmarkReceipts(t *testing.T, a, b *Store) {
+	ctx, user, item, op := t.Context(), rand.Text(), "edition", rand.Text()
+	input := Bookmark{Name: " 晨光🌙 ", Description: " 片段 ", Position: 12}
+	const parallel = 8
+	results := make(chan Bookmark, parallel)
+	var wg sync.WaitGroup
+	for i := range parallel {
+		wg.Go(func() {
+			db := []*Store{a, b}[i%2]
+			v, err := db.CreateBookmarkOnce(ctx, user, item, op, input)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			results <- v
+		})
+	}
+	wg.Wait()
+	close(results)
+	first := <-results
+	if first.ID == "" || first.Revision != 1 || first.Name != "晨光🌙" || first.Description != "片段" {
+		t.Fatal(first)
+	}
+	for v := range results {
+		if v != first {
+			t.Fatal("duplicate receipts", first, v)
+		}
+	}
+	for _, scope := range [][2]string{{user + "x", item}, {user, item + "x"}} {
+		v, err := b.CreateBookmarkOnce(ctx, scope[0], scope[1], op, input)
+		if err != nil || v.ID == first.ID {
+			t.Fatal("receipt scope", v, err)
+		}
+	}
+	conflict := func(in Bookmark) {
+		t.Helper()
+		if _, err := b.CreateBookmarkOnce(ctx, user, item, op, in); !errors.Is(err, ErrConflict) {
+			t.Fatal("expected conflicting replay", err)
+		}
+	}
+	other := input
+	other.Position++
+	conflict(other)
+	other = input
+	other.Name += "x"
+	conflict(other)
+	other = input
+	other.Description += "y"
+	conflict(other)
+	if _, err := a.CreateBookmarkOnce(ctx, user, item, op, first); !errors.Is(err, ErrInvalid) {
+		t.Fatal(err)
+	}
+	if _, err := a.CreateBookmarkOnce(ctx, user, item, "", input); !errors.Is(err, ErrInvalid) {
+		t.Fatal(err)
+	}
+	// An edit that leaves the text unchanged still invalidates the receipt.
+	edited, err := b.PutBookmark(ctx, user, item, first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conflict(input)
+	if err := b.DeleteBookmark(ctx, user, item, edited.ID, edited.Revision); err != nil {
+		t.Fatal(err)
+	}
+	conflict(input)
+	if got, err := a.Bookmarks(ctx, user, item); err != nil || len(got) != 0 {
+		t.Fatal("replay recreated a deleted bookmark", got, err)
 	}
 }

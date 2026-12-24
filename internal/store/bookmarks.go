@@ -56,6 +56,19 @@ func (b Bookmark) valid() bool {
 }
 
 func (s *Store) PutBookmark(ctx context.Context, user, item string, b Bookmark) (Bookmark, error) {
+	return s.putBookmark(ctx, user, item, "", b)
+}
+
+// CreateBookmarkOnce binds retries of a client operation to its original
+// bookmark. PutBookmark remains available for clients without operation IDs.
+func (s *Store) CreateBookmarkOnce(ctx context.Context, user, item, operation string, b Bookmark) (Bookmark, error) {
+	if validate(operation) != nil || b.ID != "" || b.Revision != 0 {
+		return Bookmark{}, ErrInvalid
+	}
+	return s.putBookmark(ctx, user, item, operation, b)
+}
+
+func (s *Store) putBookmark(ctx context.Context, user, item, operation string, b Bookmark) (Bookmark, error) {
 	b.Name = strings.TrimSpace(b.Name)
 	b.Description = strings.TrimSpace(b.Description)
 	if validate(user, item) != nil || !b.valid() {
@@ -66,6 +79,16 @@ func (s *Store) PutBookmark(ctx context.Context, user, item string, b Bookmark) 
 	err := s.atomic(ctx, func(tx *sql.Tx) error {
 		if b.ID == "" {
 			b.ID, b.Revision = rand.Text(), 1
+			if operation != "" {
+				id, err := s.reserveReceipt(ctx, tx, user, item, operation, b)
+				if err != nil {
+					return err
+				}
+				if id != b.ID {
+					b.ID = id
+					return nil
+				}
+			}
 			return s.insertBookmark(ctx, tx, user, item, b)
 		}
 		// An edit changes only the annotation. Read its immutable anchor in
@@ -126,4 +149,43 @@ func (s *Store) DeleteBookmark(ctx context.Context, user, item, id string, revis
 		const remove = `DELETE FROM ls_bookmarks WHERE account_id=? AND item_id=? AND bookmark_id=? AND revision=?`
 		return changed(tx.ExecContext(ctx, s.bind(remove), user, item, id, revision))
 	})
+}
+
+// The receipt and slot reservation commit together. Only the transaction
+// whose newly generated bookmark ID won the unique key may insert a row.
+func (s *Store) reserveReceipt(ctx context.Context, tx *sql.Tx, user, item, operation string, b Bookmark) (string, error) {
+	reserve := `INSERT INTO ls_bookmark_receipts(account_id,item_id,operation_id,bookmark_id)
+ VALUES(?,?,?,?) `
+	if s.dialect == "mariadb" {
+		reserve += "ON DUPLICATE KEY UPDATE bookmark_id=bookmark_id"
+	} else {
+		reserve += "ON CONFLICT(account_id,item_id,operation_id) DO NOTHING"
+	}
+	if _, err := tx.ExecContext(ctx, s.bind(reserve), user, item, operation, b.ID); err != nil {
+		return "", err
+	}
+	const read = `SELECT bookmark_id FROM ls_bookmark_receipts WHERE account_id=? AND item_id=? AND operation_id=?`
+	var id string
+	if err := tx.QueryRowContext(ctx, s.bind(read), user, item, operation).Scan(&id); err != nil {
+		return "", err
+	}
+	if id == b.ID {
+		return id, nil
+	}
+	// Revision one still contains the original normalized payload. Comparing
+	// in Go avoids database collation and trailing-space differences.
+	const prior = `SELECT display_name,note_text,location_value FROM ls_bookmarks
+ WHERE account_id=? AND item_id=? AND bookmark_id=? AND revision=1`
+	var saved Bookmark
+	err := tx.QueryRowContext(ctx, s.bind(prior), user, item, id).Scan(&saved.Name, &saved.Description, &saved.Position)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrConflict
+	}
+	if err != nil {
+		return "", err
+	}
+	if saved.Name != b.Name || saved.Description != b.Description || saved.Position != b.Position {
+		return "", ErrConflict
+	}
+	return id, nil
 }
