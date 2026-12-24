@@ -121,6 +121,8 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	key := [2]string{user, item.ID}
 	peer := sha256.Sum256([]byte(session))
 	switch c.Op {
+	case "bookmarks", "bookmark.put", "bookmark.resolve", "bookmark.delete":
+		return a.bookmarks(ctx, user, item, c)
 	case "claim":
 		// Read and validate before taking over another client's writer.
 		// Only the atomic claim knows the most recently confirmed position.

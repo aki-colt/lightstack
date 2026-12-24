@@ -3,7 +3,12 @@ package wire
 
 import "github.com/aki-colt/lightstack/internal/extensions/settings"
 
+type Bookmark struct {
+	ID, Name, Description string
+	Position, Revision    int64
+}
 type Command struct {
+	Bookmark                                  Bookmark `json:",omitzero"`
 	Op, Item, Folder, Edge, Revision, Preview string
 	Position, Epoch, Seq                      int64
 	Enabled                                   bool
@@ -31,7 +36,9 @@ type Cue struct {
 	Text       string
 }
 type Reply struct {
-	ViewID      string `json:",omitempty"`
+	Bookmark    Bookmark   `json:",omitzero"`
+	Bookmarks   []Bookmark `json:",omitempty"`
+	ViewID      string     `json:",omitempty"`
 	Account     string
 	Items       []Item
 	Memberships []Membership
