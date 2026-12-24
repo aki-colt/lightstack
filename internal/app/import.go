@@ -228,7 +228,7 @@ func recoverIn(ctx context.Context, lib *media.Library, rel string, rec store.Im
 	if json.Unmarshal([]byte(rec.Metadata), &saved) != nil || saved.ID != rec.Item {
 		return wire.Item{}, store.ErrInvalid
 	}
-	in, err := lib.PrepareImport(ctx, rel)
+	in, err := lib.RestoreImport(ctx, rel, saved.ID)
 	if err != nil || in.Item.ID != saved.ID || in.Item.Pages != saved.Pages || in.Item.DurationMS != saved.DurationMS || in.Item.Kind != saved.Kind {
 		return wire.Item{}, store.ErrConflict
 	}

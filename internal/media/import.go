@@ -100,6 +100,18 @@ func (l *Library) importInfo(name string) (os.FileInfo, error) {
 }
 
 func (l *Library) PrepareImport(ctx context.Context, relative string) (PreparedImport, error) {
+	return l.prepareImport(ctx, relative, "")
+}
+
+// RestoreImport revalidates the bytes and pagination associated with a stored receipt.
+func (l *Library) RestoreImport(ctx context.Context, relative, receiptID string) (PreparedImport, error) {
+	if receiptID == "" {
+		return PreparedImport{}, fs.ErrInvalid
+	}
+	return l.prepareImport(ctx, relative, receiptID)
+}
+
+func (l *Library) prepareImport(ctx context.Context, relative, receiptID string) (PreparedImport, error) {
 	if err := ctx.Err(); err != nil {
 		return PreparedImport{}, err
 	}
@@ -108,14 +120,14 @@ func (l *Library) PrepareImport(ctx context.Context, relative string) (PreparedI
 	if err != nil {
 		return PreparedImport{}, err
 	}
-	x, err := l.inspect(ctx, name, strings.ToLower(filepath.Ext(name)), st)
+	x, err := l.inspect(ctx, name, strings.ToLower(filepath.Ext(name)), st, receiptID)
 	if ctx.Err() != nil {
 		return PreparedImport{}, ctx.Err()
 	}
 	if err != nil {
 		return PreparedImport{}, err
 	}
-	if x.item.ID == "" {
+	if x.item.ID == "" || receiptID != "" && receiptID != x.item.ID {
 		return PreparedImport{}, fs.ErrInvalid
 	}
 	if latest, e := l.importInfo(name); e != nil || !os.SameFile(x.info, latest) {

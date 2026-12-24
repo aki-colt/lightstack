@@ -9,6 +9,7 @@ import (
 	"io"
 	"io/fs"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -95,7 +96,7 @@ func comicFiles(r io.ReaderAt, n int64) ([]*zip.File, error) {
 			return nil, fs.ErrInvalid
 		}
 		if picture.Supported(strings.ToLower(path.Ext(name))) {
-			if f.UncompressedSize64 > picture.MaxBytes || f.CompressedSize64 > picture.MaxBytes+65536 || f.Method != zip.Store && f.Method != zip.Deflate {
+			if !extraPage(f) && !allowedPage(f) {
 				return nil, fs.ErrInvalid
 			}
 			pages = append(pages, f)
@@ -108,18 +109,75 @@ func comicFiles(r io.ReaderAt, n int64) ([]*zip.File, error) {
 	return pages, nil
 }
 
+func allowedPage(f *zip.File) bool {
+	return f.UncompressedSize64 <= picture.MaxBytes && f.CompressedSize64 <= picture.MaxBytes+65536 && (f.Method == zip.Store || f.Method == zip.Deflate)
+}
+
+func extraPage(f *zip.File) bool {
+	switch strings.ToLower(path.Ext(f.Name)) {
+	case ".gif", ".webp":
+		return true
+	}
+	return false
+}
+
+// A scan keeps the original pagination if an extension page cannot be
+// displayed. Receipt restoration selects that layout by identity instead.
+// A new upload must pass the full validation without a downgrade.
+func selectComicPages(ctx context.Context, pages []*zip.File, strict, original bool) ([]*zip.File, bool) {
+	if strict {
+		if original {
+			pages = slices.DeleteFunc(pages, extraPage)
+		}
+		if !validComic(ctx, pages) {
+			return nil, false
+		}
+		return pages, slices.ContainsFunc(pages, extraPage)
+	}
+	var extra []*zip.File
+	for _, p := range pages {
+		if extraPage(p) {
+			extra = append(extra, p)
+		}
+	}
+	if len(extra) == 0 {
+		return pages, false
+	}
+	if !validComic(ctx, extra) {
+		return slices.DeleteFunc(pages, extraPage), false
+	}
+	return pages, true
+}
+
+func (x file) comicMembers(r io.ReaderAt) ([]*zip.File, error) {
+	pages, err := comicFiles(r, x.info.Size())
+	if err != nil {
+		return nil, err
+	}
+	if !x.expanded {
+		pages = slices.DeleteFunc(pages, extraPage)
+	}
+	if int64(len(pages)) != x.item.Pages {
+		return nil, fs.ErrInvalid
+	}
+	return pages, nil
+}
+
 func comicPage(f io.ReaderAt, x file, page int64) ([]byte, error) {
 	if page < 0 || page >= x.item.Pages {
 		return nil, fs.ErrInvalid
 	}
-	pages, e := comicFiles(f, x.info.Size())
-	if e != nil || int64(len(pages)) != x.item.Pages {
+	pages, e := x.comicMembers(f)
+	if e != nil {
 		return nil, fs.ErrInvalid
 	}
 	return decodeMember(pages[page])
 }
 
 func decodeMember(f *zip.File) ([]byte, error) {
+	if !allowedPage(f) {
+		return nil, fs.ErrInvalid
+	}
 	member, e := f.Open()
 	if e != nil {
 		return nil, e

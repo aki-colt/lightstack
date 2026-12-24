@@ -59,7 +59,7 @@ func (l *Library) ComicNames(id string) ([]string, error) {
 		return nil, e
 	}
 	defer f.Close()
-	members, e := comicFiles(f, x.info.Size())
+	members, e := x.comicMembers(f)
 	if e != nil {
 		return nil, e
 	}

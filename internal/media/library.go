@@ -2,6 +2,7 @@
 package media
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -35,6 +36,7 @@ type file struct {
 	name, digest string
 	info         os.FileInfo
 	changed      int64
+	expanded     bool
 }
 type Library struct {
 	mu               sync.RWMutex
@@ -81,7 +83,7 @@ func openIndex(ctx context.Context, dir, key string, private []os.FileInfo) (*Li
 		if !supported(ext) {
 			return nil
 		}
-		x, err := l.inspect(ctx, filepath.FromSlash(path), ext, nil)
+		x, err := l.inspect(ctx, filepath.FromSlash(path), ext, nil, "")
 		if err == nil && x.item.ID != "" {
 			l.Items = append(l.Items, x.item)
 			l.files[x.item.ID] = x
@@ -105,7 +107,7 @@ func (l *Library) isPrivate(info os.FileInfo) bool {
 	}
 	return false
 }
-func (l *Library) inspect(ctx context.Context, name, ext string, expected os.FileInfo) (file, error) {
+func (l *Library) inspect(ctx context.Context, name, ext string, expected os.FileInfo, receiptID string) (file, error) {
 	f, e := l.root.Open(name)
 	if e != nil {
 		return file{}, e
@@ -132,7 +134,7 @@ func (l *Library) inspect(ctx context.Context, name, ext string, expected os.Fil
 	h := sha256.New()
 	strict := expected != nil
 	item := Item{}
-	var pagination string
+	var members []*zip.File
 	switch ext {
 	case ".epub":
 		text, e := epub.Read(source, info.Size())
@@ -142,19 +144,11 @@ func (l *Library) inspect(ctx context.Context, name, ext string, expected os.Fil
 		item.Kind = "book"
 		item.Pages = int64((utf8.RuneCountInString(text) + pageRunes - 1) / pageRunes)
 	case ".cbz":
-		members, err := comicFiles(source, info.Size())
-		if err != nil || strict && !validComic(ctx, members) {
+		members, e = comicFiles(source, info.Size())
+		if e != nil {
 			return file{}, nil
 		}
 		item.Kind = "comic"
-		item.Pages = int64(len(members))
-		// Newly recognized pages can shift saved offsets in mixed archives.
-		for _, page := range members {
-			switch strings.ToLower(filepath.Ext(page.Name)) {
-			case ".gif", ".webp":
-				pagination = "\x00comic-static-v2"
-			}
-		}
 	case ".txt":
 		data, e := io.ReadAll(io.NewSectionReader(source, 0, info.Size()))
 		if e != nil {
@@ -189,22 +183,37 @@ func (l *Library) inspect(ctx context.Context, name, ext string, expected os.Fil
 		}
 	}
 	digest := hex.EncodeToString(h.Sum(nil))
-	version := filepath.ToSlash(name) + "\x00" + digest + pagination
+	version := filepath.ToSlash(name) + "\x00" + digest
 	if l.scope != "" {
 		version = l.scope + "\x00" + version
 	}
-	id := fmt.Sprintf("%x", sha256.Sum256([]byte(version)))[:32]
+	item.ID = versionID(version)
+	expanded := false
+	if item.Kind == "comic" {
+		// A pre-extension receipt is valid only for the exact path, scope and
+		// archive digest. A new import has no receipt and always validates all pages.
+		members, expanded = selectComicPages(ctx, members, strict, receiptID == item.ID)
+		if len(members) == 0 {
+			return file{}, nil
+		}
+		item.Pages = int64(len(members))
+		if expanded {
+			item.ID = versionID(version + "\x00comic-static-v2")
+		}
+	}
 	meta := metadata.Parse(name)
-	item.ID, item.Title, item.Year = id, meta.Title, meta.Year
+	item.Title, item.Year = meta.Title, meta.Year
 	if item.Title == "" {
 		item.Title = strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
 	}
-	x := file{item, name, digest, info, changed}
+	x := file{item: item, name: name, digest: digest, info: info, changed: changed, expanded: expanded}
 	if !x.matches(f) {
 		return file{}, errors.New("resource changed during indexing")
 	}
 	return x, ctx.Err()
 }
+
+func versionID(version string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(version)))[:32] }
 
 // File pins an indexed regular file, even if a path is replaced after opening.
 func (l *Library) File(id string) (*os.File, error) {

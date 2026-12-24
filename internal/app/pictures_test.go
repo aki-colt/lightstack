@@ -1,16 +1,23 @@
 package app
 
 import (
+	"archive/zip"
 	"bytes"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/gif"
+	"image/jpeg"
+	"image/png"
 	"io"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/aki-colt/lightstack/internal/store"
 	"github.com/aki-colt/lightstack/internal/wire"
 )
 
@@ -81,5 +88,114 @@ func TestStaticPictures(t *testing.T) {
 	}
 	if n := len(a.Media.Snapshot()); n != 5 {
 		t.Fatal("wrong number of publications", n)
+	}
+}
+
+func TestRestoreMixedComicReceipt(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	db := filepath.Join(t.TempDir(), "state.db")
+	if err := os.Mkdir(filepath.Join(dir, objects), 0700); err != nil {
+		t.Fatal(err)
+	}
+	open := func() *App {
+		a, e := Open(ctx, dir, "sqlite", db)
+		if e != nil {
+			t.Fatal(e)
+		}
+		t.Cleanup(func() { a.Close() })
+		if e := a.ConfigureImports([]string{"shelf=."}, []string{"reader"}); e != nil {
+			t.Fatal(e)
+		}
+		return a
+	}
+	a := open()
+	tile := image.NewPaletted(image.Rect(0, 0, 4, 2), color.Palette{color.Black, color.White})
+	var jpg, pngPage, single bytes.Buffer
+	if err := jpeg.Encode(&jpg, tile, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(&pngPage, tile); err != nil {
+		t.Fatal(err)
+	}
+	if err := gif.Encode(&single, tile, nil); err != nil {
+		t.Fatal(err)
+	}
+	archive := func(gifBytes []byte) []byte {
+		var buf bytes.Buffer
+		z := zip.NewWriter(&buf)
+		for i, name := range []string{"1.gif", "2.jpg", "3.png"} {
+			w, err := z.Create(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.Write([][]byte{gifBytes, jpg.Bytes(), pngPage.Bytes()}[i]); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := z.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return buf.Bytes()
+	}
+	content := archive(single.Bytes())
+	rel := objects + "/old.cbz"
+	if err := os.WriteFile(filepath.Join(dir, rel), content, 0600); err != nil {
+		t.Fatal(err)
+	}
+	version := fmt.Sprintf("%s\x00%x", rel, sha256.Sum256(content))
+	id := fmt.Sprintf("%x", sha256.Sum256([]byte(version)))[:32]
+	old := wire.Item{ID: id, Kind: "comic", Title: "Original", Pages: 2}
+	meta, err := json.Marshal(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := store.Import{Library: a.principal(""), User: a.principal("reader"), Operation: rand.Text(), Fingerprint: rand.Text(), Item: id, Path: rel, Metadata: string(meta)}
+	if _, e := a.db.CommitImport(ctx, rec, nil); e != nil {
+		t.Fatal(e)
+	}
+	upload := func(b []byte) (wire.Item, error) {
+		m := wire.Upload{Operation: rand.Text(), Destination: "shelf", Count: 1}
+		return a.Import(ctx, "reader", m, source("new.cbz", b))
+	}
+	if _, err := upload(archive([]byte("bad"))); err == nil {
+		t.Fatal("new upload silently discarded bad GIF")
+	}
+	current, err := upload(content)
+	if err != nil || current.Pages != 3 {
+		t.Fatal(current, err)
+	}
+	a.Close()
+	a = open()
+	if got, ok := a.Media.Lookup(id); !ok || got != old {
+		t.Fatalf("receipt did not recover %v", got)
+	}
+	for item, pages := range map[string][][]byte{id: {jpg.Bytes(), pngPage.Bytes()}, current.ID: {single.Bytes(), jpg.Bytes(), pngPage.Bytes()}} {
+		for i, expected := range pages {
+			op := "page"
+			if i == 0 {
+				op = "claim"
+			}
+			r, e := a.Run(ctx, "reader", "session", wire.Command{Op: op, Item: item, Position: int64(i)})
+			if e != nil || !bytes.Equal(r.Picture, expected) {
+				t.Fatal("shifted page", item, i, e)
+			}
+		}
+	}
+	a.Close()
+	tile.SetColorIndex(0, 0, 1)
+	single.Reset()
+	if err := gif.Encode(&single, tile, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, rel), archive(single.Bytes()), 0600); err != nil {
+		t.Fatal(err)
+	}
+	a = open()
+	if _, ok := a.Media.Lookup(id); ok {
+		t.Fatal("changed archive accepted for old receipt")
+	}
+	if _, ok := a.Media.Lookup(current.ID); !ok {
+		t.Fatal("unrelated upload missing")
 	}
 }

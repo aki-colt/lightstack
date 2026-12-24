@@ -15,9 +15,31 @@ func singleGIF(b []byte) bool {
 		case 0x3b:
 			return seen && i+1 == len(b)
 		case 0x21:
-			i += 2 // Extension introducer and label.
+			if i+3 > len(b) {
+				return false
+			}
+			switch b[i+1] {
+			case 0xfe: // Comment.
+			case 0xff: // Application.
+				if b[i+2] != 11 {
+					return false
+				}
+			case 0xf9: // Graphic control must describe the one upcoming frame.
+				if seen || b[i+2] != 4 || i+8 > len(b) || b[i+7] != 0 {
+					return false
+				}
+			default:
+				return false
+			}
+			i += 2
 		case 0x2c:
 			if seen || i+10 > len(b) {
+				return false
+			}
+			u16 := binary.LittleEndian.Uint16
+			x, y := int(u16(b[i+1:])), int(u16(b[i+3:]))
+			w, h := int(u16(b[i+5:])), int(u16(b[i+7:]))
+			if w == 0 || h == 0 || x+w > int(u16(b[6:])) || y+h > int(u16(b[8:])) {
 				return false
 			}
 			seen = true

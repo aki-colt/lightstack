@@ -50,3 +50,28 @@ func TestStaticContainers(t *testing.T) {
 		}
 	}
 }
+
+func TestRejectInvalidGIFFrameOrTrailer(t *testing.T) {
+	var out bytes.Buffer
+	if err := gif.Encode(&out, image.NewPaletted(image.Rect(0, 0, 4, 2), color.Palette{color.Black, color.White}), nil); err != nil {
+		t.Fatal(err)
+	}
+	b := out.Bytes()
+	descriptor := bytes.IndexByte(b, 0x2c)
+	if descriptor < 0 {
+		t.Fatal("missing frame")
+	}
+	for _, off := range []int{5, 7} {
+		empty := bytes.Clone(b)
+		binary.LittleEndian.PutUint16(empty[descriptor+off:], 0)
+		if Valid(empty) {
+			t.Fatal("empty GIF frame")
+		}
+	}
+	for _, suffix := range [][]byte{{0x21, 0xff, 0, 0x3b}, {0x21, 0xf9, 0, 0x3b}, {0x21, 0, 0, 0x3b}, {0x3b, 0}} {
+		data := append(bytes.Clone(b[:len(b)-1]), suffix...)
+		if Matches(data, ".gif") || Valid(data) {
+			t.Fatalf("invalid GIF suffix %x", suffix)
+		}
+	}
+}
