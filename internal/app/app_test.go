@@ -34,6 +34,9 @@ func TestTwoClients(t *testing.T) {
 	id := index.Items[0].ID
 	first := run(wire.Command{Op: "claim", Item: id})
 	run(wire.Command{Op: "save", Item: id, Epoch: first.Epoch, Seq: 1, Position: 1})
+	if _, err := a.Run(ctx, "reader", "other", wire.Command{Op: "save", Item: id, Epoch: first.Epoch, Seq: 2}); !errors.Is(err, store.ErrConflict) {
+		t.Fatal("unbound claim", err)
+	}
 	second := run(wire.Command{Op: "claim", Item: id})
 	if second.Position != 1 {
 		t.Fatal(second)
@@ -68,5 +71,28 @@ func TestTwoClients(t *testing.T) {
 	run(q)
 	if r := run(wire.Command{Op: "library"}); r.Extension.ID != "" || r.Sort != "title" {
 		t.Fatal(r)
+	}
+}
+
+func TestSeparateLibraries(t *testing.T) {
+	ctx := context.Background()
+	dsn := filepath.Join(t.TempDir(), "state.db")
+	for n := range 2 {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "book.txt"), []byte("reader"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		a, e := Open(ctx, dir, "sqlite", dsn)
+		if e != nil {
+			t.Fatal(e)
+		}
+		r, e := a.Run(ctx, "user", "device", wire.Command{Op: "library"})
+		if e != nil || len(r.Memberships) > 0 {
+			t.Fatal(n, r, e)
+		}
+		if _, e = a.Run(ctx, "user", "device", wire.Command{Op: "add", Folder: "A", Item: r.Items[0].ID}); e != nil {
+			t.Fatal(e)
+		}
+		a.Close()
 	}
 }

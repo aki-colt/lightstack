@@ -4,7 +4,10 @@ package app
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"errors"
+	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -21,7 +24,14 @@ type approval struct {
 	user, session, edge, revision string
 	expires                       time.Time
 }
+type activeClaim struct {
+	session [32]byte
+	epoch   int64
+}
 type App struct {
+	root       string
+	writers    map[[2]string]activeClaim
+	claimMu    sync.Mutex
 	Media      *media.Library
 	Extensions *extensions.Host
 	db         *store.Store
@@ -30,7 +40,15 @@ type App struct {
 }
 
 func Open(ctx context.Context, dir, driver, dsn string) (*App, error) {
-	lib, e := media.Open(dir)
+	root, e := filepath.Abs(dir)
+	if e != nil {
+		return nil, e
+	}
+	root, e = filepath.EvalSymlinks(root)
+	if e != nil {
+		return nil, e
+	}
+	lib, e := media.Open(root)
 	if e != nil {
 		return nil, e
 	}
@@ -39,7 +57,7 @@ func Open(ctx context.Context, dir, driver, dsn string) (*App, error) {
 		lib.Close()
 		return nil, e
 	}
-	return &App{Media: lib, db: db, Extensions: extensions.New(), previews: map[string]approval{}}, nil
+	return &App{root: root, writers: map[[2]string]activeClaim{}, Media: lib, db: db, Extensions: extensions.New(), previews: map[string]approval{}}, nil
 }
 func (a *App) Close() error { return errors.Join(a.db.Close(), a.Media.Close()) }
 
@@ -47,7 +65,9 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	if session == "" || user == "" {
 		return r, store.ErrInvalid
 	}
-	r.Account = user
+	account := user
+	defer func() { r.Account = account }()
+	user = fmt.Sprintf("%x", sha256.Sum256([]byte(a.root+"\x00"+user)))
 	switch c.Op {
 	case "library":
 		return a.library(ctx, user)
@@ -73,9 +93,16 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	if !ok {
 		return r, store.ErrInvalid
 	}
+	key := [2]string{user, item.ID}
+	peer := sha256.Sum256([]byte(session))
 	switch c.Op {
 	case "claim":
+		a.claimMu.Lock()
 		p, err := a.db.Claim(ctx, user, c.Item)
+		if err == nil {
+			a.writers[key] = activeClaim{peer, p.Epoch}
+		}
+		a.claimMu.Unlock()
 		if err != nil {
 			return r, err
 		}
@@ -88,6 +115,12 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 		r.Detail, e = a.Media.Detail(item.ID, c.Position)
 		r.Position = c.Position
 	case "save":
+		a.claimMu.Lock()
+		claim := a.writers[key]
+		a.claimMu.Unlock()
+		if claim.session != peer || claim.epoch != c.Epoch {
+			return r, store.ErrConflict
+		}
 		if c.Position < 0 || item.Kind == "book" && c.Position >= item.Pages || item.Kind == "video" && c.Position > 7*24*3600*1000 {
 			return r, store.ErrInvalid
 		}
@@ -141,9 +174,12 @@ func (a *App) collection(ctx context.Context, user, session string, c wire.Comma
 		return r, store.ErrConflict
 	}
 	now := time.Now()
+	count := 0
 	for id, p := range a.previews {
-		if now.After(p.expires) {
+		if now.After(p.expires) || c.Op == "preview" && p.user == user && p.edge == c.Edge && p.session == session {
 			delete(a.previews, id)
+		} else if p.user == user {
+			count++
 		}
 	}
 	e = a.Extensions.WithRevision(c.Revision, func() error {
@@ -161,7 +197,7 @@ func (a *App) collection(ctx context.Context, user, session string, c wire.Comma
 		}
 		for _, row := range rows {
 			if row.ID == c.Edge {
-				if _, ok := a.Media.Lookup(row.Item); !ok || len(a.previews) >= 512 {
+				if count >= 16 || len(a.previews) >= 512 {
 					return store.ErrConflict
 				}
 				r.Preview = rand.Text()

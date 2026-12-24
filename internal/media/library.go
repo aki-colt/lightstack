@@ -175,6 +175,21 @@ func (l *Library) Detail(id string, page int64) (Detail, error) {
 		start := page * pageRunes
 		return Detail{Text: string(text[start:min(int64(len(text)), start+pageRunes)])}, nil
 	}
+	if err := l.verifyTrackVersion(f, x); err != nil {
+		return Detail{}, err
+	}
 	vtt := strings.TrimSuffix(x.name, filepath.Ext(x.name)) + ".vtt"
 	return Detail{Comments: comments(l.aux(x.name+".danmaku.json"), x.digest), Captions: captions(l.aux(vtt))}, nil
+}
+
+// Only tracks with matching bytes should accompany a previously indexed file.
+func (l *Library) verifyTrackVersion(f *os.File, x file) error {
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return err
+	}
+	if hex.EncodeToString(h.Sum(nil)) != x.digest {
+		return fs.ErrInvalid
+	}
+	return nil
 }
