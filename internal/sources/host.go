@@ -20,6 +20,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/aki-colt/lightstack/internal/picture"
 	"github.com/aki-colt/lightstack/internal/wire"
 )
 
@@ -36,6 +37,9 @@ var openLibrary string
 
 //go:embed crossref.lua
 var crossref string
+
+//go:embed artic.lua
+var artic string
 
 type failure string
 
@@ -81,16 +85,25 @@ func New() *Host {
 		providers: map[string]*provider{
 			"openlibrary": {script: openLibrary, cache: make(map[cacheKey]entry)},
 			"crossref":    {script: crossref, cache: make(map[cacheKey]entry)},
+			"artic":       {script: artic, cache: make(map[cacheKey]entry)},
 		},
 		now: time.Now,
 	}
+}
+
+func lookupKey(user, query string, page int) (cacheKey, bool) {
+	if user == "" || page < 1 || page > pageLimit || query == "" || !utf8.ValidString(query) || utf8.RuneCountInString(query) > 120 || strings.IndexFunc(query, unicode.IsControl) >= 0 {
+		return cacheKey{}, false
+	}
+	return cacheKey{sha256.Sum256([]byte(user + "\x00" + query)), page}, true
 }
 
 func (h *Host) Search(ctx context.Context, user, id, query string, page int) wire.SourceResult {
 	out := wire.SourceResult{ID: id, Page: page, Status: string(invalid)}
 	p := h.providers[id]
 	query = strings.TrimSpace(query)
-	if user == "" || p == nil || page < 1 || page > pageLimit || query == "" || !utf8.ValidString(query) || utf8.RuneCountInString(query) > 120 || strings.IndexFunc(query, unicode.IsControl) >= 0 {
+	key, valid := lookupKey(user, query, page)
+	if p == nil || !valid {
 		return out
 	}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
@@ -100,7 +113,6 @@ func (h *Host) Search(ctx context.Context, user, id, query string, page int) wir
 		return out
 	}
 
-	key := cacheKey{sha256.Sum256([]byte(user + "\x00" + query)), page}
 	if result, ok := p.begin(key, h.now()); !ok {
 		if result.Status == "ok" {
 			return result
@@ -108,7 +120,7 @@ func (h *Host) Search(ctx context.Context, user, id, query string, page int) wir
 		out.Status = string(busy)
 		return out
 	}
-	data, retry, err := h.fetch(ctx, id, query, page)
+	data, retry, err := h.fetch(ctx, id, endpoint(id, query, page), "application/json")
 	if err == nil {
 		err = parse(ctx, p.script, data, &out)
 	}
@@ -177,6 +189,13 @@ func (p *provider) finish(key cacheKey, out wire.SourceResult, now, retry time.T
 
 func endpoint(id, query string, page int) string {
 	switch id {
+	case "artic":
+		params := url.Values{
+			"q": {query}, "query[term][is_public_domain]": {"true"},
+			"limit": {strconv.Itoa(pageSize)}, "page": {strconv.Itoa(page)},
+			"fields": {"id,title,artist_title,date_start,image_id,is_public_domain"},
+		}
+		return "https://api.artic.edu/api/v1/artworks/search?" + params.Encode()
 	case "openlibrary":
 		params := url.Values{"q": {query}, "fields": {"key,title,author_name,first_publish_year,publisher"}, "limit": {strconv.Itoa(pageSize)}, "page": {strconv.Itoa(page)}}
 		return "https://openlibrary.org/search.json?" + params.Encode()
@@ -187,14 +206,17 @@ func endpoint(id, query string, page int) string {
 	return ""
 }
 
-func (h *Host) fetch(ctx context.Context, id, query string, page int) ([]byte, time.Time, error) {
+func (h *Host) fetch(ctx context.Context, id, address, accept string) ([]byte, time.Time, error) {
 	var retry time.Time
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint(id, query, page), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return nil, retry, unavailable
 	}
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "Lightstack/1.0 (interactive metadata search)")
+	req.Header.Set("Accept", accept)
+	req.Header.Set("User-Agent", "Lightstack/1.0 (interactive catalog)")
+	if id == "artic" {
+		req.Header.Set("AIC-User-Agent", "Lightstack/1.0")
+	}
 	res, err := h.client.Do(req)
 	if err != nil {
 		var network net.Error
@@ -223,12 +245,18 @@ func (h *Host) fetch(ctx context.Context, id, query string, page int) ([]byte, t
 		return nil, retry, unavailable
 	}
 	typ, _, err := mime.ParseMediaType(res.Header.Get("Content-Type"))
-	jsonType := typ == "application/json" || id == "crossref" && typ == "application/vnd.crossref-api-message+json"
-	if err != nil || !jsonType || res.ContentLength > responseLimit {
+	limit := responseLimit
+	if accept == "image/jpeg" {
+		limit = picture.MaxBytes
+	}
+	if id == "crossref" && typ == "application/vnd.crossref-api-message+json" {
+		typ = "application/json"
+	}
+	if err != nil || typ != accept || res.ContentLength > int64(limit) {
 		return nil, retry, unavailable
 	}
-	b, err := io.ReadAll(io.LimitReader(res.Body, responseLimit+1))
-	if err != nil || len(b) > responseLimit || !utf8.Valid(b) {
+	b, err := io.ReadAll(io.LimitReader(res.Body, int64(limit)+1))
+	if err != nil || len(b) > limit || accept == "application/json" && !utf8.Valid(b) {
 		return nil, retry, unavailable
 	}
 	return b, retry, nil

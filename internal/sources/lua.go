@@ -3,10 +3,11 @@ package sources
 import (
 	"context"
 	"encoding/json"
-	"github.com/aki-colt/lightstack/internal/cataloglink"
+	"strconv"
 	"strings"
 	"unicode"
 
+	"github.com/aki-colt/lightstack/internal/cataloglink"
 	"github.com/aki-colt/lightstack/internal/wire"
 	lua "github.com/yuin/gopher-lua"
 )
@@ -35,7 +36,18 @@ func parse(ctx context.Context, script string, data []byte, out *wire.SourceResu
 		if year, ok := l.Get(4).(lua.LNumber); ok && year > 0 && year <= 9999 && lua.LNumber(int(year)) == year {
 			hit.Year = int(year)
 		}
-		if id, ok := l.Get(5).(lua.LString); ok {
+		if out.ID == "artic" {
+			id, numeric := l.Get(5).(lua.LNumber)
+			imageID, textual := l.Get(6).(lua.LString)
+			if !numeric || !textual || !imageKey.MatchString(string(imageID)) {
+				return 0
+			}
+			hit.URL = cataloglink.Details("artic", strconv.FormatFloat(float64(id), 'f', -1, 64))
+			if hit.URL == "" {
+				return 0
+			}
+			hit.ImageID = string(imageID)
+		} else if id, ok := l.Get(5).(lua.LString); ok {
 			hit.URL = cataloglink.Details(out.ID, string(id))
 		}
 		out.Hits = append(out.Hits, hit)
@@ -62,6 +74,8 @@ func parse(ctx context.Context, script string, data []byte, out *wire.SourceResu
 
 func value(l *lua.LState, v any) lua.LValue {
 	switch x := v.(type) {
+	case bool:
+		return lua.LBool(x)
 	case string:
 		return lua.LString(x)
 	case float64:

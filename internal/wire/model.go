@@ -14,6 +14,9 @@ type Bookmark struct {
 	Position, Revision    int64
 }
 type Command struct {
+	HitIndex                                  int        `json:",omitempty"`
+	ImageID                                   string     `json:",omitempty"`
+	Destination                               string     `json:",omitempty"`
 	FolderPath                                string     `json:",omitempty"`
 	Roots                                     []ScanRoot `json:",omitempty"`
 	Sources                                   []string   `json:",omitempty"`

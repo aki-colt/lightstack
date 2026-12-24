@@ -5,6 +5,7 @@ type Provider struct {
 	Enabled   bool
 }
 type Hit struct {
+	ImageID                       string `json:",omitempty"`
 	Title, Author, Publisher, URL string
 	Year                          int
 }

@@ -7,6 +7,9 @@ import (
 )
 
 func Valid(address string) bool {
+	if id, ok := strings.CutPrefix(address, museumBase); ok {
+		return Details("artic", id) == address
+	}
 	if id, ok := strings.CutPrefix(address, "https://openlibrary.org/works/"); ok {
 		return Details("openlibrary", id) == address
 	}
@@ -16,6 +19,9 @@ func Valid(address string) bool {
 	return false
 }
 
+const museumBase = "https://www.artic.edu/artworks/"
+
+var museumKey = regexp.MustCompile(`^[1-9][0-9]{0,11}$`)
 var workKey = regexp.MustCompile(`^OL[1-9][0-9]{0,15}W$`)
 var doi = regexp.MustCompile(`^10\.[0-9]{4,9}/[A-Za-z0-9._;()/:\-]+$`)
 
@@ -26,6 +32,10 @@ func Details(id, key string) string {
 		return ""
 	}
 	switch id {
+	case "artic":
+		if museumKey.MatchString(key) {
+			return museumBase + key
+		}
 	case "openlibrary":
 		key = strings.TrimPrefix(key, "/works/")
 		if workKey.MatchString(key) {
