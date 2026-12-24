@@ -32,7 +32,7 @@ func parseDiscovery(data []byte) (catalogPage, error) {
 	}
 	p := c.Pages[0]
 	if p.ID != "discovery" || p.Slot != "navigation" || p.Widget != "catalog.results" || p.Query != "sources.search" || p.SortSetting != "" || p.DensitySetting != "" ||
-		!display(p.Title) || strings.TrimSpace(p.Title) != p.Title || utf8.RuneCountInString(p.Title) > 16 || slices.Contains([]string{"设置", "收藏夹", "资源库", "上传", "刷新", "退出"}, p.Title) {
+		!display(p.Title) || strings.TrimSpace(p.Title) != p.Title || utf8.RuneCountInString(p.Title) > 16 || slices.Contains([]string{"设置", "收藏夹", "资源库", "上传", "刷新", "退出", "下载任务"}, p.Title) {
 		return catalogPage{}, ErrManifest
 	}
 	page := catalogPage{title: p.Title}

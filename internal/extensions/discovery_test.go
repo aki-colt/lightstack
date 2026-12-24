@@ -19,6 +19,7 @@ func TestDiscoveryManifest(t *testing.T) {
 		bytes.Replace(discovery, []byte("catalog.searchSelected"), []byte("filesystem.open"), 1),
 		bytes.Replace(discovery, []byte("catalog.results"), []byte("custom.script"), 1),
 		bytes.Replace(discovery, []byte("发现"), []byte("设置"), 1),
+		bytes.Replace(bytes.Replace(discovery, []byte("1.0.0"), []byte("1.2.0"), 1), []byte("发现"), []byte("下载任务"), 1),
 	} {
 		if h.installDiscovery(bad) == nil {
 			t.Fatal("unreviewed authority")

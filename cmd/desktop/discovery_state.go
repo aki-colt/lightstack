@@ -18,7 +18,7 @@ func hasDiscovery(r wire.Reply) bool {
 func discoveryLabel(title string) string {
 	title = strings.TrimSpace(title)
 	switch title {
-	case "资源库", "收藏夹", "设置", "上传", "刷新", "退出":
+	case "资源库", "收藏夹", "设置", "上传", "刷新", "退出", "下载任务":
 		return title + "（发现）"
 	}
 	return title

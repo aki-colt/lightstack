@@ -10,7 +10,7 @@ import (
 
 func TestDiscoveryContributionAndConsent(t *testing.T) {
 	r := wire.Reply{DiscoveryTitle: "发现", SourceRevision: "v1"}
-	if discoveryLabel(" 设置 ") == "设置" || discoveryLabel("目录") != "目录" {
+	if discoveryLabel("下载任务") == "下载任务" || discoveryLabel(" 设置 ") == "设置" || discoveryLabel("目录") != "目录" {
 		t.Fatal("manifest title collision")
 	}
 	if hasDiscovery(r) {
