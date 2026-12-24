@@ -34,6 +34,9 @@ type local struct {
 
 func (l local) Run(ctx context.Context, c wire.Command) (wire.Reply, error) {
 	r, e := l.App.Run(ctx, "本机", l.session, c)
+	if e != nil && (c.Op == "bookmark.put" || c.Op == "bookmark.delete" || c.Op == "bookmark.resolve") {
+		return r, client.BookmarkError(errors.Is(e, store.ErrConflict))
+	}
 	if errors.Is(e, store.ErrConflict) {
 		return r, client.ErrConflict
 	}

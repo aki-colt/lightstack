@@ -97,6 +97,9 @@ func (q *progress) flush() {
 		}
 		if c.Op == "page" && q.pending.Op == "" {
 			q.show(c, r)
+			if q.failed != nil {
+				return
+			}
 			q.save(c.Position)
 			return
 		}
@@ -206,18 +209,45 @@ func (x *screen) newProgress() *progress {
 func (x *screen) reader() {
 	pos, text := ui.NewSignal(x.entry.Position), ui.NewSignal(x.entry.Text)
 	q := x.newProgress()
-	q.show = func(c wire.Command, r wire.Reply) { pos.Set(c.Position); text.Set(r.Text) }
-	line(func() { button("返回", q.back); heading(x.current.Title) })
+	comic := x.current.Kind == "comic"
+	bitmap := ui.NewSignal[*ui.Bitmap](nil)
+	show := func(n int64, r wire.Reply) {
+		if comic {
+			b, err := pageBitmap(r)
+			if err != nil {
+				q.failed = errors.New("无法显示此漫画页")
+				q.status(q.failed)
+				return
+			}
+			bitmap.Set(b)
+		} else {
+			text.Set(r.Text)
+		}
+		pos.Set(n)
+	}
+	q.show = func(c wire.Command, r wire.Reply) { show(c.Position, r) }
+	if comic {
+		show(x.entry.Position, x.entry)
+	}
 	next := x.entry.Position
-	move := func(delta int64) {
-		n := next + delta
+	jump := func(n int64) {
 		if n < 0 || n >= x.current.Pages || q.returning || q.failed != nil {
 			return
 		}
 		next = n
 		q.requestPage(n)
 	}
+	move := func(delta int64) { jump(next + delta) }
+	x.titleAndMarks(q, q.back, func() (int64, bool) { return pos.Peek(), true }, jump)
 	ui.Column().Style(full, s.Background(white), s.Padding(22), s.Gap(16)).Children(func() {
+		if comic {
+			ui.Dynamic(func() {
+				if b := bitmap.Get(); b != nil {
+					ui.Image(b).Fit(ui.Contain).Style(full, s.Height(448))
+				}
+			})
+			return
+		}
 		ui.Text(func() string { return text.Get() }).Style(full, s.TextColor(ink), s.FontSize(18), s.LineHeight(1.7)).Selectable()
 	})
 	line(func() {
@@ -251,11 +281,29 @@ func (x *screen) player() {
 		}
 		q.back()
 	}
-	line(func() { button("返回", back); heading(x.current.Title) })
 	if e != nil {
+		button("返回", q.discard)
 		note("播放器不可用，请检查运行环境。")
 		return
 	}
+	goTo := func(at int64) {
+		if !ready || q.closed || q.returning || q.failed != nil {
+			return
+		}
+		if d := p.Duration().Milliseconds(); d > 0 {
+			at = min(d, at)
+		}
+		q.beginSeek(p.Position().Milliseconds(), at, time.Now())
+		p.Seek(time.Duration(at) * time.Millisecond)
+	}
+	x.titleAndMarks(q, back, func() (int64, bool) {
+		if !ready || x.current.DurationMS == 0 || p.Err() != nil {
+			return 0, false
+		}
+		p.Pause()
+		at := min(p.Position().Milliseconds(), x.current.DurationMS)
+		return at, at >= 0
+	}, goTo)
 	clock := ui.NewSignal(int64(0))
 	comments := ui.NewSignal(true)
 	subs := ui.NewSignal(true)
@@ -306,12 +354,7 @@ func (x *screen) player() {
 		if q.seeking != nil {
 			base = q.seeking.target
 		}
-		at := max(0, base+by)
-		if d := p.Duration().Milliseconds(); d > 0 {
-			at = min(d, at)
-		}
-		q.beginSeek(from, at, time.Now())
-		p.Seek(time.Duration(at) * time.Millisecond)
+		goTo(max(0, base+by))
 	}
 	line(func() {
 		primary("播放 / 暂停", func() {
@@ -338,7 +381,11 @@ func (x *screen) player() {
 		}
 	})
 	line(func() {
-		button("保存并返回", back)
+		button("保存并返回", func() {
+			if !x.busy {
+				back()
+			}
+		})
 	})
 	last := time.Now()
 	var tick func()

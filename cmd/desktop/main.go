@@ -180,7 +180,7 @@ func (x *screen) open(it wire.Item) {
 	x.send(wire.Command{Op: "claim", Item: it.ID}, func(r wire.Reply) {
 		x.current = it
 		x.entry = r
-		if it.Kind == "book" {
+		if it.Kind != "video" {
 			x.page.Set("reader")
 		} else {
 			x.page.Set("movie")
@@ -243,6 +243,16 @@ func (x *screen) favorites() {
 		x.row(it, &edge)
 	}
 }
+func mediaAction(kind string) (string, string) {
+	switch kind {
+	case "comic":
+		return "漫画", "阅读"
+	case "book":
+		return "文稿", "阅读"
+	default:
+		return "视频", "播放"
+	}
+}
 func (x *screen) row(it wire.Item, edge *wire.Membership) {
 	mode := ui.NewSignal("")
 	folder := ui.NewSignal("喜欢")
@@ -253,12 +263,7 @@ func (x *screen) row(it wire.Item, edge *wire.Membership) {
 	var action wire.Command
 	ui.Column().Style(full, s.Padding(gap), s.Gap(8), s.Background(white)).Children(func() {
 		line(func() {
-			label := "视频"
-			op := "播放"
-			if it.Kind == "book" {
-				label = "文稿"
-				op = "阅读"
-			}
+			label, op := mediaAction(it.Kind)
 			if edge != nil {
 				label = edge.Folder
 			}

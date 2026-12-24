@@ -23,6 +23,13 @@ import (
 var ErrLogin = errors.New("请登录资料库")
 var ErrConflict = errors.New("位置或收藏已在别处更新，请返回后重新打开")
 
+func BookmarkError(conflict bool) error {
+	if conflict {
+		return errors.New("书签或文件已变化，请重新打开书签列表")
+	}
+	return errors.New("书签操作未确认，请核对列表和输入，最多 200 条")
+}
+
 type Remote struct {
 	view atomic.Pointer[string]
 	Base string
@@ -82,6 +89,9 @@ func (r *Remote) post(ctx context.Context, path string, v any) (out wire.Reply, 
 		return out, errors.New("连接中断，请检查服务器")
 	}
 	defer resp.Body.Close()
+	if c, ok := v.(wire.Command); ok && strings.HasPrefix(c.Op, "bookmark.") && resp.StatusCode != 200 && resp.StatusCode != 401 {
+		return out, BookmarkError(resp.StatusCode == 409)
+	}
 	switch resp.StatusCode {
 	case 401:
 		return out, ErrLogin
