@@ -1,4 +1,4 @@
-// Package media indexes a read-only directory without exposing its paths.
+// Package media indexes media directories without exposing their paths.
 package media
 
 import (
@@ -37,23 +37,34 @@ type file struct {
 	changed      int64
 }
 type Library struct {
-	mu      sync.RWMutex
-	root    *os.Root
-	files   map[string]file
-	Items   []Item
-	private []os.FileInfo
-	pages   pageCache
+	mu               sync.RWMutex
+	scope            string
+	attached, closed bool
+	children         []*Library
+	root             *os.Root
+	files            map[string]file
+	Items            []Item
+	private          []os.FileInfo
+	pages            pageCache
 }
 
-func (l *Library) Close() error { return l.root.Close() }
-
 func Open(dir string, private ...os.FileInfo) (*Library, error) {
+	return openIndex(context.Background(), dir, "", private)
+}
+
+func openIndex(ctx context.Context, dir, key string, private []os.FileInfo) (*Library, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, err
 	}
-	l := &Library{root: root, files: make(map[string]file), private: private}
+	l := &Library{scope: key, root: root, files: make(map[string]file), private: private}
 	err = fs.WalkDir(root.FS(), ".", func(path string, d fs.DirEntry, err error) error {
+		if e := ctx.Err(); e != nil {
+			return e
+		}
 		if err != nil {
 			return err
 		}
@@ -70,13 +81,16 @@ func Open(dir string, private ...os.FileInfo) (*Library, error) {
 		if !supported(ext) {
 			return nil
 		}
-		x, err := l.inspect(context.Background(), filepath.FromSlash(path), ext, nil)
+		x, err := l.inspect(ctx, filepath.FromSlash(path), ext, nil)
 		if err == nil && x.item.ID != "" {
 			l.Items = append(l.Items, x.item)
 			l.files[x.item.ID] = x
 		}
 		return err
 	})
+	if err == nil {
+		err = ctx.Err()
+	}
 	if err != nil {
 		root.Close()
 		return nil, err
@@ -167,7 +181,11 @@ func (l *Library) inspect(ctx context.Context, name, ext string, expected os.Fil
 		}
 	}
 	digest := hex.EncodeToString(h.Sum(nil))
-	id := fmt.Sprintf("%x", sha256.Sum256([]byte(filepath.ToSlash(name)+"\x00"+digest)))[:32]
+	version := filepath.ToSlash(name) + "\x00" + digest
+	if l.scope != "" {
+		version = l.scope + "\x00" + version
+	}
+	id := fmt.Sprintf("%x", sha256.Sum256([]byte(version)))[:32]
 	meta := metadata.Parse(name)
 	item.ID, item.Title, item.Year = id, meta.Title, meta.Year
 	if item.Title == "" {
@@ -182,10 +200,14 @@ func (l *Library) inspect(ctx context.Context, name, ext string, expected os.Fil
 
 // File pins an indexed regular file, even if a path is replaced after opening.
 func (l *Library) File(id string) (*os.File, error) {
-	x, ok := l.lookup(id)
+	owner, x, ok := l.lookup(id)
 	if !ok {
 		return nil, fs.ErrNotExist
 	}
+	return owner.openFile(x)
+}
+
+func (l *Library) openFile(x file) (*os.File, error) {
 	f, e := l.root.Open(x.name)
 	if e != nil {
 		return nil, e
@@ -212,7 +234,7 @@ func (x file) matches(f *os.File) bool {
 	_, err = io.Copy(h, io.NewSectionReader(f, 0, st.Size()))
 	return err == nil && hex.EncodeToString(h.Sum(nil)) == x.digest
 }
-func (l *Library) Lookup(id string) (Item, bool) { x, ok := l.lookup(id); return x.item, ok }
+func (l *Library) Lookup(id string) (Item, bool) { _, x, ok := l.lookup(id); return x.item, ok }
 
 func (l *Library) aux(name string) []byte {
 	st, e := l.root.Lstat(name)
@@ -235,19 +257,22 @@ func (l *Library) aux(name string) []byte {
 	return b
 }
 func (l *Library) Detail(id string, page int64) (Detail, error) {
-	x, ok := l.lookup(id)
-	if ok && x.item.Kind != "video" {
-		entry, err := l.readPage(id, page)
+	owner, x, ok := l.lookup(id)
+	if !ok {
+		return Detail{}, fs.ErrNotExist
+	}
+	if x.item.Kind != "video" {
+		entry, err := l.readPage(owner, x, page)
 		if err != nil {
 			return Detail{}, err
 		}
 		return entry.detail(page), nil
 	}
-	f, e := l.File(id)
+	f, e := owner.openFile(x)
 	if e != nil {
 		return Detail{}, e
 	}
 	defer f.Close()
 	vtt := strings.TrimSuffix(x.name, filepath.Ext(x.name)) + ".vtt"
-	return Detail{Comments: comments(l.aux(x.name+".danmaku.json"), x.digest), Captions: captions(l.aux(vtt))}, nil
+	return Detail{Comments: comments(owner.aux(x.name+".danmaku.json"), x.digest), Captions: captions(owner.aux(vtt))}, nil
 }

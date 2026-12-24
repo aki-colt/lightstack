@@ -13,11 +13,11 @@ type Source struct {
 }
 
 func (l *Library) Source(id string) (Source, error) {
-	x, ok := l.lookup(id)
+	owner, x, ok := l.lookup(id)
 	if !ok {
 		return Source{}, fs.ErrInvalid
 	}
-	f, e := l.File(id)
+	f, e := owner.openFile(x)
 	if e != nil {
 		return Source{}, e
 	}
@@ -50,11 +50,11 @@ func (l *Library) Annotate(records map[string]Item) {
 }
 
 func (l *Library) ComicNames(id string) ([]string, error) {
-	x, ok := l.lookup(id)
+	owner, x, ok := l.lookup(id)
 	if !ok || x.item.Kind != "comic" {
 		return nil, fs.ErrInvalid
 	}
-	f, e := l.File(id)
+	f, e := owner.openFile(x)
 	if e != nil {
 		return nil, e
 	}

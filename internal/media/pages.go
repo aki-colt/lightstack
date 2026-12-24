@@ -65,13 +65,17 @@ func (c *pageCache) remember(p pageEntry) {
 
 // CheckPage requires an indexed text or comic page that can actually be read.
 func (l *Library) CheckPage(id string, position int64) error {
-	_, err := l.readPage(id, position)
+	owner, x, ok := l.lookup(id)
+	if !ok {
+		return fs.ErrInvalid
+	}
+	_, err := l.readPage(owner, x, position)
 	return err
 }
 
-func (l *Library) readPage(id string, page int64) (pageEntry, error) {
-	x, ok := l.lookup(id)
-	if !ok || page < 0 || page >= x.item.Pages {
+func (l *Library) readPage(owner *Library, x file, page int64) (pageEntry, error) {
+	id := x.item.ID
+	if page < 0 || page >= x.item.Pages {
 		return pageEntry{}, fs.ErrInvalid
 	}
 	key := page
@@ -82,7 +86,7 @@ func (l *Library) readPage(id string, page int64) (pageEntry, error) {
 	c := &l.pages
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	f, err := l.File(id)
+	f, err := owner.openFile(x)
 	if err != nil {
 		return pageEntry{}, err
 	}

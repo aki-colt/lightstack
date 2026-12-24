@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 )
 
@@ -43,19 +42,6 @@ func (in PreparedImport) Matches(info os.FileInfo, digest string) bool {
 	return info != nil && in.file.info != nil && in.file.digest == digest && os.SameFile(in.file.info, info)
 }
 
-func (l *Library) Snapshot() []Item {
-	l.mu.RLock()
-	defer l.mu.RUnlock()
-	return slices.Clone(l.Items)
-}
-
-func (l *Library) lookup(id string) (file, bool) {
-	l.mu.RLock()
-	defer l.mu.RUnlock()
-	x, ok := l.files[id]
-	return x, ok
-}
-
 func (l *Library) Register(in PreparedImport) {
 	x, it := in.file, in.Item
 	if in.owner != l || it.ID != x.item.ID || it.Kind != x.item.Kind || it.Pages != x.item.Pages || it.DurationMS != x.item.DurationMS {
@@ -78,7 +64,7 @@ func (l *Library) Register(in PreparedImport) {
 	x.item = it
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if _, exists := l.files[it.ID]; exists {
+	if _, exists := l.files[it.ID]; l.closed || exists {
 		return
 	}
 	l.files[it.ID] = x
