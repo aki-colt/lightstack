@@ -33,7 +33,7 @@ type api struct {
 func Handler(a *app.App, web string, accounts map[string]string) http.Handler {
 	h := &api{a: a, accounts: accounts, sessions: map[string]session{}}
 	mux := http.NewServeMux()
-	for _, name := range []string{"index.html", "app.wasm", "wasm_exec.js"} {
+	for _, name := range []string{"index.html", "app.wasm", "wasm_exec.js", "THIRD-PARTY.txt"} {
 		path := "/" + name
 		if name == "index.html" {
 			path = "/{$}"

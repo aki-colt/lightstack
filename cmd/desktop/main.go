@@ -1,0 +1,333 @@
+// Command desktop shares a single Go view between native windows and browsers.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/aki-colt/lightstack/internal/client"
+	"github.com/aki-colt/lightstack/internal/extensions/settings"
+	"github.com/aki-colt/lightstack/internal/wire"
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+type backend interface {
+	Run(context.Context, wire.Command) (wire.Reply, error)
+}
+type screen struct {
+	api          backend
+	remote       *client.Remote
+	instance     string
+	close        func()
+	context      *ui.Context
+	page, notice *ui.Signal[string]
+	busy         bool
+	data, entry  wire.Reply
+	current      wire.Item
+	density      string
+	tab          string
+}
+
+var (
+	ink    = s.RGB(26, 45, 57)
+	quiet  = s.RGB(81, 103, 116)
+	accent = s.RGB(23, 97, 96)
+	paper  = s.RGB(239, 243, 245)
+	white  = s.RGB(255, 255, 255)
+	full   = s.Width(s.Fill)
+)
+
+func main() {
+	x := setup()
+	if x.close != nil {
+		defer x.close()
+	}
+	mygo.App.WhenReady(func() {
+		mygo.NewWindow(mygo.WindowOptions{Title: "光栈  Lightstack", Width: 960, Height: 740, Content: ui.View(x.view)})
+	})
+	if e := mygo.App.Run(); e != nil {
+		log.Fatal(e)
+	}
+}
+func button(label string, fn func()) ui.Element {
+	return ui.Button(label).Style(s.Radius(3), s.FontSize(14), s.PaddingX(14), s.PaddingY(9)).OnClick(fn)
+}
+func primary(label string, fn func()) {
+	button(label, fn).Style(s.Background(accent), s.TextColor(white), s.Hover(s.Background(s.RGB(17, 79, 80))), s.Pressed(s.Background(ink)))
+}
+func heading(text string) { ui.Text(text).Style(s.FontSize(25), s.TextColor(ink), s.MaxLines(2)) }
+func note(text string)    { ui.Text(text).Style(s.FontSize(14), s.TextColor(quiet)) }
+func line(body func()) {
+	ui.Row().Style(full, s.Align(s.Center), s.Wrap(true), s.Gap(10)).Children(body)
+}
+func (x *screen) view() {
+	x.context = ui.Current()
+	x.page = ui.NewSignal("loading")
+	x.notice = ui.NewSignal("正在读取资料库…")
+	ui.Column().Style(full, s.Height(s.Fill), s.Background(paper)).Children(func() {
+		ui.Row().Style(full, s.Background(white), s.Padding(18), s.Align(s.Center), s.Gap(12)).Children(func() {
+			ui.Box().Style(s.Width(5), s.Height(22), s.Background(accent))
+			ui.Text("光栈  Lightstack").Style(s.FontSize(18), s.TextColor(ink))
+			ui.Box().Style(s.Grow(1))
+			ui.Dynamic(func() {
+				p := x.page.Get()
+				if p != "login" && p != "loading" {
+					if x.remote != nil {
+						note(x.data.Account)
+					} else {
+						note("本机资料库")
+					}
+					if p == "library" && x.remote != nil {
+						button("退出", x.logout)
+					}
+				}
+			})
+		})
+		ui.ScrollView().Style(full, s.Grow(1)).Children(func() {
+			ui.Column().Style(full, s.MaxWidth(1040), s.AlignSelf(s.Center), s.Padding(22), s.Gap(16)).Children(func() {
+				ui.Dynamic(func() {
+					switch x.page.Get() {
+					case "login":
+						x.login()
+					case "library":
+						x.library()
+					case "reader":
+						x.reader()
+					case "movie":
+						x.player()
+					case "error":
+						button("重新连接", x.refresh)
+					}
+				})
+				ui.Text(func() string { return x.notice.Get() }).Style(s.FontSize(14), s.TextColor(quiet))
+			})
+		})
+	})
+	x.context.After(time.Millisecond, x.refresh)
+}
+
+// Keep all view transitions on the UI thread, including error handling.
+func (x *screen) async(work func() (wire.Reply, error), done func(wire.Reply)) {
+	if x.busy {
+		return
+	}
+	x.busy = true
+	go func() {
+		r, e := work()
+		x.context.Post(func() {
+			x.busy = false
+			if e != nil {
+				if errors.Is(e, client.ErrLogin) {
+					x.data = wire.Reply{}
+					x.page.Set("login")
+				} else if x.page.Peek() == "loading" {
+					x.page.Set("error")
+				}
+				x.notice.Set(e.Error())
+				return
+			}
+			x.notice.Set("")
+			done(r)
+		})
+	}()
+}
+func (x *screen) send(c wire.Command, done func(wire.Reply)) {
+	x.async(func() (wire.Reply, error) { return x.api.Run(context.Background(), c) }, done)
+}
+func (x *screen) login() {
+	name, key := ui.NewSignal(""), ui.NewSignal("")
+	ui.Column().Style(s.MaxWidth(380), full, s.Gap(16), s.PaddingTop(45)).Children(func() {
+		heading("连接资料库")
+		note(strings.TrimSuffix(x.instance, "/api/v1/"))
+		ui.TextInput(name).Label("账号").Placeholder("账号").Style(full)
+		ui.TextInput(key).Password(true).Label("访问密钥").Placeholder("访问密钥").Style(full)
+		primary("登录", func() {
+			v := wire.Login{Account: name.Peek(), Key: key.Peek()}
+			key.Set("")
+			x.async(func() (wire.Reply, error) { return wire.Reply{}, x.remote.Login(context.Background(), v) }, func(wire.Reply) { x.refresh() })
+		})
+	})
+}
+func (x *screen) logout() {
+	x.async(func() (wire.Reply, error) { return wire.Reply{}, x.remote.Logout(context.Background()) }, func(wire.Reply) {
+		x.data = wire.Reply{}
+		x.entry = wire.Reply{}
+		x.tab = ""
+		x.page.Set("login")
+	})
+}
+func (x *screen) refresh() {
+	x.send(wire.Command{Op: "library"}, func(r wire.Reply) {
+		x.data = r
+		x.density = settings.NewDevice(x.instance, r.Account).Load()
+		if x.page.Peek() == "library" {
+			x.page.Set("loading")
+		}
+		x.page.Set("library")
+	})
+}
+func (x *screen) update(c wire.Command) { x.send(c, func(wire.Reply) { x.refresh() }) }
+func (x *screen) open(it wire.Item) {
+	x.send(wire.Command{Op: "claim", Item: it.ID}, func(r wire.Reply) {
+		x.current = it
+		x.entry = r
+		if it.Kind == "book" {
+			x.page.Set("reader")
+		} else {
+			x.page.Set("movie")
+		}
+	})
+}
+func (x *screen) library() {
+	tab := ui.NewSignal(x.tab)
+	query := ui.NewSignal("")
+	line(func() {
+		for _, t := range []string{"资源库", "收藏夹", "设置"} {
+			button(t, func() { tab.Set(t); x.tab = t })
+		}
+		ui.Box().Style(s.Grow(1))
+		button("刷新", x.refresh)
+	})
+	ui.Dynamic(func() {
+		switch tab.Get() {
+		case "收藏夹":
+			x.favorites()
+		case "设置":
+			x.preferences()
+		default:
+			ui.TextInput(query).Placeholder("搜索标题").Label("搜索作品").Style(full)
+			ui.Dynamic(func() {
+				q := strings.ToLower(strings.TrimSpace(query.Get()))
+				n := 0
+				for _, it := range x.data.Items {
+					if !strings.Contains(strings.ToLower(it.Title), q) {
+						continue
+					}
+					n++
+					x.row(it, nil)
+				}
+				if n == 0 {
+					note("没有匹配的作品。请检查媒体目录和搜索词。")
+				}
+			})
+		}
+	})
+}
+func (x *screen) favorites() {
+	title := "收藏夹"
+	if x.data.Extension.ID != "" {
+		title = x.data.Extension.Title
+	}
+	heading(title)
+	if len(x.data.Memberships) == 0 {
+		note("在资源库中选择作品，点击「收藏」后即可在这里找到。")
+	}
+	byID := map[string]wire.Item{}
+	for _, it := range x.data.Items {
+		byID[it.ID] = it
+	}
+	for _, edge := range x.data.Memberships {
+		it, ok := byID[edge.Item]
+		if !ok {
+			it.Title = "当前版本不可用"
+		}
+		x.row(it, &edge)
+	}
+}
+func (x *screen) row(it wire.Item, edge *wire.Membership) {
+	mode := ui.NewSignal("")
+	folder := ui.NewSignal("喜欢")
+	gap := 16
+	if x.density == "compact" {
+		gap = 8
+	}
+	var action wire.Command
+	ui.Column().Style(full, s.Padding(gap), s.Gap(8), s.Background(white)).Children(func() {
+		line(func() {
+			label := "视频"
+			op := "播放"
+			if it.Kind == "book" {
+				label = "文稿"
+				op = "阅读"
+			}
+			if edge != nil {
+				label = edge.Folder
+			}
+			ui.Text(label).Style(s.TextColor(accent), s.FontSize(14), s.MaxLines(1), s.MaxWidth(150))
+			ui.Text(it.Title).Style(s.FontSize(17), s.TextColor(ink), s.MaxLines(2), s.Grow(1))
+			if it.Year != 0 {
+				note(fmt.Sprint(it.Year))
+			}
+			if edge == nil {
+				button("收藏", func() { mode.Set("add") })
+			} else if x.data.Extension.ID != "" {
+				button(x.data.Extension.Label, func() {
+					action = wire.Command{Op: "preview", Edge: edge.ID, Revision: x.data.Extension.Revision}
+					x.send(action, func(r wire.Reply) { action.Preview = r.Preview; action.Op = "unlink"; mode.Set("remove") })
+				})
+			}
+			if it.ID != "" {
+				primary(op, func() { x.open(it) })
+			}
+		})
+		ui.Dynamic(func() {
+			switch mode.Get() {
+			case "add":
+				line(func() {
+					ui.TextInput(folder).Style(s.Width(164)).Label("收藏夹名称")
+					primary("保存", func() { x.update(wire.Command{Op: "add", Item: it.ID, Folder: folder.Peek()}) })
+					button("取消", func() { mode.Set("") })
+				})
+			case "remove":
+				line(func() {
+					note("仅从「" + edge.Folder + "」移除，保留文件和其他收藏。")
+					primary("确认移除", func() { x.update(action) })
+					button("取消", func() { mode.Set("") })
+				})
+			}
+		})
+	})
+}
+func (x *screen) preferences() {
+	heading("显示和收藏")
+	line(func() {
+		note("当前设备的列表密度")
+		for _, p := range []struct{ id, title string }{{"compact", "紧凑"}, {"comfortable", "宽松"}} {
+			label := p.title
+			if x.density == p.id {
+				label = "✓ " + label
+			}
+			button(label, func() {
+				if settings.NewDevice(x.instance, x.data.Account).Save(p.id) != nil {
+					x.notice.Set("设备设置保存失败")
+					return
+				}
+				x.refresh()
+			})
+		}
+	})
+	line(func() {
+		note("账号收藏排序")
+		for _, v := range []string{"recent", "title"} {
+			label := map[string]string{"recent": "最近添加", "title": "标题"}[v]
+			if x.data.Sort == v {
+				label = "✓ " + label
+			}
+			button(label, func() { x.update(wire.Command{Op: "preferences", Enabled: x.data.Enabled, Sort: v}) })
+		}
+	})
+	line(func() {
+		label := "开启收藏整理"
+		if x.data.Enabled {
+			label = "停用收藏整理"
+		}
+		button(label, func() { x.update(wire.Command{Op: "preferences", Enabled: !x.data.Enabled, Sort: x.data.Sort}) })
+		note(x.data.Extension.Version)
+	})
+}
