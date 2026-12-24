@@ -116,3 +116,26 @@ func changed(result sql.Result, err error) error {
 	}
 	return nil
 }
+
+// Verify the nonce inside the transaction rather than relying on dialect-
+// specific affected-row counts for duplicate inserts.
+func (s *Store) firstRevision(ctx context.Context, insert, read, scope, payload, revision string) error {
+	if s.dialect == "mariadb" {
+		insert += " ON DUPLICATE KEY UPDATE revision_id=revision_id"
+	} else {
+		insert += " ON CONFLICT DO NOTHING"
+	}
+	return s.atomic(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, s.bind(insert), scope, payload, revision); err != nil {
+			return err
+		}
+		var won string
+		if err := tx.QueryRowContext(ctx, s.bind(read), scope).Scan(&won); err != nil {
+			return err
+		}
+		if won != revision {
+			return ErrConflict
+		}
+		return nil
+	})
+}

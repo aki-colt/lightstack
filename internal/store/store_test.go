@@ -140,6 +140,7 @@ func TestContract(t *testing.T) {
 			testConcurrentImports(t, s, peer)
 			testDevices(t, s, peer)
 			testSourceSelection(t, s, peer, user)
+			testScanRoots(t, s, peer)
 			const record = `{"Title":"秋日 🍁","Year":2026}`
 			if err := s.PutEditorial(ctx, user, item, record); err != nil {
 				t.Fatal(err)

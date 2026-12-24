@@ -44,24 +44,7 @@ func (s *Store) SetSourceSelection(ctx context.Context, user, expected string, i
 		const q = "UPDATE ls_source_grants SET selection_json=?,revision_id=? WHERE account_id=? AND revision_id=?"
 		return changed(s.db.ExecContext(ctx, s.bind(q), string(payload), rev, user, expected))
 	}
-	// Verify our nonce rather than relying on dialect-specific affected-row counts.
-	insert := "INSERT INTO ls_source_grants(account_id,selection_json,revision_id) VALUES(?,?,?) "
-	if s.dialect == "mariadb" {
-		insert += "ON DUPLICATE KEY UPDATE revision_id=revision_id"
-	} else {
-		insert += "ON CONFLICT(account_id) DO NOTHING"
-	}
-	return s.atomic(ctx, func(tx *sql.Tx) error {
-		if _, e := tx.ExecContext(ctx, s.bind(insert), user, string(payload), rev); e != nil {
-			return e
-		}
-		var won string
-		if e := tx.QueryRowContext(ctx, s.bind("SELECT revision_id FROM ls_source_grants WHERE account_id=?"), user).Scan(&won); e != nil {
-			return e
-		}
-		if won != rev {
-			return ErrConflict
-		}
-		return nil
-	})
+	const insert = "INSERT INTO ls_source_grants(account_id,selection_json,revision_id) VALUES(?,?,?)"
+	const read = "SELECT revision_id FROM ls_source_grants WHERE account_id=?"
+	return s.firstRevision(ctx, insert, read, user, string(payload), rev)
 }
