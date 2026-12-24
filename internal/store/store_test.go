@@ -133,6 +133,8 @@ func TestContract(t *testing.T) {
 			}
 			testRecent(t, s, peer, user+"-recent")
 			testConcurrentWrites(t, s, peer, user)
+			testBookmarks(t, s, peer)
+			testBookmarkRace(t, s, peer)
 		})
 	}
 }
