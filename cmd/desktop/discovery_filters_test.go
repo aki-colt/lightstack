@@ -4,7 +4,6 @@ import (
 	"context"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/aki-colt/lightstack/internal/wire"
 	"github.com/egoist/mygo/ui"
@@ -53,25 +52,7 @@ func TestFilteredPreview(t *testing.T) {
 	x := &screen{api: a, instance: t.TempDir()}
 	win := ui.NewTester(x.view, 375, 860)
 	defer win.Close()
-	wait := func(label string) {
-		t.Helper()
-		for end := time.Now().Add(2 * time.Second); time.Now().Before(end); {
-			win.Frame()
-			if !x.busy && win.HasText(label) {
-				return
-			}
-			time.Sleep(time.Millisecond)
-		}
-		t.Fatalf("missing %s %v", label, win.Texts())
-	}
-	click := func(label string) {
-		t.Helper()
-		wait(label)
-		if err := win.Click(label); err != nil {
-			t.Fatal(err)
-		}
-		win.Frame()
-	}
+	wait, click := viewActions(t, x, win)
 	input := func(label, value string) {
 		t.Helper()
 		if err := win.Focus(label); err != nil {

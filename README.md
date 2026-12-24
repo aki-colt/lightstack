@@ -138,6 +138,8 @@ In a local desktop library with persistent state, choose **上传**. To enable t
 
 ## Reading and bookmarks
 
+Library and collection rows show the last confirmed page or playback time. Use **筛选和排序 → 仅看有进度的作品** to limit the list to works with a saved position beyond the beginning. Returning to page one or time zero clears this indicator. Bookmarks remain available. Refresh to see changes from another device.
+
 Choose **添加书签** in the reader or player. The editor captures the current page or pauses at the current video time. Choose **书签** to jump, edit the annotation or confirm deletion. Editing preserves the location. Marks are scoped to one account and edition, independently of automatic resume. You can save 200 per work, with 80 characters for a name and 500 for a description. Named video locations require a readable movie duration.
 
 - Text EPUB uses unencrypted linear UTF-8 XHTML in spine order. Maximum archive and declared expanded size are 64 MiB each, with up to 2,048 entries and 8 MiB of text. Complex styling, embedded audio and fixed layouts are unsupported.

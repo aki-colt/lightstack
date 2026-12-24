@@ -11,14 +11,14 @@ import (
 
 type libraryControls struct {
 	query, tag, kind, order *ui.Signal[string]
-	expanded                *ui.Signal[bool]
+	expanded, resumed       *ui.Signal[bool]
 }
 
 func newLibraryControls() libraryControls {
 	return libraryControls{
 		query: ui.NewSignal(""), tag: ui.NewSignal(""),
 		kind: ui.NewSignal(""), order: ui.NewSignal(""),
-		expanded: ui.NewSignal(false),
+		expanded: ui.NewSignal(false), resumed: ui.NewSignal(false),
 	}
 }
 
@@ -27,6 +27,7 @@ func (f libraryControls) clear() {
 	f.tag.Set("")
 	f.kind.Set("")
 	f.order.Set("")
+	f.resumed.Set(false)
 }
 
 func kindLabel(value string) string {
@@ -54,6 +55,9 @@ func orderLabel(value string) string {
 
 func (f libraryFilter) summary() string {
 	var labels []string
+	if f.resumed {
+		labels = append(labels, "有进度")
+	}
 	if f.kind != "" {
 		labels = append(labels, kindLabel(f.kind))
 	}
@@ -84,6 +88,7 @@ func (f libraryControls) fields(items []wire.Item) {
 		line(func() {
 			ui.SelectNamed(f.kind, []string{"", "video", "image", "comic", "book"}, kindLabel).Label("媒体类型").Style(s.Width(134))
 			f.sortAndTags(libraryTags(items), "精确标签")
+			ui.Checkbox(f.resumed, "仅看有进度的作品")
 		})
 	})
 }
@@ -94,7 +99,7 @@ func (x *screen) libraryResults(controls libraryControls) {
 	ui.Dynamic(func() {
 		f := libraryFilter{
 			query: controls.query.Get(), tag: controls.tag.Get(),
-			kind: controls.kind.Get(), order: controls.order.Get(),
+			kind: controls.kind.Get(), order: controls.order.Get(), resumed: controls.resumed.Get(),
 		}
 		matches := f.selectItems(items)
 		if f != (libraryFilter{}) {

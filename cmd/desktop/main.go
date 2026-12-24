@@ -372,6 +372,7 @@ func (x *screen) row(it wire.Item, edge *wire.Membership) {
 						} else if it.Deferred {
 							x.send(wire.Command{Op: "metadata", Item: it.ID}, func(r wire.Reply) {
 								if r.Metadata != nil && r.Metadata.ID == it.ID && x.page.Peek() == "library" {
+									r.Metadata.Resume = it.Resume
 									it = *r.Metadata
 									mode.Set("info")
 								}
@@ -401,6 +402,18 @@ func (x *screen) row(it wire.Item, edge *wire.Membership) {
 				primary(op, func() { x.open(it) })
 			}
 		})
+		if it.Resume > 0 {
+			switch it.Kind {
+			case "video":
+				label := "上次看到 " + timestamp(it.Resume)
+				if it.DurationMS > 0 {
+					label += " / " + timestamp(it.DurationMS)
+				}
+				note(label)
+			case "book", "comic":
+				note(fmt.Sprintf("上次读到第 %d 页  ·  共 %d 页", it.Resume+1, it.Pages))
+			}
+		}
 		ui.Dynamic(func() {
 			switch mode.Get() {
 			case "info":

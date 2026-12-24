@@ -12,6 +12,7 @@ import (
 const libraryPageSize = 24
 
 type libraryFilter struct {
+	resumed                 bool
 	query, tag, kind, order string
 }
 
@@ -78,7 +79,7 @@ func (f libraryFilter) selectItems(items []wire.Item) librarySelection {
 	tag := strings.TrimSpace(f.tag)
 	for i := range items {
 		it := &items[i]
-		if f.kind != "" && it.Kind != f.kind {
+		if f.resumed && it.Resume <= 0 || f.kind != "" && it.Kind != f.kind {
 			continue
 		}
 		if it.Deferred && (len(words) != 0 || tag != "") {

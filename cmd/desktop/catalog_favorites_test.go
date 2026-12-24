@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/aki-colt/lightstack/internal/wire"
 	"github.com/egoist/mygo/ui"
@@ -33,25 +32,7 @@ func TestSaveOnlineWithoutDownload(t *testing.T) {
 	x := &screen{api: a, instance: t.TempDir()}
 	win := ui.NewTester(x.view, 415, 920)
 	defer win.Close()
-	wait := func(label string) {
-		t.Helper()
-		for end := time.Now().Add(2 * time.Second); time.Now().Before(end); {
-			win.Frame()
-			if !x.busy && win.HasText(label) {
-				return
-			}
-			time.Sleep(time.Millisecond)
-		}
-		t.Fatalf("missing %s %v", label, win.Texts())
-	}
-	click := func(label string) {
-		t.Helper()
-		wait(label)
-		if err := win.Click(label); err != nil {
-			t.Fatal(err)
-		}
-		win.Frame()
-	}
+	wait, click := viewActions(t, x, win)
 	click("发现")
 	if err := win.Focus("搜索关键词"); err != nil {
 		t.Fatal(err)

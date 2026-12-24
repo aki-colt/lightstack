@@ -151,8 +151,30 @@ func (x *screen) newProgress() *progress {
 	ctx, cancel := context.WithCancel(context.Background())
 	failure := ui.NewSignal("")
 	q := &progress{item: x.current.ID, epoch: x.entry.Epoch, seq: x.entry.Seq}
+	confirmed := x.entry.Position
 	q.leave = func() {
+		for i := range x.data.Items {
+			if x.data.Items[i].ID == q.item {
+				x.data.Items[i].Resume = confirmed
+				break
+			}
+		}
+		if errors.Is(q.failed, client.ErrConflict) {
+			x.page.Set("loading")
+			x.notice.Set("正在读取其他设备同步的进度…")
+			api := x.api
+			x.withFeedback(func() (wire.Reply, error) {
+				return api.Run(context.Background(), wire.Command{Op: "library"})
+			}, x.showLibrary, func(error) {
+				x.notice.Set("进度刷新失败，当前位置可能已过期。联网后请刷新。")
+				x.page.Set("library")
+			})
+			return
+		}
 		x.notice.Set("")
+		if q.failed != nil {
+			x.notice.Set("已返回上次确认的进度。联网后可刷新核对。")
+		}
 		x.page.Set("library")
 	}
 	q.status = func(err error) {
@@ -186,6 +208,9 @@ func (x *screen) newProgress() *progress {
 					x.notice.Set(err.Error())
 					return
 				}
+				if c.Op == "save" && err == nil {
+					confirmed = c.Position
+				}
 				done(r, err)
 			})
 		}()
@@ -198,7 +223,13 @@ func (x *screen) newProgress() *progress {
 				if q.canRetry() {
 					button("重试", q.retry)
 				}
-				button("放弃保存并返回", q.discard)
+				button("放弃保存并返回", func() {
+					if x.busy {
+						x.notice.Set("书签请求尚未完成，请稍后再返回。")
+						return
+					}
+					q.discard()
+				})
 			})
 		}
 	})

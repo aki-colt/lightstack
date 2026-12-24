@@ -21,4 +21,11 @@ The existing React application remains the production reference until parity tes
 14. Search multiple fields, filter by tag and media type, change sort order and page through the results. Collections must keep their original order.
 15. Opt into the library palette, refresh after a version upgrade, reject unreadable colors and restore the built-in theme with the rollback marker. A denied browser storage getter must not block startup.
 
+16. Check a mounted service before sign-in. Reject identity replacement, confirm the account, return to the local profile and clear the previous library from the view.
+17. Save a verified result from a filtered catalog page to two folders. Remove only one membership. Verify that opening collections and restarting do not fetch or import the work.
+18. Start a museum import explicitly. Inspect the queue, cancel and retry, verify the saved subject labels, then clear the record without changing the imported media.
+19. Verify the supported movie profiles through upload, authenticated ranges, restart and actual playback where a decoder is available.
+20. Validate packages offline and reject parent redirects, malformed contributions and orphan modules without starting a service or running guest logic.
+21. Check resume labels for books, comics and movies in both library and collection rows. Filter by saved positions and check account isolation, restart, rewind, takeover and a failed save.
+
 See the [approved architecture](../openspec/changes/native-desktop-server/proposal.md) for the full product target. Acceptance requires observed results.
