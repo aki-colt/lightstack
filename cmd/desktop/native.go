@@ -115,7 +115,19 @@ func setup() *screen {
 	if *ext != "" {
 		go a.Extensions.Watch(context.Background(), *ext, time.Second, func(error) { log.Print("extension update rejected") })
 	}
-	return &screen{api: local{a, rand.Text()}, instance: *profile, close: func() { a.Close() }}
+	identity, err := paths.State(*dir, *profile)
+	if err != nil {
+		log.Fatal("invalid local profile")
+	}
+	root, err := filepath.Abs(*dir)
+	if err != nil {
+		log.Fatal("invalid local media directory")
+	}
+	root, err = filepath.EvalSymlinks(root)
+	if err != nil {
+		log.Fatal("unavailable local media directory")
+	}
+	return &screen{api: local{a, rand.Text()}, instance: identity + "\x00" + root, close: func() { a.Close() }}
 }
 
 // The platform decoder consumes a short-lived URL for exactly one version.

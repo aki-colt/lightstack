@@ -12,7 +12,7 @@ func read(key string) (value string) {
 			value = ""
 		}
 	}()
-	return js.Global().Get("localStorage").Call("getItem", key).String()
+	return js.Global().Get("Reflect").Call("get", js.Global(), "localStorage").Call("getItem", key).String()
 }
 
 func write(key, value string) (err error) {
@@ -21,6 +21,6 @@ func write(key, value string) (err error) {
 			err = errors.New("browser preferences unavailable")
 		}
 	}()
-	js.Global().Get("localStorage").Call("setItem", key, value)
+	js.Global().Get("Reflect").Call("get", js.Global(), "localStorage").Call("setItem", key, value)
 	return nil
 }

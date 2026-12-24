@@ -13,6 +13,20 @@ html,body,#mygo{margin:0;width:100%;height:100%;overflow:hidden;background:#eff3
 (async () => {
   const status = document.getElementById("status")
   try {
+    // MyGo reads the saved locale before starting the application. Some
+    // browsers deny even the property getter. Keep writes visibly disabled.
+    try {
+      void window.localStorage
+    } catch (error) {
+      Object.defineProperty(window, "localStorage", {
+        configurable: true,
+        value: Object.freeze({
+          getItem() { return null },
+          setItem() { throw error },
+          removeItem() { throw error }
+        })
+      })
+    }
     const go = new Go()
     const { instance } = await WebAssembly.instantiateStreaming(fetch("./app.wasm"), go.importObject)
     status.hidden = true
