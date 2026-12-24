@@ -216,11 +216,14 @@ func (x *screen) logout() {
 func (x *screen) refresh() {
 	x.send(wire.Command{Op: "library"}, x.showLibrary)
 }
-func (x *screen) showLibrary(r wire.Reply) {
+func (x *screen) syncLibrary(r wire.Reply) {
 	x.data = r
 	device := settings.NewDevice(x.instance, r.Account)
 	x.density = device.Load()
 	x.applyTheme(device.Appearance())
+}
+func (x *screen) showLibrary(r wire.Reply) {
+	x.syncLibrary(r)
 	if x.page.Peek() == "library" {
 		x.page.Set("loading")
 	}
@@ -246,7 +249,7 @@ func (x *screen) library() {
 		x.tab = ""
 	}
 	tab := ui.NewSignal(x.tab)
-	query := ui.NewSignal("")
+	filters := newLibraryControls()
 	choose := func(t string) {
 		x.tab = t
 		tab.Set(t)
@@ -284,21 +287,7 @@ func (x *screen) library() {
 		case "设置":
 			x.preferences()
 		default:
-			ui.TextInput(query).Placeholder("搜索标题").Label("搜索作品").Style(full)
-			ui.Dynamic(func() {
-				q := strings.ToLower(strings.TrimSpace(query.Get()))
-				n := 0
-				for _, it := range x.data.Items {
-					if !strings.Contains(strings.ToLower(it.Title), q) {
-						continue
-					}
-					n++
-					x.row(it, nil)
-				}
-				if n == 0 {
-					note("没有匹配的作品。请检查媒体目录和搜索词。")
-				}
-			})
+			x.libraryResults(filters)
 		}
 	})
 }
