@@ -52,10 +52,10 @@ func TestOfficialRequestsAndMetadata(t *testing.T) {
 				if len(v) != 4 || v.Get(tc.field) != q {
 					t.Fatal("query not isolated")
 				}
-				if tc.id == "openlibrary" && (v.Get("limit") != "10" || v.Get("page") != "2" || v.Get("fields") != "key,title,author_name,first_publish_year,publisher") {
+				if tc.id == "openlibrary" && (v.Get("limit") != "10" || v.Get("page") != "2" || v.Get("fields") != "key,title,author_name,first_publish_year,publisher,subject") {
 					t.Fatal("Open Library parameters")
 				}
-				if tc.id == "crossref" && (v.Get("rows") != "10" || v.Get("offset") != "10" || v.Get("select") != "DOI,title,author,published,publisher") {
+				if tc.id == "crossref" && (v.Get("rows") != "10" || v.Get("offset") != "10" || v.Get("select") != "DOI,title,author,published,publisher,subject") {
 					t.Fatal("Crossref parameters")
 				}
 				return reply(200, tc.body), nil

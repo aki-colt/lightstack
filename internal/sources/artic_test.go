@@ -28,7 +28,7 @@ func TestMuseumMetadata(t *testing.T) {
 		calls++
 		v := req.URL.Query()
 		if req.Method != "GET" || req.URL.Scheme+"://"+req.URL.Host+req.URL.Path != "https://api.artic.edu/api/v1/artworks/search" ||
-			v.Get("q") != query || v.Get("query[term][is_public_domain]") != "true" || v.Get("fields") != "id,title,artist_title,date_start,image_id,is_public_domain" ||
+			v.Get("q") != query || v.Get("query[term][is_public_domain]") != "true" || v.Get("fields") != "id,title,artist_title,date_start,image_id,is_public_domain,classification_titles,subject_titles" ||
 			v.Get("limit") != "10" || v.Get("page") != "2" || len(v) != 5 || req.Header.Get("AIC-User-Agent") == "" {
 			t.Fatal("unexpected search request", req.URL)
 		}

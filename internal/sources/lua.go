@@ -3,9 +3,11 @@ package sources
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/aki-colt/lightstack/internal/cataloglink"
 	"github.com/aki-colt/lightstack/internal/wire"
@@ -50,6 +52,7 @@ func parse(ctx context.Context, script string, data []byte, out *wire.SourceResu
 		} else if id, ok := l.Get(5).(lua.LString); ok {
 			hit.URL = cataloglink.Details(out.ID, string(id))
 		}
+		hit.Tags = subjectLabels(l.Get(7), l.Get(8))
 		out.Hits = append(out.Hits, hit)
 		return 0
 	}))
@@ -115,6 +118,45 @@ func size(l *lua.LState) int {
 	}
 	l.Push(lua.LNil)
 	return 1
+}
+
+// Keep arrays as opaque JSON handles. Never recurse into an unexpected
+// container, truncate a subject or turn one label into multiple tags.
+func subjectLabels(primary, secondary lua.LValue) string {
+	const maxLabels = 12
+	const separator = ", "
+	var labels []string
+	budget := 768
+	for _, source := range []lua.LValue{primary, secondary} {
+		ud, ok := source.(*lua.LUserData)
+		if !ok {
+			continue
+		}
+		values, _ := ud.Value.([]any)
+		for _, value := range values[:min(32, len(values))] {
+			raw, ok := value.(string)
+			if !ok || len(raw) > 256 || strings.ContainsAny(raw, ",，;；、") || strings.IndexFunc(raw, invalidSubjectRune) >= 0 {
+				continue
+			}
+			label := strings.Join(strings.Fields(raw), " ")
+			if label == "" || utf8.RuneCountInString(label) > 64 || len(label) > budget {
+				continue
+			}
+			if slices.ContainsFunc(labels, func(other string) bool { return strings.EqualFold(label, other) }) {
+				continue
+			}
+			labels = append(labels, label)
+			budget -= len(label) + len(separator)
+			if len(labels) == maxLabels {
+				return strings.Join(labels, separator)
+			}
+		}
+	}
+	return strings.Join(labels, separator)
+}
+
+func invalidSubjectRune(r rune) bool {
+	return r == utf8.RuneError || unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r)
 }
 
 func field(v lua.LValue, limit int) string {

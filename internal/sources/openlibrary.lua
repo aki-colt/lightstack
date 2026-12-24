@@ -16,6 +16,6 @@ for i = 1, limit do
         author = author .. name
     end
     emit(get(book, "title"), author, get(get(book, "publisher"), 1),
-         get(book, "first_publish_year"), get(book, "key"))
+         get(book, "first_publish_year"), get(book, "key"), nil, get(book, "subject"))
 end
 return total > page * limit

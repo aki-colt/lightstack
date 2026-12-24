@@ -193,14 +193,14 @@ func endpoint(id, query string, page int) string {
 		params := url.Values{
 			"q": {query}, "query[term][is_public_domain]": {"true"},
 			"limit": {strconv.Itoa(pageSize)}, "page": {strconv.Itoa(page)},
-			"fields": {"id,title,artist_title,date_start,image_id,is_public_domain"},
+			"fields": {"id,title,artist_title,date_start,image_id,is_public_domain,classification_titles,subject_titles"},
 		}
 		return "https://api.artic.edu/api/v1/artworks/search?" + params.Encode()
 	case "openlibrary":
-		params := url.Values{"q": {query}, "fields": {"key,title,author_name,first_publish_year,publisher"}, "limit": {strconv.Itoa(pageSize)}, "page": {strconv.Itoa(page)}}
+		params := url.Values{"q": {query}, "fields": {"key,title,author_name,first_publish_year,publisher,subject"}, "limit": {strconv.Itoa(pageSize)}, "page": {strconv.Itoa(page)}}
 		return "https://openlibrary.org/search.json?" + params.Encode()
 	case "crossref":
-		params := url.Values{"query.title": {query}, "select": {"DOI,title,author,published,publisher"}, "rows": {strconv.Itoa(pageSize)}, "offset": {strconv.Itoa((page - 1) * pageSize)}}
+		params := url.Values{"query.title": {query}, "select": {"DOI,title,author,published,publisher,subject"}, "rows": {strconv.Itoa(pageSize)}, "offset": {strconv.Itoa((page - 1) * pageSize)}}
 		return "https://api.crossref.org/works?" + params.Encode()
 	}
 	return ""
