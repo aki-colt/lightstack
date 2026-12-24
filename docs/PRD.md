@@ -28,4 +28,6 @@ The existing React application remains the production reference until parity tes
 20. Validate packages offline and reject parent redirects, malformed contributions and orphan modules without starting a service or running guest logic.
 21. Check resume labels for books, comics and movies in both library and collection rows. Filter by saved positions and check account isolation, restart, rewind, takeover and a failed save.
 
+22. Disable WebGL2 and verify book navigation with Canvas 2D. Check current text and time in the accessibility tree and remove it when leaving. With both renderers blocked or the client missing, offer a keyboard-accessible retry on the same mount.
+
 See the [approved architecture](../openspec/changes/native-desktop-server/proposal.md) for the full product target. Acceptance requires observed results.

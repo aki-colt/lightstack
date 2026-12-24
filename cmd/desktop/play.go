@@ -238,6 +238,7 @@ func (x *screen) newProgress() *progress {
 
 func (x *screen) reader() {
 	pos, text := ui.NewSignal(x.entry.Position), ui.NewSignal(x.entry.Text)
+	readingStatus(x.current, pos, text)
 	q := x.newProgress()
 	if x.current.Kind == "image" {
 		line(func() { button("返回", q.discard); heading(x.current.Title) })
@@ -347,6 +348,7 @@ func (x *screen) player() {
 		return at, at >= 0
 	}, goTo)
 	clock := ui.NewSignal(int64(0))
+	playbackStatus(x.current, clock)
 	comments := ui.NewSignal(true)
 	subs := ui.NewSignal(true)
 	closed := false

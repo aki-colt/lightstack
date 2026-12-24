@@ -5,13 +5,39 @@
 <title>光栈 Lightstack</title>
 <style>
 html,body,#mygo{margin:0;width:100%;height:100%;overflow:hidden;background:#eff3f5}
-#status{position:absolute;inset:40% 0 auto;text-align:center;color:#234957;font:18px system-ui}
+#status{position:fixed;inset:0;z-index:10;background:#eff3f5;text-align:center;overflow:auto;padding:clamp(12px,30vh,300px) 18px 24px;color:#234957;font:17px/1.6 system-ui}
+#retry{font:inherit;margin-top:16px;border:0;border-radius:3px;padding:8px 18px;background:#176160;color:white;cursor:pointer}
+#retry:focus-visible{outline:3px solid currentColor;outline-offset:-5px}
+.semantic{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:pre-wrap}
+@media (prefers-color-scheme:dark){#status{background:#13181c;color:#e7f2f4}#retry{background:#75c5d4;color:#10242a}}
 </style>
-<div id="mygo"></div><div id="status" role="status">正在打开光栈…</div>
+<div id="mygo"></div>
+<div class="semantic">
+  <div id="reader-position" role="status" aria-atomic="true"></div>
+  <article id="reader-text" aria-label="当前页正文" hidden></article>
+  <div id="media-time" role="timer" aria-live="off" hidden></div>
+</div>
+<div id="status">
+  <div id="message" role="status">正在打开光栈…</div>
+  <button type="button" id="retry" aria-describedby="message" hidden>重新加载</button>
+  <noscript>请启用 JavaScript 后重新打开光栈。</noscript>
+</div>
 <script src="./wasm_exec.js"></script>
 <script>
 (async () => {
   const status = document.getElementById("status")
+  const retry = document.getElementById("retry")
+  retry.addEventListener("click", () => location.reload())
+  function recover(message) {
+    for (const id of ["reader-position", "reader-text", "media-time"]) {
+      const field = document.getElementById(id)
+      field.textContent = ""
+      field.hidden = true
+    }
+    document.getElementById("mygo").hidden = true
+    status.hidden = retry.hidden = false
+    document.getElementById("message").textContent = message
+  }
   try {
     // MyGo reads the saved locale before starting the application. Some
     // browsers deny even the property getter. Keep writes visibly disabled.
@@ -27,13 +53,27 @@ html,body,#mygo{margin:0;width:100%;height:100%;overflow:hidden;background:#eff3
         })
       })
     }
+    // Prefer a cheap 2D probe so a healthy browser needs no extra GPU context.
+    const supports = type => {
+      try { return !!document.createElement("canvas").getContext(type) }
+      catch { return false }
+    }
+    if (!supports("2d") && !supports("webgl2")) {
+      recover("浏览器无法绘制界面，请启用 Canvas 2D 或 WebGL2 后重试。")
+      return
+    }
     const go = new Go()
-    const { instance } = await WebAssembly.instantiateStreaming(fetch("./app.wasm"), go.importObject)
+    const response = await fetch("./app.wasm", {mode:"same-origin", redirect:"error"})
+    if (!response.ok) throw new Error("application resource unavailable")
+    const mime = response.headers.get("Content-Type") || ""
+    const { instance } = WebAssembly.instantiateStreaming && mime === "application/wasm"
+      ? await WebAssembly.instantiateStreaming(response, go.importObject)
+      : await WebAssembly.instantiate(await response.arrayBuffer(), go.importObject)
     status.hidden = true
     await go.run(instance)
+    recover("光栈已停止运行，请重新加载。")
   } catch {
-    status.hidden = false
-    status.textContent = "无法加载光栈，请检查网络后刷新。"
+    recover("光栈加载失败，请检查网络连接，或使用支持 WebAssembly 的浏览器重试。")
   }
 })()
 </script>

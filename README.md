@@ -19,7 +19,7 @@ go vet ./...
 go run ./cmd/bundle
 ```
 
-Open the new directory under `out/lightstack-<os>-<arch>`. Each build requires an unused destination. Optional flags include `-os linux -arch amd64`. Keep the web folder next to the server. Desktop playback requires a supported platform decoder. Browser playback needs WebGL2 and a supported video codec. The headless executable needs neither.
+Open the new directory under `out/lightstack-<os>-<arch>`. Each build requires an unused destination. Optional flags include `-os linux -arch amd64`. Keep the web folder next to the server. Desktop playback requires a supported platform decoder. Browser playback depends on a supported codec. MyGo can fall back to software rendering when WebGL2 is unavailable. Chromium has passed book navigation in this mode. Video was verified with WebGL2. The headless executable needs neither.
 
 ## Run locally
 
@@ -139,6 +139,8 @@ In a local desktop library with persistent state, choose **上传**. To enable t
 ## Reading and bookmarks
 
 Library and collection rows show the last confirmed page or playback time. Use **筛选和排序 → 仅看有进度的作品** to limit the list to works with a saved position beyond the beginning. Returning to page one or time zero clears this indicator. Bookmarks remain available. Refresh to see changes from another device.
+
+In a browser, the accessibility tree exposes the current reading page, plain text and a quiet playback timer. The canvas navigation is not yet fully accessible. If loading fails, use **重新加载** to retry on the same path.
 
 Choose **添加书签** in the reader or player. The editor captures the current page or pauses at the current video time. Choose **书签** to jump, edit the annotation or confirm deletion. Editing preserves the location. Marks are scoped to one account and edition, independently of automatic resume. You can save 200 per work, with 80 characters for a name and 500 for a description. Named video locations require a readable movie duration.
 
