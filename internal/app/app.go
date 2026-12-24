@@ -144,6 +144,8 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 		return a.downloadCommand(ctx, account, user, session, c)
 	case "folders.list", "folders.set":
 		return a.folderCommand(ctx, account, c)
+	case "sources.favorite":
+		return r, a.favoriteLink(ctx, user, c)
 	case "sources.set", "sources.search", "artwork.preview", "artwork.import":
 		return a.catalogCommand(ctx, account, user, c)
 	case "library":
@@ -268,20 +270,22 @@ func (a *App) library(ctx context.Context, user, account string) (r wire.Reply, 
 	}
 	r.Items = a.Media.Snapshot()
 	boundMetadata(r.Items)
-	rows, err := a.db.List(ctx, user)
+	rows, links, err := a.db.Collection(ctx, user)
 	if err != nil {
 		return r, err
 	}
+	titles := projectLinks(rows, links, &r)
 	for _, edge := range rows {
-		if _, ok := a.Media.Lookup(edge.Item); ok {
+		if item, ok := a.Media.Lookup(edge.Item); ok || titles[edge.Item] != "" {
+			if ok {
+				titles[edge.Item] = item.Title
+			}
 			r.Memberships = append(r.Memberships, wire.Membership(edge))
 		}
 	}
 	if r.Sort == "title" {
 		sort.SliceStable(r.Memberships, func(i, j int) bool {
-			left, _ := a.Media.Lookup(r.Memberships[i].Item)
-			right, _ := a.Media.Lookup(r.Memberships[j].Item)
-			return left.Title < right.Title
+			return titles[r.Memberships[i].Item] < titles[r.Memberships[j].Item]
 		})
 	}
 	return r, nil

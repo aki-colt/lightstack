@@ -132,6 +132,8 @@ func TestContract(t *testing.T) {
 				t.Fatal(on, order, err)
 			}
 			testRecent(t, s, peer, user+"-recent")
+			testLinks(t, s, peer)
+			testLinkLimit(t, s, peer)
 			testConcurrentWrites(t, s, peer, user)
 			testBookmarks(t, s, peer)
 			testBookmarkRace(t, s, peer)

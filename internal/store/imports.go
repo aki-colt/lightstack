@@ -24,7 +24,7 @@ func (in Import) valid(folders []string) bool {
 	if validate(in.Library, in.User, in.Operation, in.Fingerprint, in.Item, in.Path) != nil || len(folders) > 128 {
 		return false
 	}
-	if in.Path == "." || !fs.ValidPath(in.Path) || strings.ContainsAny(in.Path, "\\:") {
+	if strings.HasPrefix(in.Item, linkPrefix) || in.Path == "." || !fs.ValidPath(in.Path) || strings.ContainsAny(in.Path, "\\:") {
 		return false
 	}
 	if len(in.Metadata) > 32<<10 || !utf8.ValidString(in.Metadata) || !json.Valid([]byte(in.Metadata)) {

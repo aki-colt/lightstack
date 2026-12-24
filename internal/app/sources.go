@@ -61,6 +61,7 @@ func (a *App) providers(ctx context.Context, user string, r *wire.Reply) error {
 		}
 		r.SourceWarning = true
 	}
+	_, r.CatalogFavoritesEnabled = a.catalog.service.(resultCache)
 	r.DiscoveryTitle = title
 	r.SourceRevision = revision
 	r.Providers = slices.Clone(a.catalog.offered)

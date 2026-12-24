@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
+	"errors"
+	"strings"
 )
 
 type Membership struct {
@@ -34,8 +36,8 @@ func (s *Store) List(ctx context.Context, user string) ([]Membership, error) {
 }
 
 func (s *Store) Add(ctx context.Context, user, folder, item string) (Membership, error) {
-	if err := validate(user, folder, item); err != nil {
-		return Membership{}, err
+	if validate(user, folder, item) != nil || strings.HasPrefix(item, linkPrefix) {
+		return Membership{}, ErrInvalid
 	}
 	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
 	defer cancel()
@@ -53,22 +55,30 @@ func (s *Store) Add(ctx context.Context, user, folder, item string) (Membership,
 	return m, nil
 }
 
-func (s *Store) addMembership(ctx context.Context, tx *sql.Tx, user, folder, item string) error {
-	// Updating a per-account clock first serializes assignments without
-	// depending on wall time. Duplicate Adds keep the original edge order.
+// Write before reading membership state. This serializes additions, quota
+// checks and last-edge removal across connections for the same account.
+func (s *Store) advanceMembershipClock(ctx context.Context, tx *sql.Tx, user string) error {
 	clock := "INSERT INTO ls_membership_clock(account_id,ticks) VALUES(?,1) "
+	if s.dialect == "mariadb" {
+		clock += "ON DUPLICATE KEY UPDATE ticks=ticks+1"
+	} else {
+		clock += "ON CONFLICT(account_id) DO UPDATE SET ticks=ls_membership_clock.ticks+1"
+	}
+	_, err := tx.ExecContext(ctx, s.bind(clock), user)
+	return err
+}
+
+func (s *Store) addMembership(ctx context.Context, tx *sql.Tx, user, folder, item string) error {
+	if err := s.advanceMembershipClock(ctx, tx, user); err != nil {
+		return err
+	}
+	// Duplicate adds keep the original edge ID and order.
 	stmt := `INSERT INTO ls_memberships(edge_id,account_id,folder_id,item_id,created_order)
  VALUES(?,?,?,?,(SELECT ticks FROM ls_membership_clock WHERE account_id=?)) `
 	if s.dialect == "mariadb" {
-		clock += "ON DUPLICATE KEY UPDATE ticks=ticks+1"
 		stmt += "ON DUPLICATE KEY UPDATE edge_id=edge_id"
 	} else {
-		clock += "ON CONFLICT(account_id) DO UPDATE SET ticks=ls_membership_clock.ticks+1"
 		stmt += "ON CONFLICT(account_id,folder_id,item_id) DO NOTHING"
-	}
-
-	if _, err := tx.ExecContext(ctx, s.bind(clock), user); err != nil {
-		return err
 	}
 	_, err := tx.ExecContext(ctx, s.bind(stmt), rand.Text(), user, folder, item, user)
 	return err
@@ -82,6 +92,28 @@ func (s *Store) Unlink(ctx context.Context, user, membershipID string) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
 	defer cancel()
-	const stmt = `DELETE FROM ls_memberships WHERE account_id=? AND edge_id=?`
-	return changed(s.db.ExecContext(ctx, s.bind(stmt), user, membershipID))
+	const read = `SELECT item_id FROM ls_memberships WHERE account_id=? AND edge_id=?`
+	const remove = `DELETE FROM ls_memberships WHERE account_id=? AND edge_id=?`
+	const cleanup = `DELETE FROM ls_links WHERE account_id=? AND item_id=?
+ AND NOT EXISTS (SELECT 1 FROM ls_memberships WHERE account_id=? AND item_id=?)`
+	return s.atomic(ctx, func(tx *sql.Tx) error {
+		if err := s.advanceMembershipClock(ctx, tx, user); err != nil {
+			return err
+		}
+		var item string
+		err := tx.QueryRowContext(ctx, s.bind(read), user, membershipID).Scan(&item)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrConflict
+		}
+		if err != nil {
+			return err
+		}
+		if err := changed(tx.ExecContext(ctx, s.bind(remove), user, membershipID)); err != nil {
+			return err
+		}
+		if strings.HasPrefix(item, linkPrefix) {
+			_, err = tx.ExecContext(ctx, s.bind(cleanup), user, item, user, item)
+		}
+		return err
+	})
 }

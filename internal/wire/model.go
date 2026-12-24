@@ -45,7 +45,8 @@ type Command struct {
 }
 type Membership struct{ ID, Folder, Item string }
 type Item struct {
-	Deferred        bool `json:",omitempty"`
+	ExternalURL     string `json:",omitempty"`
+	Deferred        bool   `json:",omitempty"`
 	ID, Title, Kind string
 	Author          string `json:",omitempty"`
 	Alias           string `json:",omitempty"`
@@ -70,34 +71,36 @@ type Cue struct {
 	Text       string
 }
 type Reply struct {
-	DownloadsEnabled bool              `json:",omitempty"`
-	Job              *Download         `json:",omitempty"`
-	Downloads        []Download        `json:",omitempty"`
-	Palette          *settings.Palette `json:",omitempty"`
-	FolderRevision   string            `json:",omitempty"`
-	CanManageFolders bool              `json:",omitempty"`
-	Folders          *FolderView       `json:",omitempty"`
-	SourceWarning    bool              `json:",omitempty"`
-	SourceRevision   string            `json:",omitempty"`
-	DiscoveryTitle   string            `json:",omitempty"`
-	Providers        []Provider        `json:",omitempty"`
-	Results          []SourceResult    `json:",omitempty"`
-	DeviceID         string            `json:",omitempty"`
-	ExpiresAt        int64             `json:",omitempty"`
-	Devices          []Device          `json:",omitempty"`
-	Metadata         *Item             `json:",omitempty"`
-	Unavailable      int               `json:",omitempty"`
-	Destinations     []string          `json:",omitempty"`
-	Imported         *Item             `json:",omitempty"`
-	Bookmark         Bookmark          `json:",omitzero"`
-	Bookmarks        []Bookmark        `json:",omitempty"`
-	ViewID           string            `json:",omitempty"`
-	Account          string
-	Items            []Item
-	Memberships      []Membership
-	Extension        settings.View
-	Enabled          bool
-	Sort             string
+	CatalogFavoritesEnabled bool              `json:",omitempty"`
+	Links                   []Item            `json:",omitempty"`
+	DownloadsEnabled        bool              `json:",omitempty"`
+	Job                     *Download         `json:",omitempty"`
+	Downloads               []Download        `json:",omitempty"`
+	Palette                 *settings.Palette `json:",omitempty"`
+	FolderRevision          string            `json:",omitempty"`
+	CanManageFolders        bool              `json:",omitempty"`
+	Folders                 *FolderView       `json:",omitempty"`
+	SourceWarning           bool              `json:",omitempty"`
+	SourceRevision          string            `json:",omitempty"`
+	DiscoveryTitle          string            `json:",omitempty"`
+	Providers               []Provider        `json:",omitempty"`
+	Results                 []SourceResult    `json:",omitempty"`
+	DeviceID                string            `json:",omitempty"`
+	ExpiresAt               int64             `json:",omitempty"`
+	Devices                 []Device          `json:",omitempty"`
+	Metadata                *Item             `json:",omitempty"`
+	Unavailable             int               `json:",omitempty"`
+	Destinations            []string          `json:",omitempty"`
+	Imported                *Item             `json:",omitempty"`
+	Bookmark                Bookmark          `json:",omitzero"`
+	Bookmarks               []Bookmark        `json:",omitempty"`
+	ViewID                  string            `json:",omitempty"`
+	Account                 string
+	Items                   []Item
+	Memberships             []Membership
+	Extension               settings.View
+	Enabled                 bool
+	Sort                    string
 	Detail
 	Position, Epoch, Seq int64
 	Preview              string
