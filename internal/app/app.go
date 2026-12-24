@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -53,6 +52,9 @@ type activeClaim struct {
 	epoch   int64
 }
 type App struct {
+	uploadMu   sync.Mutex
+	publishMu  sync.RWMutex
+	imports    importPolicy
 	root       string
 	writers    map[[2]string]activeClaim
 	claimMu    sync.Mutex
@@ -104,7 +106,12 @@ func Open(ctx context.Context, dir, driver, dsn string, privateFiles ...string) 
 		lib.Close()
 		return nil, e
 	}
-	return &App{root: root, writers: map[[2]string]activeClaim{}, Media: lib, db: db, Extensions: extensions.New(), previews: map[string]approval{}}, nil
+	a := &App{root: root, writers: map[[2]string]activeClaim{}, Media: lib, db: db, Extensions: extensions.New(), previews: map[string]approval{}}
+	if e := a.restoreImports(ctx); e != nil {
+		a.Close()
+		return nil, e
+	}
+	return a, nil
 }
 func (a *App) Close() error { return errors.Join(a.db.Close(), a.Media.Close()) }
 
@@ -114,10 +121,13 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	}
 	account := user
 	defer func() { r.Account = account }()
-	user = fmt.Sprintf("%x", sha256.Sum256([]byte(a.root+"\x00"+user)))
+	user = a.principal(user)
 	switch c.Op {
 	case "library":
-		return a.library(ctx, user)
+		r, e = a.library(ctx, user)
+		r.Destinations = a.destinations(account)
+		r.Unavailable = a.imports.unavailable
+		return r, e
 	case "preferences":
 		a.mu.Lock()
 		defer a.mu.Unlock()
@@ -149,6 +159,8 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	key := [2]string{user, item.ID}
 	peer := sha256.Sum256([]byte(session))
 	switch c.Op {
+	case "metadata":
+		r.Metadata = &item
 	case "bookmarks", "bookmark.put", "bookmark.resolve", "bookmark.delete":
 		return a.bookmarks(ctx, user, item, c)
 	case "claim":
@@ -215,7 +227,10 @@ func (a *App) library(ctx context.Context, user string) (r wire.Reply, e error) 
 	if r.Enabled {
 		r.Extension = a.Extensions.View()
 	}
-	r.Items = a.Media.Items
+	a.publishMu.RLock()
+	defer a.publishMu.RUnlock()
+	r.Items = a.Media.Snapshot()
+	boundMetadata(r.Items)
 	rows, err := a.db.List(ctx, user)
 	if err != nil {
 		return r, err
@@ -282,4 +297,19 @@ func (a *App) collection(ctx context.Context, user, session string, c wire.Comma
 		e = store.ErrConflict
 	}
 	return r, e
+}
+
+// Limit inline descriptions. The client can retrieve the full record on demand.
+func boundMetadata(items []wire.Item) {
+	budget := 1 << 20
+	for i := range items {
+		it := &items[i]
+		size := len(it.Author) + len(it.Alias) + len(it.Tags) + len(it.Summary)
+		if size <= budget {
+			budget -= size
+			continue
+		}
+		it.Deferred = true
+		it.Author, it.Alias, it.Tags, it.Summary = "", "", "", ""
+	}
 }

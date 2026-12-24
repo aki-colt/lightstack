@@ -23,6 +23,7 @@ type Command struct {
 }
 type Membership struct{ ID, Folder, Item string }
 type Item struct {
+	Deferred        bool `json:",omitempty"`
 	ID, Title, Kind string
 	Author          string `json:",omitempty"`
 	Alias           string `json:",omitempty"`
@@ -47,6 +48,8 @@ type Cue struct {
 	Text       string
 }
 type Reply struct {
+	Metadata     *Item      `json:",omitempty"`
+	Unavailable  int        `json:",omitempty"`
 	Destinations []string   `json:",omitempty"`
 	Imported     *Item      `json:",omitempty"`
 	Bookmark     Bookmark   `json:",omitzero"`
