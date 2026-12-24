@@ -123,6 +123,8 @@ func (l *Library) index(name, ext string) error {
 	}
 	if ext == ".txt" {
 		item.Kind = "book"
+	} else {
+		item.DurationMS = durationMS(f, info.Size())
 	}
 	x := file{item, name, digest, info, changed}
 	if !x.matches(f) {

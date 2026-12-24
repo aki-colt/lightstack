@@ -14,6 +14,7 @@ type Item struct {
 	ID, Title, Kind string
 	Year            int
 	Pages           int64
+	DurationMS      int64 `json:",omitempty"`
 }
 type Detail struct {
 	Text     string
