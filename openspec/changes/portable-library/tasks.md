@@ -8,7 +8,7 @@
 
 ## 2. Later release gates
 
-- [ ] 2.1 Preserve legacy features through a verified import, downgrade rehearsal and full regression.
+- [ ] 2.1 Verify feature parity and new-version backup recovery. Handle owner data separately as a private one-time transfer.
 - [ ] 2.2 Verify protocol compatibility, account provisioning, device grant and recovery.
 - [ ] 2.3 Verify all target OS packages and independent accessibility checks before retiring React.
 - [ ] 2.4 Audit source adapters and port eligible functionality without packaging private catalogs.
