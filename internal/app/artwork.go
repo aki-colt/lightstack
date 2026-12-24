@@ -65,7 +65,7 @@ func (a *App) artwork(ctx context.Context, account, user, query string, c wire.C
 		_, size := utf8.DecodeLastRuneInString(title)
 		title = title[:len(title)-size]
 	}
-	m.Title, m.Year, m.Author = title, hit.Year, hit.Author
+	m.Title, m.Year, m.Author, m.Tags = title, hit.Year, hit.Author, hit.Tags
 	m.Summary = strings.Join([]string{hit.Title, "Art Institute of Chicago", hit.URL}, "\n")
 	used := false
 	item, e := a.Import(ctx, account, m, func() (string, io.Reader, error) {

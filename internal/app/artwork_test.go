@@ -22,7 +22,7 @@ type artStub struct {
 
 func (s *artStub) Artwork(ctx context.Context, user, query string, page, index int, expected string) (wire.Hit, []byte, error) {
 	s.calls++
-	return wire.Hit{ImageID: "approved", Title: strings.Repeat("荷花", 90), Author: "artist", Publisher: "museum", Year: 1900, URL: "https://www.artic.edu/artworks/123"}, s.jpg, nil
+	return wire.Hit{ImageID: "approved", Title: strings.Repeat("荷花", 90), Author: "artist", Tags: "Nature, Painting", Publisher: "museum", Year: 1900, URL: "https://www.artic.edu/artworks/123"}, s.jpg, nil
 }
 
 func TestArtworkPermissionsAndImport(t *testing.T) {
@@ -74,7 +74,7 @@ func TestArtworkPermissionsAndImport(t *testing.T) {
 		t.Fatal("unexpected preview")
 	}
 	item := run("writer", cmd, nil).Imported
-	if item == nil || item.Kind != "image" || item.Author != "artist" || item.Year != 1900 || !strings.Contains(item.Summary, "artic.edu/") || len(item.Title) > 240 {
+	if item == nil || item.Kind != "image" || item.Author != "artist" || item.Tags != "Nature, Painting" || item.Year != 1900 || !strings.Contains(item.Summary, "artic.edu/") || len(item.Title) > 240 {
 		t.Fatal(item)
 	}
 	if retry := run("writer", cmd, nil).Imported; retry.ID != item.ID {
