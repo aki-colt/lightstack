@@ -1,10 +1,10 @@
 ## 1. First release increment
 
-- [ ] 1.1 Characterize ported metadata, sidecar behavior and media boundaries before integration.
-- [ ] 1.2 Run storage contracts with contention, restart and isolation on each real engine.
-- [ ] 1.3 Run manifest, logic isolation, upgrade, hot reload and rollback contracts.
-- [ ] 1.4 Exercise the authenticated headless service and shared client against generated media.
-- [ ] 1.5 Verify local and remote native modes, Web, review fixes and check all outgoing history.
+- [x] 1.1 Characterize ported metadata, sidecar behavior and media boundaries before integration.
+- [x] 1.2 Run storage contracts with contention, restart and isolation on each real engine.
+- [x] 1.3 Run manifest, logic isolation, upgrade, hot reload and rollback contracts.
+- [x] 1.4 Exercise the authenticated headless service and shared client against generated media.
+- [x] 1.5 Verify local and remote native modes, Web, review fixes and check all outgoing history.
 
 ## 2. Later release gates
 
