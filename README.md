@@ -4,7 +4,7 @@
 
 Lightstack is a personal media library. Play a video, read a book and keep your place across devices. A single MyGo interface runs in native windows and in the browser. The Go server works without a desktop environment.
 
-**Developer preview.** This build supports uploads, JPEG, PNG, still GIF, still WebP, MP4, UTF-8 TXT, text EPUB, CBZ, named bookmarks, collections and progress. The interface is currently in Chinese. Use a separate test directory and a fresh database. The previous application remains the reference for features awaiting migration. An offline importer can preview a supported subset of a legacy snapshot. Keep the previous installation intact.
+**Developer preview.** This build supports uploads, JPEG, PNG, still GIF, still WebP, MP4, WebM, MKV, MOV, M4V, UTF-8 TXT, text EPUB, CBZ, named bookmarks, collections and progress. The interface is currently in Chinese. Use a separate test directory and a fresh database. The previous application remains the reference for features awaiting migration. An offline importer can preview a supported subset of a legacy snapshot. Keep the previous installation intact.
 
 ## Build
 
@@ -30,6 +30,10 @@ New-Item -ItemType Directory -Path .\Media
 
 On Linux and macOS use `./desktop` and `./server` with the same options. The client can work offline. It temporarily exposes only the selected movie to the system decoder on a random loopback port.
 
+Switch libraries in **设置 → 切换资料库**. Enter the complete HTTPS service URL including its mount, choose **检查连接** and verify the instance before connecting. HTTP is allowed only on loopback. **返回本机库** reopens the initial local profile or the default one for a remote-only launch. Switching keeps any remembered device active. Choose **退出** to revoke it. Web clients stay on their original server.
+
+Desktop verifies the deployment ID and API version without sending cookies before each authenticated request. TLS authenticates the host. A database copy retains the same instance ID for the same library and mount. This preview uses schema 11 and scopes native credentials and device preferences by instance. Sign in once again if upgrading from an earlier desktop preview. Back up the database while the server is stopped before upgrading.
+
 ## Connect a browser or remote desktop
 
 For a temporary session, generate a unique key in PowerShell. Before starting the server, make the value of `$access` available privately to the person signing in. Use a secret manager for ongoing operation. Never commit credentials.
@@ -44,7 +48,7 @@ try {
 }
 ```
 
-Open [the Web client](http://127.0.0.1:8174/) or run `.\desktop.exe -server http://127.0.0.1:8174`. Enter `viewer` and the generated key. Ordinary sessions expire after 12 hours or a server restart. Each configured account can read the entire configured directory. Progress, collections and sort order belong to the server account. Density belongs to each device. Opening the same item elsewhere takes over progress updates.
+Open [the Web client](http://127.0.0.1:8174/) or run `.\desktop.exe -server http://127.0.0.1:8174`. On desktop, check the displayed service address and instance ID and select **连接此服务器**. Enter `viewer` and the generated key. Ordinary sessions expire after 12 hours or a server restart. Each configured account can read the entire configured directory. Progress, collections and sort order belong to the server account. Density belongs to each device. Opening the same item elsewhere takes over progress updates.
 
 The default listener is loopback only. For a trusted private network, supply `-listen host:port -cert certificate.pem -key private.pem` and connect over HTTPS with a trusted certificate. Keep keys, state and operator files outside the media tree. Do not expose this preview to the public Internet.
 
@@ -64,7 +68,7 @@ Place the [example palette](internal/extensions/theme.json) in the server or loc
 
 Append `-source artic` to the server or standalone desktop command. Enable the Art Institute of Chicago in **设置 → 搜索来源**. Search for a work or artist such as `Water Lilies Claude Monet` in **发现**. Choose **详情 → 预览图片**. Search and preview leave the library unchanged. With upload rights, choose a destination and an optional private collection, then click **下载入库**. All library users can see imported works.
 
-Only results marked public domain by the [museum API](https://api.artic.edu/docs/) with a valid image ID are shown. The operator retrieves an 843-pixel-wide JPEG from the official IIIF service. Search again if the account's five-minute result expires or changes. Check the library before retrying. Starting another download after leaving discovery may create a separate copy.
+Only results marked public domain by the [museum API](https://api.artic.edu/docs/) with a valid image ID are shown. The operator retrieves an 843-pixel-wide JPEG from the official IIIF service. Search again if the account's five-minute result expires or changes. **下载任务** shows your queue. Use **取消下载** for unfinished jobs, **重试** after cancellation or failure, or **清除记录** to remove a finished record without deleting the file. Check the queue before submitting a second request. Each library runs one job at a time with up to 32 records per account and 256 total. Signing out cancels pending work from that login. Restarting the process discards the queue and keeps committed imports.
 
 ## Discover books and papers
 
@@ -123,12 +127,12 @@ In a local desktop library with persistent state, choose **上传**. To enable t
 
 - Uploads are off on the server until both a destination and an authorized account are configured. Repeat either flag for additional choices. Each destination is a label and an existing directory relative to the media root. Use forward slashes and avoid hidden directories and links. Local desktop defaults to the root and accepts the same destination flag.
 - Choose one work, or select 2–512 JPEG, PNG, still GIF or still WebP files for one CBZ in the order returned by the picker. Select the destination, confirm the title, add comma-separated collection names and expand **填写更多资料** for author, year, alias, tags and description. Choose **上传并入库**. All library users can see the work and metadata. Collections are private to the account.
-- Limits per upload are 4 GiB for a self-contained, non-fragmented MP4, 8 MiB for UTF-8 TXT or one still image, 64 MiB for text EPUB and 128 MiB for CBZ or a set of images including archive overhead. Image limits below also apply. The host checks structure and does not transcode. Actual playback depends on the device. Only one import can run at a time, with a 30-minute request limit.
+- Limits per upload are 4 GiB for a supported self-contained MP4, M4V, MOV, MKV or WebM movie ([container limits](openspec/changes/movie-formats/proposal.md)), 8 MiB for UTF-8 TXT or one still image, 64 MiB for text EPUB and 128 MiB for CBZ or a set of images including archive overhead. Image limits below also apply. The host checks structure and does not transcode. Actual playback depends on the device. Only one import can run at a time, with a 30-minute request limit.
 - The host copies media to random names in `.lightstack-uploads` under the selected directory. It never moves the original. Back up these directories with the matching database and keep the same absolute media root. After interruption, check the library before selecting files again. Uncommitted files may remain hidden on disk after a crash. A missing or replaced file is unavailable until restored and rechecked at startup. Windows flushes file contents without a separate directory sync.
 
 ## Reading and bookmarks
 
-Choose **添加书签** in the reader or player. The editor captures the current page or pauses at the current video time. Choose **书签** to jump, edit the annotation or confirm deletion. Editing preserves the location. Marks are scoped to one account and edition, independently of automatic resume. You can save 200 per work, with 80 characters for a name and 500 for a description. Named video locations require a readable MP4 movie duration.
+Choose **添加书签** in the reader or player. The editor captures the current page or pauses at the current video time. Choose **书签** to jump, edit the annotation or confirm deletion. Editing preserves the location. Marks are scoped to one account and edition, independently of automatic resume. You can save 200 per work, with 80 characters for a name and 500 for a description. Named video locations require a readable movie duration.
 
 - Text EPUB uses unencrypted linear UTF-8 XHTML in spine order. Maximum archive and declared expanded size are 64 MiB each, with up to 2,048 entries and 8 MiB of text. Complex styling, embedded audio and fixed layouts are unsupported.
 - CBZ displays JPEG, PNG, still GIF and still WebP pages in natural file order. Earlier mixed uploads keep their original pagination. Scanned mixed comics with newly recognized pages receive new version IDs. Supported archives are ordinary single-volume ZIP files up to 512 MiB with at most 4,096 entries and a 512 KiB central directory. Each page is limited to 8 MiB and 12 megapixels with neither dimension above 8,192 pixels.
