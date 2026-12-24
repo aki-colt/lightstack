@@ -1,0 +1,76 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+)
+
+const schemaVersion = 2
+
+// MariaDB DDL may commit independently. Keep each version additive and
+// replayable, and advance its marker only after all of its statements succeed.
+func (s *Store) migrate(ctx context.Context) error {
+	const versions = "CREATE TABLE IF NOT EXISTS ls_schema (singleton INTEGER PRIMARY KEY, version_num INTEGER NOT NULL)"
+	if _, err := s.db.ExecContext(ctx, versions); err != nil {
+		return err
+	}
+	var version int
+	err := s.db.QueryRowContext(ctx, "SELECT version_num FROM ls_schema WHERE singleton=1").Scan(&version)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		version = 0
+	case err != nil:
+		return err
+	case version < 1 || version > schemaVersion:
+		return ErrSchema
+	}
+	for ; version < schemaVersion; version++ {
+		for _, stmt := range s.migration(version + 1) {
+			if _, err := s.db.ExecContext(ctx, stmt); err != nil {
+				return err
+			}
+		}
+		if version == 0 {
+			_, err = s.db.ExecContext(ctx, "INSERT INTO ls_schema(singleton,version_num) VALUES (1,1)")
+		} else {
+			err = changed(s.db.ExecContext(ctx, s.bind("UPDATE ls_schema SET version_num=? WHERE singleton=1 AND version_num=?"), version+1, version))
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) migration(version int) []string {
+	key, engine := "TEXT COLLATE BINARY", ""
+	switch s.dialect {
+	case "postgres":
+		key = `TEXT COLLATE "C"`
+	case "mariadb":
+		key = "VARBINARY(512)"
+		engine = " ENGINE=InnoDB"
+	}
+	switch version {
+	case 1:
+		return []string{
+			fmt.Sprintf(`CREATE TABLE IF NOT EXISTS ls_progress (
+    account_id %[1]s NOT NULL, item_id %[1]s NOT NULL,
+    epoch BIGINT NOT NULL, write_seq BIGINT NOT NULL, location_value BIGINT NOT NULL,
+    PRIMARY KEY (account_id,item_id))%[2]s`, key, engine),
+			fmt.Sprintf(`CREATE TABLE IF NOT EXISTS ls_memberships (
+    edge_id %[1]s PRIMARY KEY, account_id %[1]s NOT NULL,
+    folder_id %[1]s NOT NULL, item_id %[1]s NOT NULL,
+    UNIQUE (account_id,folder_id,item_id))%[2]s`, key, engine),
+		}
+	case 2:
+		return []string{
+			fmt.Sprintf(`CREATE TABLE IF NOT EXISTS ls_settings (
+    account_id %[1]s PRIMARY KEY, enabled BOOLEAN NOT NULL, sort_order VARCHAR(16) NOT NULL)%[2]s`, key, engine),
+		}
+	default:
+		panic("missing schema migration")
+	}
+}

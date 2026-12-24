@@ -1,0 +1,68 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+)
+
+// Epoch changes on takeover. Seq orders saves within that epoch. Position
+// may move backwards when a viewer rewinds or returns to an earlier page.
+type Progress struct {
+	Epoch, Seq, Position int64
+}
+
+const readProgress = `SELECT epoch, write_seq, location_value FROM ls_progress WHERE account_id=? AND item_id=?`
+
+func (s *Store) Read(ctx context.Context, user, item string) (Progress, error) {
+	if err := validate(user, item); err != nil {
+		return Progress{}, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+	defer cancel()
+	var p Progress
+	err := s.db.QueryRowContext(ctx, s.bind(readProgress), user, item).Scan(&p.Epoch, &p.Seq, &p.Position)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Progress{}, nil
+	}
+	return p, err
+}
+
+func (s *Store) Claim(ctx context.Context, user, item string) (Progress, error) {
+	if err := validate(user, item); err != nil {
+		return Progress{}, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+	defer cancel()
+	stmt := `INSERT INTO ls_progress(account_id,item_id,epoch,write_seq,location_value) VALUES(?,?,1,0,0) `
+	if s.dialect == "mariadb" {
+		stmt += "ON DUPLICATE KEY UPDATE epoch=epoch+1, write_seq=0"
+	} else {
+		stmt += "ON CONFLICT(account_id,item_id) DO UPDATE SET epoch=ls_progress.epoch+1, write_seq=0"
+	}
+	var p Progress
+	err := s.atomic(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, s.bind(stmt), user, item); err != nil {
+			return err
+		}
+		return tx.QueryRowContext(ctx, s.bind(readProgress), user, item).Scan(&p.Epoch, &p.Seq, &p.Position)
+	})
+	if err != nil {
+		return Progress{}, err
+	}
+	return p, nil
+}
+
+func (s *Store) Save(ctx context.Context, user, item string, epoch, seq, position int64) (Progress, error) {
+	if validate(user, item) != nil || epoch <= 0 || seq <= 0 || position < 0 {
+		return Progress{}, ErrInvalid
+	}
+	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+	defer cancel()
+	const stmt = `UPDATE ls_progress SET write_seq=?,location_value=?
+ WHERE account_id=? AND item_id=? AND epoch=? AND write_seq<?`
+	if err := changed(s.db.ExecContext(ctx, s.bind(stmt), seq, position, user, item, epoch, seq)); err != nil {
+		return Progress{}, err
+	}
+	return Progress{Epoch: epoch, Seq: seq, Position: position}, nil
+}
