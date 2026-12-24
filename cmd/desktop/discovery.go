@@ -49,11 +49,12 @@ func (x *screen) discovery(settings func()) {
 		}
 	}
 	if len(selected) == 0 {
-		note("尚未启用搜索来源。在设置中启用公开目录后即可检索书目。")
+		note("尚未启用搜索来源。请在设置中选择要检索的公开目录。")
 		button("前往设置", settings)
 		return
 	}
 	query := ui.NewSignal("")
+	downloads := artworkDownloads{}
 	output := ui.NewSignal[*discoveryState](nil)
 	closed := false
 	ui.OnCleanup(func() { closed = true })
@@ -91,7 +92,11 @@ func (x *screen) discovery(settings func()) {
 		}
 		run(cmd, nil)
 	}
-	note("关键词仅发送给勾选的公开目录。这里只显示书目信息。")
+	if selected["artic"] != nil {
+		note("关键词仅发送给勾选的来源。打开详情可按需预览公版图像。")
+	} else {
+		note("关键词仅发送给勾选的来源。当前目录仅提供出版信息。")
+	}
 	line(func() {
 		for _, p := range x.data.Providers {
 			if picked := selected[p.ID]; picked != nil {
@@ -100,7 +105,7 @@ func (x *screen) discovery(settings func()) {
 		}
 	})
 	line(func() {
-		ui.TextInput(query).Placeholder("书名、文章标题或关键词").OnSubmit(search).Label("书目关键词").Style(s.Grow(1), s.MinWidth(170))
+		ui.TextInput(query).Placeholder("作品名、作者或关键词").OnSubmit(search).Label("搜索关键词").Style(s.Grow(1), s.MinWidth(170))
 		primary("搜索", search)
 	})
 	ui.Dynamic(func() {
@@ -163,10 +168,14 @@ func (x *screen) discovery(settings func()) {
 			}
 		})
 		if len(row.Hits) == 0 {
-			note("此来源没有匹配的书目。")
+			note("此来源没有匹配的结果。")
 		}
-		for _, hit := range row.Hits {
-			x.discoveryHit(hit)
+		for i, hit := range row.Hits {
+			x.discoveryHit(hit, func() {
+				if c, ok := current.artwork(i); ok && enabled {
+					x.artworkActions(c, hit.Title, downloads)
+				}
+			})
 		}
 	})
 }
@@ -184,7 +193,7 @@ func sourceFailure(status string) string {
 	}
 }
 
-func (x *screen) discoveryHit(hit wire.Hit) {
+func (x *screen) discoveryHit(hit wire.Hit, actions func()) {
 	expanded := ui.NewSignal(false)
 	ui.Column().Style(full, s.Gap(8), s.Padding(14), s.Background(white)).Children(func() {
 		line(func() {
@@ -215,6 +224,7 @@ func (x *screen) discoveryHit(hit wire.Hit) {
 			if hit.Publisher != "" {
 				note("出版方  " + hit.Publisher)
 			}
+			actions()
 			if cataloglink.Valid(hit.URL) {
 				button("打开原站详情", func() {
 					if err := openCatalogLink(hit.URL); err != nil {

@@ -32,7 +32,7 @@ func (a *App) ConfigureSources(ids []string, service Searcher) error {
 	if len(ids) > 0 && service == nil {
 		return store.ErrInvalid
 	}
-	labels := map[string]string{"openlibrary": "Open Library", "crossref": "Crossref"}
+	labels := map[string]string{"openlibrary": "Open Library", "crossref": "Crossref", "artic": "芝加哥艺术博物馆"}
 	var offered []wire.Provider
 	for _, id := range ids {
 		if labels[id] == "" {
@@ -69,7 +69,7 @@ func (a *App) providers(ctx context.Context, user string, r *wire.Reply) error {
 	return nil
 }
 
-func (a *App) catalogCommand(ctx context.Context, user string, c wire.Command) (wire.Reply, error) {
+func (a *App) catalogCommand(ctx context.Context, account, user string, c wire.Command) (wire.Reply, error) {
 	var r wire.Reply
 	host := a.catalog
 	if host == nil || len(host.offered) == 0 || len(c.Sources) > len(host.offered) || a.Extensions.Discovery() == "" {
@@ -94,6 +94,12 @@ func (a *App) catalogCommand(ctx context.Context, user string, c wire.Command) (
 	query := strings.TrimSpace(c.Query)
 	if query == "" || !utf8.ValidString(query) || utf8.RuneCountInString(query) > 120 || strings.IndexFunc(query, unicode.IsControl) >= 0 || c.Page < 1 || c.Page > 10 {
 		return r, store.ErrInvalid
+	}
+	if c.Op == "artwork.preview" || c.Op == "artwork.import" {
+		if len(c.Sources) != 1 || len(ids) != 1 || ids[0] != "artic" {
+			return r, store.ErrInvalid
+		}
+		return a.artwork(ctx, account, user, query, c)
 	}
 	var group sync.WaitGroup
 	r.Results = make([]wire.SourceResult, len(ids))

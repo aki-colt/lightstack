@@ -32,7 +32,7 @@ func main() {
 	flag.Func("scan-tree", "repeatable name=directory available in folder settings", func(v string) error { trees = append(trees, v); return nil })
 	flag.Func("folder-manager", "repeatable account allowed to configure library folders", func(v string) error { managers = append(managers, v); return nil })
 	var providers []string
-	flag.Func("source", "repeatable approved catalog (openlibrary or crossref)", func(id string) error { providers = append(providers, id); return nil })
+	flag.Func("source", "repeatable approved catalog (openlibrary, crossref or artic)", func(id string) error { providers = append(providers, id); return nil })
 	flag.Func("upload-to", "repeatable label=existing/relative/directory", func(v string) error { targets = append(targets, v); return nil })
 	flag.Func("uploader", "repeatable account allowed to upload", func(v string) error { users = append(users, v); return nil })
 	dir := flag.String("media", "", "media directory")

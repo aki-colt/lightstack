@@ -138,8 +138,8 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	switch c.Op {
 	case "folders.list", "folders.set":
 		return a.folderCommand(ctx, account, c)
-	case "sources.set", "sources.search":
-		return a.catalogCommand(ctx, user, c)
+	case "sources.set", "sources.search", "artwork.preview", "artwork.import":
+		return a.catalogCommand(ctx, account, user, c)
 	case "library":
 		r, e = a.library(ctx, user, account)
 		if e == nil {

@@ -55,7 +55,7 @@ func setup() *screen {
 	var targets, trees []string
 	flag.Func("scan-tree", "repeatable name=directory available in folder settings", func(v string) error { trees = append(trees, v); return nil })
 	var providers []string
-	flag.Func("source", "repeatable approved catalog (openlibrary or crossref)", func(id string) error { providers = append(providers, id); return nil })
+	flag.Func("source", "repeatable approved catalog (openlibrary, crossref or artic)", func(id string) error { providers = append(providers, id); return nil })
 	flag.Func("upload-to", "repeatable label=existing/relative/directory", func(v string) error { targets = append(targets, v); return nil })
 	dir := flag.String("media", "", "local media folder")
 	remote := flag.String("server", "", "remote Lightstack address")
