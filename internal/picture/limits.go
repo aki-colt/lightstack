@@ -17,3 +17,13 @@ func Valid(b []byte) bool {
 	c, kind, e := image.DecodeConfig(bytes.NewReader(b))
 	return e == nil && (kind == "png" || kind == "jpeg") && c.Width > 0 && c.Height > 0 && c.Width <= 8192 && c.Height <= 8192 && c.Width*c.Height <= 12_000_000
 }
+
+// Decodable verifies the compressed pixels as well as the header. Check the
+// dimensions first to bound allocations before running a full decoder.
+func Decodable(b []byte) bool {
+	if !Valid(b) {
+		return false
+	}
+	_, _, err := image.Decode(bytes.NewReader(b))
+	return err == nil
+}

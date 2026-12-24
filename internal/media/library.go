@@ -37,6 +37,7 @@ type Library struct {
 	files   map[string]file
 	Items   []Item
 	private []os.FileInfo
+	pages   pageCache
 }
 
 func (l *Library) Close() error { return l.root.Close() }
@@ -207,41 +208,19 @@ func (l *Library) aux(name string) []byte {
 	return b
 }
 func (l *Library) Detail(id string, page int64) (Detail, error) {
-	if x, ok := l.files[id]; ok && x.item.Kind == "comic" {
-		return l.comicPage(x, page)
+	x, ok := l.files[id]
+	if ok && x.item.Kind != "video" {
+		entry, err := l.readPage(id, page)
+		if err != nil {
+			return Detail{}, err
+		}
+		return entry.detail(page), nil
 	}
 	f, e := l.File(id)
 	if e != nil {
 		return Detail{}, e
 	}
 	defer f.Close()
-	x := l.files[id]
-	if strings.EqualFold(filepath.Ext(x.name), ".epub") {
-		text, err := epub.Read(f, x.info.Size())
-		if err != nil {
-			return Detail{}, err
-		}
-		return textPage([]rune(text), page)
-	}
-	if x.item.Kind == "book" {
-		data, e := io.ReadAll(io.LimitReader(f, maxText+1))
-		if e != nil {
-			return Detail{}, e
-		}
-		if fmt.Sprintf("%x", sha256.Sum256(data)) != x.digest {
-			return Detail{}, fs.ErrInvalid
-		}
-		return textPage([]rune(string(data)), page)
-	}
 	vtt := strings.TrimSuffix(x.name, filepath.Ext(x.name)) + ".vtt"
 	return Detail{Comments: comments(l.aux(x.name+".danmaku.json"), x.digest), Captions: captions(l.aux(vtt))}, nil
-}
-
-func textPage(text []rune, page int64) (Detail, error) {
-	size := int64(len(text))
-	if page < 0 || page >= (size+pageRunes-1)/pageRunes {
-		return Detail{}, fs.ErrInvalid
-	}
-	start := page * pageRunes
-	return Detail{Text: string(text[start:min(size, start+pageRunes)])}, nil
 }

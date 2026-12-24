@@ -107,27 +107,22 @@ func comicFiles(r io.ReaderAt, n int64) ([]*zip.File, error) {
 	return pages, nil
 }
 
-func (l *Library) comicPage(x file, page int64) (Detail, error) {
+func comicPage(f io.ReaderAt, x file, page int64) ([]byte, error) {
 	if page < 0 || page >= x.item.Pages {
-		return Detail{}, fs.ErrInvalid
+		return nil, fs.ErrInvalid
 	}
-	f, e := l.File(x.item.ID)
-	if e != nil {
-		return Detail{}, e
-	}
-	defer f.Close()
 	pages, e := comicFiles(f, x.info.Size())
 	if e != nil || int64(len(pages)) != x.item.Pages {
-		return Detail{}, fs.ErrInvalid
+		return nil, fs.ErrInvalid
 	}
 	member, e := pages[page].Open()
 	if e != nil {
-		return Detail{}, e
+		return nil, e
 	}
 	defer member.Close()
 	b, e := io.ReadAll(io.LimitReader(member, picture.MaxBytes+1))
-	if e != nil || !picture.Valid(b) {
-		return Detail{}, fs.ErrInvalid
+	if e != nil || !picture.Decodable(b) {
+		return nil, fs.ErrInvalid
 	}
-	return Detail{Picture: b}, nil
+	return b, nil
 }
