@@ -1,0 +1,235 @@
+// Package sources hosts reviewed, embedded metadata adapters. Providers cannot
+// choose an endpoint, access the library, or issue follow-up requests.
+package sources
+
+import (
+	"context"
+	"crypto/sha256"
+	_ "embed"
+	"errors"
+	"io"
+	"mime"
+	"net"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/aki-colt/lightstack/internal/wire"
+)
+
+const (
+	pageSize      = 10
+	pageLimit     = 10
+	responseLimit = 1 << 20
+	cacheSize     = 32
+	cacheTTL      = 5 * time.Minute
+)
+
+//go:embed openlibrary.lua
+var openLibrary string
+
+//go:embed crossref.lua
+var crossref string
+
+type failure string
+
+func (f failure) Error() string { return string(f) }
+
+const (
+	busy        failure = "busy"
+	timeout     failure = "timeout"
+	unavailable failure = "unavailable"
+	invalid     failure = "invalid"
+)
+
+type Host struct {
+	client    *http.Client
+	providers map[string]*provider
+	now       func() time.Time
+}
+
+type provider struct {
+	script string
+	mu     sync.Mutex
+	active bool
+	next   time.Time
+	cache  map[cacheKey]entry
+}
+type cacheKey struct {
+	query [32]byte
+	page  int
+}
+type entry struct {
+	expires time.Time
+	result  wire.SourceResult
+}
+
+func New() *Host {
+	// A dedicated transport avoids the default proxy environment and reuse
+	// of stale connections that could cause an implicit retry.
+	return &Host{
+		client: &http.Client{
+			Transport:     &http.Transport{DisableKeepAlives: true, MaxResponseHeaderBytes: 32 << 10, TLSHandshakeTimeout: 5 * time.Second},
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+		providers: map[string]*provider{
+			"openlibrary": {script: openLibrary, cache: make(map[cacheKey]entry)},
+			"crossref":    {script: crossref, cache: make(map[cacheKey]entry)},
+		},
+		now: time.Now,
+	}
+}
+
+func (h *Host) Search(ctx context.Context, user, id, query string, page int) wire.SourceResult {
+	out := wire.SourceResult{ID: id, Page: page, Status: string(invalid)}
+	p := h.providers[id]
+	query = strings.TrimSpace(query)
+	if user == "" || p == nil || page < 1 || page > pageLimit || query == "" || !utf8.ValidString(query) || utf8.RuneCountInString(query) > 120 || strings.IndexFunc(query, unicode.IsControl) >= 0 {
+		return out
+	}
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	if ctx.Err() != nil {
+		out.Status = string(timeout)
+		return out
+	}
+
+	key := cacheKey{sha256.Sum256([]byte(user + "\x00" + query)), page}
+	if result, ok := p.begin(key, h.now()); !ok {
+		if result.Status == "ok" {
+			return result
+		}
+		out.Status = string(busy)
+		return out
+	}
+	data, retry, err := h.fetch(ctx, id, query, page)
+	if err == nil {
+		err = parse(ctx, p.script, data, &out)
+	}
+	if ctx.Err() != nil {
+		err = timeout
+	}
+	if err == nil {
+		out.Status = "ok"
+	} else {
+		out.More, out.Hits = false, nil
+		out.Status = string(unavailable)
+		var code failure
+		if errors.As(err, &code) {
+			out.Status = string(code)
+		}
+	}
+	p.finish(key, out, h.now(), retry)
+	return out
+}
+
+// A cache hit never consumes the provider's request allowance. Callers own
+// their hit slices; only immutable copies are retained by the cache.
+func (p *provider) begin(key cacheKey, now time.Time) (wire.SourceResult, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if saved, ok := p.cache[key]; ok && now.Before(saved.expires) {
+		result := saved.result
+		result.Hits = slices.Clone(result.Hits)
+		return result, false
+	}
+	if p.active || now.Before(p.next) {
+		return wire.SourceResult{}, false
+	}
+	p.active = true
+	p.next = now.Add(time.Second)
+	return wire.SourceResult{}, true
+}
+
+func (p *provider) finish(key cacheKey, out wire.SourceResult, now, retry time.Time) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.active = false
+	if retry.After(p.next) {
+		p.next = retry
+	}
+	if out.Status != "ok" {
+		return
+	}
+	var victim cacheKey
+	var earliest time.Time
+	for k, v := range p.cache {
+		if !now.Before(v.expires) {
+			delete(p.cache, k)
+			continue
+		}
+		if earliest.IsZero() || v.expires.Before(earliest) {
+			victim, earliest = k, v.expires
+		}
+	}
+	if len(p.cache) >= cacheSize {
+		delete(p.cache, victim)
+	}
+	out.Hits = slices.Clone(out.Hits)
+	p.cache[key] = entry{now.Add(cacheTTL), out}
+}
+
+func endpoint(id, query string, page int) string {
+	switch id {
+	case "openlibrary":
+		params := url.Values{"q": {query}, "fields": {"key,title,author_name,first_publish_year,publisher"}, "limit": {strconv.Itoa(pageSize)}, "page": {strconv.Itoa(page)}}
+		return "https://openlibrary.org/search.json?" + params.Encode()
+	case "crossref":
+		params := url.Values{"query.title": {query}, "select": {"DOI,title,author,published,publisher"}, "rows": {strconv.Itoa(pageSize)}, "offset": {strconv.Itoa((page - 1) * pageSize)}}
+		return "https://api.crossref.org/works?" + params.Encode()
+	}
+	return ""
+}
+
+func (h *Host) fetch(ctx context.Context, id, query string, page int) ([]byte, time.Time, error) {
+	var retry time.Time
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint(id, query, page), nil)
+	if err != nil {
+		return nil, retry, unavailable
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "Lightstack/1.0 (interactive metadata search)")
+	res, err := h.client.Do(req)
+	if err != nil {
+		var network net.Error
+		if errors.Is(err, context.DeadlineExceeded) || errors.As(err, &network) && network.Timeout() {
+			return nil, retry, timeout
+		}
+		return nil, retry, unavailable
+	}
+	defer res.Body.Close()
+	switch res.StatusCode {
+	case http.StatusTooManyRequests, http.StatusServiceUnavailable:
+		after := res.Header.Get("Retry-After")
+		if n, err := strconv.ParseUint(after, 10, 32); err == nil {
+			retry = h.now().Add(time.Duration(n) * time.Second)
+		} else if date, err := http.ParseTime(after); err == nil {
+			retry = date
+		}
+		if res.StatusCode == http.StatusTooManyRequests {
+			return nil, retry, busy
+		}
+		return nil, retry, unavailable
+	case http.StatusGatewayTimeout, http.StatusRequestTimeout:
+		return nil, retry, timeout
+	case http.StatusOK:
+	default:
+		return nil, retry, unavailable
+	}
+	typ, _, err := mime.ParseMediaType(res.Header.Get("Content-Type"))
+	jsonType := typ == "application/json" || id == "crossref" && typ == "application/vnd.crossref-api-message+json"
+	if err != nil || !jsonType || res.ContentLength > responseLimit {
+		return nil, retry, unavailable
+	}
+	b, err := io.ReadAll(io.LimitReader(res.Body, responseLimit+1))
+	if err != nil || len(b) > responseLimit || !utf8.Valid(b) {
+		return nil, retry, unavailable
+	}
+	return b, retry, nil
+}

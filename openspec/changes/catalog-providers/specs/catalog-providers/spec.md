@@ -22,3 +22,8 @@ The host SHALL expose an approved manifest page through one built-in MyGo widget
 
 - **WHEN** the user selects one catalog or one catalog fails
 - **THEN** only explicitly selected enabled catalogs are queried. Failures are isolated. Only fixed HTTPS endpoints may be used, with time, size, concurrency and rate limits. No automatic retries or media downloads occur.
+
+#### Scenario: Explicit original page link
+
+- **WHEN** a result has a canonical work or DOI link and the user chooses to open it
+- **THEN** the client independently validates the exact HTTPS URL and opens it externally. The browser sends no referrer and grants no opener. Invalid addresses provide no action.
