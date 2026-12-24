@@ -52,18 +52,21 @@ type activeClaim struct {
 	epoch   int64
 }
 type App struct {
-	catalog    *catalog
-	uploadMu   sync.Mutex
-	publishMu  sync.RWMutex
-	imports    importPolicy
-	root       string
-	writers    map[[2]string]activeClaim
-	claimMu    sync.Mutex
-	Media      *media.Library
-	Extensions *extensions.Host
-	db         *store.Store
-	mu         sync.Mutex
-	previews   map[string]approval
+	scan         folderPolicy
+	private      []os.FileInfo
+	blockedPaths []string
+	catalog      *catalog
+	uploadMu     sync.Mutex
+	publishMu    sync.RWMutex
+	imports      importPolicy
+	root         string
+	writers      map[[2]string]activeClaim
+	claimMu      sync.Mutex
+	Media        *media.Library
+	Extensions   *extensions.Host
+	db           *store.Store
+	mu           sync.Mutex
+	previews     map[string]approval
 }
 
 func Open(ctx context.Context, dir, driver, dsn string, privateFiles ...string) (*App, error) {
@@ -76,6 +79,7 @@ func Open(ctx context.Context, dir, driver, dsn string, privateFiles ...string) 
 		return nil, e
 	}
 	var private []os.FileInfo
+	var blocked []string
 	for _, name := range privateFiles {
 		path, err := paths.Private(root, name)
 		if err != nil {
@@ -86,6 +90,7 @@ func Open(ctx context.Context, dir, driver, dsn string, privateFiles ...string) 
 			return nil, paths.ErrPrivate
 		}
 		private = append(private, info)
+		blocked = append(blocked, path)
 	}
 	if driver == "sqlite" {
 		dsn, e = paths.State(root, dsn)
@@ -97,6 +102,9 @@ func Open(ctx context.Context, dir, driver, dsn string, privateFiles ...string) 
 			return nil, err
 		}
 		private = append(private, files...)
+		if dsn != ":memory:" {
+			blocked = append(blocked, dsn)
+		}
 	}
 	lib, e := media.Open(root, private...)
 	if e != nil {
@@ -107,7 +115,7 @@ func Open(ctx context.Context, dir, driver, dsn string, privateFiles ...string) 
 		lib.Close()
 		return nil, e
 	}
-	a := &App{root: root, writers: map[[2]string]activeClaim{}, Media: lib, db: db, Extensions: extensions.New(), previews: map[string]approval{}}
+	a := &App{private: private, blockedPaths: blocked, root: root, writers: map[[2]string]activeClaim{}, Media: lib, db: db, Extensions: extensions.New(), previews: map[string]approval{}}
 	if e := a.restoreEditorial(ctx); e != nil {
 		a.Close()
 		return nil, e
@@ -128,12 +136,12 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	defer func() { r.Account = account }()
 	user = a.principal(user)
 	switch c.Op {
+	case "folders.list", "folders.set":
+		return a.folderCommand(ctx, account, c)
 	case "sources.set", "sources.search":
 		return a.catalogCommand(ctx, user, c)
 	case "library":
-		r, e = a.library(ctx, user)
-		r.Destinations = a.destinations(account)
-		r.Unavailable = a.imports.unavailable
+		r, e = a.library(ctx, user, account)
 		if e == nil {
 			if err := a.providers(ctx, user, &r); err != nil {
 				r.SourceWarning = true
@@ -230,7 +238,7 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	}
 	return r, e
 }
-func (a *App) library(ctx context.Context, user string) (r wire.Reply, e error) {
+func (a *App) library(ctx context.Context, user, account string) (r wire.Reply, e error) {
 	r.Account = user
 	r.Enabled, r.Sort, e = a.db.Preferences(ctx, user)
 	if e != nil {
@@ -241,6 +249,12 @@ func (a *App) library(ctx context.Context, user string) (r wire.Reply, e error) 
 	}
 	a.publishMu.RLock()
 	defer a.publishMu.RUnlock()
+	r.CanManageFolders = a.scan.managers[account]
+	r.Destinations = a.destinations(account)
+	r.Unavailable = a.imports.unavailable
+	for _, d := range a.scan.active {
+		r.Unavailable += d.missing
+	}
 	r.Items = a.Media.Snapshot()
 	boundMetadata(r.Items)
 	rows, err := a.db.List(ctx, user)
@@ -248,7 +262,9 @@ func (a *App) library(ctx context.Context, user string) (r wire.Reply, e error) 
 		return r, err
 	}
 	for _, edge := range rows {
-		r.Memberships = append(r.Memberships, wire.Membership(edge))
+		if _, ok := a.Media.Lookup(edge.Item); ok {
+			r.Memberships = append(r.Memberships, wire.Membership(edge))
+		}
 	}
 	if r.Sort == "title" {
 		sort.SliceStable(r.Memberships, func(i, j int) bool {

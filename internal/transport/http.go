@@ -113,7 +113,11 @@ func Mount(raw string, a *app.App, web string, accounts map[string]string) (http
 	}), nil
 }
 func parse(w http.ResponseWriter, r *http.Request, v any) bool {
-	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
+	limit := int64(8192)
+	if _, ok := v.(*wire.Command); ok {
+		limit = 96 << 10
+	}
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	d.DisallowUnknownFields()
 	if d.Decode(v) != nil || d.Decode(&struct{}{}) != io.EOF {
 		w.WriteHeader(400)
@@ -192,6 +196,10 @@ func (h *api) authorized(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case err == nil:
 		respond(w, out)
+	case errors.Is(err, app.ErrForbidden):
+		w.WriteHeader(403)
+	case errors.Is(err, app.ErrBusy):
+		w.WriteHeader(409)
 	case errors.Is(err, store.ErrConflict):
 		w.WriteHeader(409)
 	case errors.Is(err, store.ErrInvalid):

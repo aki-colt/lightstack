@@ -99,7 +99,11 @@ func (r *Remote) Run(ctx context.Context, c wire.Command) (wire.Reply, error) {
 	return reply, nil
 }
 func (r *Remote) post(ctx context.Context, path string, v any, current *identity) (out wire.Reply, err error) {
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	timeout := 20 * time.Second
+	if c, ok := v.(wire.Command); ok && c.Op == "folders.set" {
+		timeout = 30 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	var body io.Reader
 	if v != nil {

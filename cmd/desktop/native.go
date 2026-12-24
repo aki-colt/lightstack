@@ -52,7 +52,8 @@ func setup() *screen {
 	if len(os.Args) == 2 && os.Args[1] == "-extension-worker" {
 		os.Exit(extensions.Worker(os.Stdin, os.Stdout))
 	}
-	var targets []string
+	var targets, trees []string
+	flag.Func("scan-tree", "repeatable name=directory available in folder settings", func(v string) error { trees = append(trees, v); return nil })
 	var providers []string
 	flag.Func("source", "repeatable approved catalog (openlibrary or crossref)", func(id string) error { providers = append(providers, id); return nil })
 	flag.Func("upload-to", "repeatable label=existing/relative/directory", func(v string) error { targets = append(targets, v); return nil })
@@ -62,7 +63,7 @@ func setup() *screen {
 	ext := flag.String("extensions", "", "local extension directory")
 	flag.Parse()
 	if *remote != "" {
-		if len(providers) > 0 || len(targets) > 0 || *dir != "" || *profile != "" || *ext != "" {
+		if len(trees) > 0 || len(providers) > 0 || len(targets) > 0 || *dir != "" || *profile != "" || *ext != "" {
 			log.Fatal("choose local or remote mode")
 		}
 		r, e := client.Connect(*remote)
@@ -96,7 +97,7 @@ func setup() *screen {
 	if e != nil {
 		log.Fatal("cannot open local library")
 	}
-	if *profile == ":memory:" && len(targets) > 0 {
+	if *profile == ":memory:" && len(targets)+len(trees) > 0 {
 		log.Fatal("uploads require persistent state")
 	}
 	if len(targets) == 0 && *profile != ":memory:" {
@@ -104,6 +105,9 @@ func setup() *screen {
 	}
 	if a.ConfigureImports(targets, []string{"本机"}) != nil {
 		log.Fatal("invalid -upload-to directory")
+	}
+	if err := a.ConfigureFolders(context.Background(), trees, []string{"本机"}, *ext); err != nil {
+		log.Fatal("check -scan-tree")
 	}
 	if len(providers) > 0 && a.ConfigureSources(providers, sources.New()) != nil {
 		log.Fatal("unknown or duplicate source")

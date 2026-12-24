@@ -28,7 +28,9 @@ func main() {
 	if len(os.Args) == 2 && os.Args[1] == "-extension-worker" {
 		os.Exit(extensions.Worker(os.Stdin, os.Stdout))
 	}
-	var targets, users []string
+	var targets, users, trees, managers []string
+	flag.Func("scan-tree", "repeatable name=directory available in folder settings", func(v string) error { trees = append(trees, v); return nil })
+	flag.Func("folder-manager", "repeatable account allowed to configure library folders", func(v string) error { managers = append(managers, v); return nil })
 	var providers []string
 	flag.Func("source", "repeatable approved catalog (openlibrary or crossref)", func(id string) error { providers = append(providers, id); return nil })
 	flag.Func("upload-to", "repeatable label=existing/relative/directory", func(v string) error { targets = append(targets, v); return nil })
@@ -82,7 +84,15 @@ func main() {
 			log.Fatal("unknown uploader")
 		}
 	}
-	if (len(users) == 0) != (len(targets) == 0) || len(targets) > 0 && *driver == "sqlite" && dsn == ":memory:" {
+	for _, m := range managers {
+		if _, ok := accounts[m]; !ok {
+			log.Fatal("unknown folder manager")
+		}
+	}
+	if (len(trees) == 0) != (len(managers) == 0) {
+		log.Fatal("pair -scan-tree with -folder-manager")
+	}
+	if len(users) == 0 && len(targets) > 0 || len(users) > 0 && len(trees)+len(targets) == 0 || len(trees)+len(targets) > 0 && *driver == "sqlite" && dsn == ":memory:" {
 		log.Fatal("uploads require persistent state, a target and an uploader")
 	}
 	ctx := context.Background()
@@ -96,6 +106,9 @@ func main() {
 	defer a.Close()
 	if a.ConfigureImports(targets, users) != nil {
 		log.Fatal("check -uploader and -upload-to")
+	}
+	if err := a.ConfigureFolders(ctx, trees, managers, *ext); err != nil {
+		log.Fatal("check -scan-tree and -folder-manager")
 	}
 	if len(providers) > 0 && a.ConfigureSources(providers, sources.New()) != nil {
 		log.Fatal("unknown or duplicate source")

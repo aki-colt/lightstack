@@ -17,6 +17,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/aki-colt/lightstack/internal/media"
 	"github.com/aki-colt/lightstack/internal/store"
 	"github.com/aki-colt/lightstack/internal/wire"
 )
@@ -27,6 +28,7 @@ var ErrForbidden = errors.New("upload not authorized")
 var ErrBusy = errors.New("another upload is in progress")
 
 type destination struct {
+	scan *attachedFolder
 	dir  string
 	info os.FileInfo
 }
@@ -65,7 +67,7 @@ func (a *App) ConfigureImports(targets, users []string) error {
 		if e != nil {
 			return e
 		}
-		p.targets[label] = destination{dir, info}
+		p.targets[label] = destination{dir: dir, info: info}
 	}
 	a.imports = p
 	return nil
@@ -110,7 +112,13 @@ func syncDirectory(root *os.Root) error {
 }
 
 func (a *App) objectRoot(d destination) (*os.Root, error) {
-	base, e := a.openDestination(d.dir)
+	var base *os.Root
+	var e error
+	if d.scan == nil {
+		base, e = a.openDestination(d.dir)
+	} else {
+		base, e = os.OpenRoot(d.scan.dir)
+	}
 	if e != nil {
 		return nil, e
 	}
@@ -141,15 +149,22 @@ func (a *App) objectRoot(d destination) (*os.Root, error) {
 	return root, nil
 }
 func (a *App) CanUpload(account string) bool {
-	return len(a.imports.targets) > 0 && a.imports.writers[account]
+	a.publishMu.RLock()
+	defer a.publishMu.RUnlock()
+	return len(a.destinations(account)) > 0
 }
 func (a *App) destinations(account string) []string {
-	if !a.CanUpload(account) {
+	if !a.imports.writers[account] {
 		return nil
 	}
 	var result []string
 	for k := range a.imports.targets {
 		result = append(result, k)
+	}
+	for _, d := range a.scan.active {
+		if d.lib != nil && d.Storage {
+			result = append(result, d.Path)
+		}
 	}
 	slices.Sort(result)
 	return result
@@ -195,7 +210,10 @@ func (a *App) restoreImports(ctx context.Context) error {
 			return err
 		}
 
-		if _, err := a.recoverImport(ctx, rec); err != nil {
+		if strings.HasPrefix(rec.Path, scopePrefix) {
+			continue
+		}
+		if _, err := recoverIn(ctx, a.Media, rec.Path, rec); err != nil {
 			if errors.Is(err, store.ErrInvalid) {
 				return err
 			}
@@ -205,26 +223,26 @@ func (a *App) restoreImports(ctx context.Context) error {
 	return ctx.Err()
 }
 
-func (a *App) recoverImport(ctx context.Context, rec store.Import) (wire.Item, error) {
+func recoverIn(ctx context.Context, lib *media.Library, rel string, rec store.Import) (wire.Item, error) {
 	var saved wire.Item
 	if json.Unmarshal([]byte(rec.Metadata), &saved) != nil || saved.ID != rec.Item {
 		return wire.Item{}, store.ErrInvalid
 	}
-	in, err := a.Media.PrepareImport(ctx, rec.Path)
+	in, err := lib.PrepareImport(ctx, rel)
 	if err != nil || in.Item.ID != saved.ID || in.Item.Pages != saved.Pages || in.Item.DurationMS != saved.DurationMS || in.Item.Kind != saved.Kind {
 		return wire.Item{}, store.ErrConflict
 	}
 	in.Item = saved
-	a.Media.Register(in)
-	return a.publishedItem(saved.ID)
+	lib.Register(in)
+	return publishedItem(lib, saved.ID)
 }
 
-func (a *App) publishedItem(id string) (wire.Item, error) {
-	existing, ok := a.Media.Lookup(id)
+func publishedItem(lib *media.Library, id string) (wire.Item, error) {
+	existing, ok := lib.Lookup(id)
 	if !ok {
 		return wire.Item{}, store.ErrConflict
 	}
-	check, e := a.Media.File(id)
+	check, e := lib.File(id)
 	if e != nil {
 		return wire.Item{}, store.ErrConflict
 	}
@@ -236,14 +254,29 @@ func (a *App) Import(ctx context.Context, account string, m wire.Upload, next Ne
 	if !a.CanUpload(account) {
 		return wire.Item{}, ErrForbidden
 	}
-	target, ok := a.imports.targets[m.Destination]
-	if !ok || !cleanUpload(&m) || next == nil {
+	if !cleanUpload(&m) || next == nil {
 		return wire.Item{}, store.ErrInvalid
 	}
 	if !a.uploadMu.TryLock() {
 		return wire.Item{}, ErrBusy
 	}
 	defer a.uploadMu.Unlock()
+	target, ok := a.imports.targets[m.Destination]
+	lib, prefix := a.Media, ""
+	if !ok {
+		for i := range a.scan.active {
+			d := &a.scan.active[i]
+			if d.lib != nil && d.Storage && d.Path == m.Destination {
+				target = destination{dir: ".", info: d.info, scan: d}
+				lib, prefix = d.lib, scopePrefix+d.Key+"/"
+				ok = true
+				break
+			}
+		}
+	}
+	if !ok {
+		return wire.Item{}, store.ErrInvalid
+	}
 	if err := ctx.Err(); err != nil {
 		return wire.Item{}, err
 	}
@@ -306,7 +339,7 @@ func (a *App) Import(ctx context.Context, account string, m wire.Upload, next Ne
 	if e = reserveMedia(ctx); e != nil {
 		return wire.Item{}, e
 	}
-	in, e := a.Media.PrepareImport(ctx, rel)
+	in, e := lib.PrepareImport(ctx, rel)
 	<-mediaSlots
 	if e != nil {
 		return wire.Item{}, store.ErrInvalid
@@ -320,7 +353,7 @@ func (a *App) Import(ctx context.Context, account string, m wire.Upload, next Ne
 	if e != nil || len(meta) > 32768 {
 		return wire.Item{}, store.ErrInvalid
 	}
-	rec := store.Import{Library: a.principal(""), User: a.principal(account), Operation: m.Operation, Fingerprint: fmt.Sprintf("%x", h.Sum(nil)), Item: in.Item.ID, Path: rel, Metadata: string(meta)}
+	rec := store.Import{Library: a.principal(""), User: a.principal(account), Operation: m.Operation, Fingerprint: fmt.Sprintf("%x", h.Sum(nil)), Item: in.Item.ID, Path: prefix + rel, Metadata: string(meta)}
 	if err := ctx.Err(); err != nil {
 		return wire.Item{}, err
 	}
@@ -334,19 +367,22 @@ func (a *App) Import(ctx context.Context, account string, m wire.Upload, next Ne
 			return wire.Item{}, e
 		}
 		old, err := a.db.FindImport(context.WithoutCancel(ctx), rec.Library, rec.User, rec.Operation)
-		keep = err != nil || old.Path == rel || old.Path == ""
+		keep = err != nil || old.Path == prefix+rel || old.Path == ""
 		if err != nil || old.Path == "" || old.Fingerprint != rec.Fingerprint {
 			return wire.Item{}, e
 		}
 		result = old
 	}
-	if result.Path != rel {
-		if _, ok := a.Media.Lookup(result.Item); !ok {
-			return a.recoverImport(ctx, result)
+	if result.Path != prefix+rel {
+		if !strings.HasPrefix(result.Path, prefix) {
+			return wire.Item{}, store.ErrConflict
 		}
-		return a.publishedItem(result.Item)
+		if _, ok := lib.Lookup(result.Item); !ok {
+			return recoverIn(ctx, lib, strings.TrimPrefix(result.Path, prefix), result)
+		}
+		return publishedItem(lib, result.Item)
 	}
 	keep = true
-	a.Media.Register(in)
-	return a.publishedItem(in.Item.ID)
+	lib.Register(in)
+	return publishedItem(lib, in.Item.ID)
 }
