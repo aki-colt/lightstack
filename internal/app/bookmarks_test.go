@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -92,5 +93,23 @@ func TestBookmarkVideoBounds(t *testing.T) {
 		if validMark(wire.Item{Kind: "video", DurationMS: tc.duration}, tc.at) != tc.ok {
 			t.Fatal(tc)
 		}
+	}
+}
+
+func TestMovieSaveCeiling(t *testing.T) {
+	for _, tc := range []struct {
+		duration, at int64
+		ok           bool
+	}{{0, 1500, true}, {32000, 32000, true}, {32000, 32001, false}, {32000, -1, false}} {
+		if validProgress(wire.Item{Kind: "video", DurationMS: tc.duration}, tc.at) != tc.ok {
+			t.Fatal(tc)
+		}
+	}
+}
+func TestCanceledMediaSlot(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := reserveMedia(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
 	}
 }

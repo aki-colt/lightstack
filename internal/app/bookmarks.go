@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+
 	"github.com/aki-colt/lightstack/internal/store"
 	"github.com/aki-colt/lightstack/internal/wire"
 )
@@ -29,6 +30,9 @@ func (a *App) bookmarks(ctx context.Context, user string, item wire.Item, c wire
 		if b.ID == "" && !validMark(item, b.Position) {
 			return out, store.ErrInvalid
 		}
+		if b.ID == "" && item.Kind == "comic" && a.Media.CheckPage(item.ID, b.Position) != nil {
+			return out, store.ErrInvalid
+		}
 		saved, e := a.db.PutBookmark(ctx, user, item.ID, store.Bookmark(b))
 		out.Bookmark = wire.Bookmark(saved)
 		return out, e
@@ -40,6 +44,9 @@ func (a *App) bookmarks(ctx context.Context, user string, item wire.Item, c wire
 	for _, row := range rows {
 		if c.Op == "bookmark.resolve" {
 			if row.ID == b.ID && row.Revision == b.Revision && validMark(item, row.Position) {
+				if item.Kind == "comic" && a.Media.CheckPage(item.ID, row.Position) != nil {
+					return out, store.ErrConflict
+				}
 				out.Bookmark = wire.Bookmark(row)
 				return out, nil
 			}

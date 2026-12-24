@@ -22,6 +22,28 @@ import (
 	"github.com/aki-colt/lightstack/internal/wire"
 )
 
+// Limit simultaneous archive parsing and bitmap decoding across all accounts.
+var mediaSlots = make(chan struct{}, 2)
+
+func reserveMedia(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	select {
+	case mediaSlots <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func validProgress(it wire.Item, pos int64) bool {
+	if it.Kind == "video" && it.DurationMS == 0 {
+		return pos >= 0 && pos <= 7*24*3600*1000
+	}
+	return validMark(it, pos)
+}
+
 type approval struct {
 	user, session, edge, revision string
 	expires                       time.Time
@@ -118,6 +140,12 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	if !ok {
 		return r, store.ErrInvalid
 	}
+	if c.Op == "claim" || c.Op == "page" || item.Kind == "comic" && (c.Op == "save" || c.Op == "bookmark.put" || c.Op == "bookmark.resolve") {
+		if err := reserveMedia(ctx); err != nil {
+			return r, err
+		}
+		defer func() { <-mediaSlots }()
+	}
 	key := [2]string{user, item.ID}
 	peer := sha256.Sum256([]byte(session))
 	switch c.Op {
@@ -144,6 +172,9 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 			return r, err
 		}
 		r.Epoch, r.Position = p.Epoch, p.Position
+		if item.Kind == "video" && item.DurationMS > 0 {
+			r.Position = min(r.Position, item.DurationMS)
+		}
 
 	case "page":
 		if item.Kind == "video" || c.Position < 0 || c.Position >= item.Pages {
@@ -158,7 +189,10 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 		if claim.session != peer || claim.epoch != c.Epoch {
 			return r, store.ErrConflict
 		}
-		if c.Position < 0 || item.Kind != "video" && c.Position >= item.Pages || item.Kind == "video" && c.Position > 7*24*3600*1000 {
+		if !validProgress(item, c.Position) {
+			return r, store.ErrInvalid
+		}
+		if item.Kind == "comic" && a.Media.CheckPage(item.ID, c.Position) != nil {
 			return r, store.ErrInvalid
 		}
 		_, e = a.db.Save(ctx, user, item.ID, c.Epoch, c.Seq, c.Position)
