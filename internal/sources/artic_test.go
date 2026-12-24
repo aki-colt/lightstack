@@ -97,11 +97,14 @@ func TestArtworkScopeAndLimits(t *testing.T) {
 	}{
 		{"b", "Pond", 2, 0}, {"a", "Lake", 2, 0}, {"a", "Pond", 1, 0}, {"a", "Pond", 2, 1}, {"a", "Pond", 2, -1},
 	} {
-		if _, data, err := h.Artwork(ctx, x.user, x.q, x.page, x.index); err != invalid || len(data) != 0 || calls != 0 {
+		if _, data, err := h.Artwork(ctx, x.user, x.q, x.page, x.index, sampleImageID); err != invalid || len(data) != 0 || calls != 0 {
 			t.Fatal("unauthorized image request", x, err)
 		}
 	}
-	hit, data, err := h.Artwork(ctx, "a", " Pond ", 2, 0)
+	if _, _, err := h.Artwork(ctx, "a", "Pond", 2, 0, "obsolete"); err != invalid || calls != 0 {
+		t.Fatal("stale artwork fetched", err, calls)
+	}
+	hit, data, err := h.Artwork(ctx, "a", " Pond ", 2, 0, sampleImageID)
 	if err != nil || hit.ImageID != sampleImageID || string(data) != want || calls != 1 {
 		t.Fatal(hit, len(data), calls, err)
 	}
@@ -110,11 +113,11 @@ func TestArtworkScopeAndLimits(t *testing.T) {
 	}
 	short, cancel := context.WithTimeout(ctx, 10*time.Millisecond)
 	defer cancel()
-	if _, _, err := h.Artwork(short, "a", "Pond", 2, 0); err != timeout || calls != 1 {
+	if _, _, err := h.Artwork(short, "a", "Pond", 2, 0, sampleImageID); err != timeout || calls != 1 {
 		t.Fatal("cooldown must be cancellable", err, calls)
 	}
 	*now = now.Add(cacheTTL)
-	if _, _, err := h.Artwork(ctx, "a", "Pond", 2, 0); err != invalid || calls != 1 {
+	if _, _, err := h.Artwork(ctx, "a", "Pond", 2, 0, sampleImageID); err != invalid || calls != 1 {
 		t.Fatal("expired hit", err, calls)
 	}
 }
@@ -128,7 +131,7 @@ func TestMuseumRejectsWrongPage(t *testing.T) {
 	if got.Status != "unavailable" || len(got.Hits) != 0 {
 		t.Fatal(got)
 	}
-	if _, _, err := h.Artwork(t.Context(), "a", "Pond", 1, 0); err != invalid {
+	if _, _, err := h.Artwork(t.Context(), "a", "Pond", 1, 0, sampleImageID); err != invalid {
 		t.Fatal("wrong page cached", err)
 	}
 }
@@ -145,7 +148,7 @@ func TestArtworkCancellationAndConcurrency(t *testing.T) {
 	})
 	done := make(chan error, 1)
 	go func() {
-		_, _, err := h.Artwork(ctx, "a", "Pond", 2, 0)
+		_, _, err := h.Artwork(ctx, "a", "Pond", 2, 0, sampleImageID)
 		done <- err
 	}()
 	select {
@@ -153,7 +156,7 @@ func TestArtworkCancellationAndConcurrency(t *testing.T) {
 	case err := <-done:
 		t.Fatal("fetch did not begin", err)
 	}
-	if _, _, err := h.Artwork(ctx, "a", "Pond", 2, 0); err != busy {
+	if _, _, err := h.Artwork(ctx, "a", "Pond", 2, 0, sampleImageID); err != busy {
 		t.Fatal("parallel request", err)
 	}
 	cancel()
@@ -206,11 +209,11 @@ func TestArtworkFailure(t *testing.T) {
 				r.Header.Set("Retry-After", "30")
 				return r, nil
 			})
-			if hit, data, err := h.Artwork(t.Context(), "a", "Pond", 2, 0); err != tc.want || hit != (wire.Hit{}) || data != nil || calls != 1 {
+			if hit, data, err := h.Artwork(t.Context(), "a", "Pond", 2, 0, sampleImageID); err != tc.want || hit != (wire.Hit{}) || data != nil || calls != 1 {
 				t.Fatal(err, len(data), calls)
 			}
 			if tc.code == 429 {
-				if _, _, err := h.Artwork(t.Context(), "a", "Pond", 2, 0); err != busy || calls != 1 {
+				if _, _, err := h.Artwork(t.Context(), "a", "Pond", 2, 0, sampleImageID); err != busy || calls != 1 {
 					t.Fatal(err, calls)
 				}
 			}
@@ -234,7 +237,7 @@ func TestLiveWaterLilies(t *testing.T) {
 			continue
 		}
 		t.Logf("%d results, %s, %s, %s", len(got.Hits), hit.Title, hit.Author, hit.URL)
-		selected, data, err := h.Artwork(t.Context(), "reader", query, 1, i)
+		selected, data, err := h.Artwork(t.Context(), "reader", query, 1, i, hit.ImageID)
 		if err != nil || selected != hit {
 			t.Fatal(err)
 		}

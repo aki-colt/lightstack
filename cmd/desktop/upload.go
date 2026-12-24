@@ -90,7 +90,7 @@ func (x *screen) upload() {
 			problem.Set("请先选择文件")
 			return
 		}
-		m := wire.Upload{Operation: operation, Destination: target.Peek(), Count: len(files), Title: title.Peek(), Year: y, Author: author.Peek(), Tags: tags.Peek(), Alias: alias.Peek(), Summary: summary.Peek(), Folders: folderNames(folders.Peek())}
+		m := wire.Upload{FolderRevision: x.data.FolderRevision, Operation: operation, Destination: target.Peek(), Count: len(files), Title: title.Peek(), Year: y, Author: author.Peek(), Tags: tags.Peek(), Alias: alias.Peek(), Summary: summary.Peek(), Folders: folderNames(folders.Peek())}
 		ctx, stop := context.WithTimeout(context.Background(), 30*time.Minute)
 		cancel = stop
 		pending.Set(true)

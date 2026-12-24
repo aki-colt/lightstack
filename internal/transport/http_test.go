@@ -62,6 +62,9 @@ func TestSession(t *testing.T) {
 	}
 	call("GET", "/api/v1/stream/unindexed", nil, "", 404)
 	call("POST", "/api/v1/action", wire.Command{Op: "library"}, "", 200)
+	for _, op := range []string{"artwork.import", "artwork.preview", "folders.list", "folders.set"} {
+		call("POST", "/api/v1/action", wire.Command{Op: op}, "", 401)
+	}
 	call("POST", "/api/v1/action", map[string]string{"Op": "library", "Account": "admin"}, "", 400)
 	call("POST", "/api/v1/logout", nil, "", 200)
 	call("GET", media, nil, "", 401)

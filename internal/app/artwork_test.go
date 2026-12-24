@@ -20,7 +20,7 @@ type artStub struct {
 	jpg   []byte
 }
 
-func (s *artStub) Artwork(ctx context.Context, user, query string, page, index int) (wire.Hit, []byte, error) {
+func (s *artStub) Artwork(ctx context.Context, user, query string, page, index int, expected string) (wire.Hit, []byte, error) {
 	s.calls++
 	return wire.Hit{ImageID: "approved", Title: strings.Repeat("荷花", 90), Author: "artist", Publisher: "museum", Year: 1900, URL: "https://www.artic.edu/artworks/123"}, s.jpg, nil
 }

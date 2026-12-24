@@ -4,6 +4,7 @@ package wire
 import "github.com/aki-colt/lightstack/internal/extensions/settings"
 
 type Upload struct {
+	FolderRevision                                              string `json:",omitempty"`
 	Operation, Destination, Title, Author, Alias, Tags, Summary string
 	Year                                                        int
 	Folders                                                     []string
@@ -14,6 +15,7 @@ type Bookmark struct {
 	Position, Revision    int64
 }
 type Command struct {
+	FolderRevision                            string     `json:",omitempty"`
 	HitIndex                                  int        `json:",omitempty"`
 	ImageID                                   string     `json:",omitempty"`
 	Destination                               string     `json:",omitempty"`
@@ -56,6 +58,7 @@ type Cue struct {
 	Text       string
 }
 type Reply struct {
+	FolderRevision   string         `json:",omitempty"`
 	CanManageFolders bool           `json:",omitempty"`
 	Folders          *FolderView    `json:",omitempty"`
 	SourceWarning    bool           `json:",omitempty"`

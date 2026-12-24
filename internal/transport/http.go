@@ -180,7 +180,8 @@ func (h *api) authorized(w http.ResponseWriter, r *http.Request) {
 	if !parse(w, r, &cmd) {
 		return
 	}
-	if s.ctx.Err() != nil || (browser && view == "" && cmd.Op != "library") {
+	requiresView := browser && cmd.Op != "library" || strings.HasPrefix(cmd.Op, "artwork.") || strings.HasPrefix(cmd.Op, "folders.")
+	if s.ctx.Err() != nil || view == "" && requiresView {
 		w.WriteHeader(401)
 		return
 	}

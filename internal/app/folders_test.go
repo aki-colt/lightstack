@@ -77,7 +77,7 @@ func TestManagedScanFolders(t *testing.T) {
 	if len(r.Items) != 2 || r.Items[0].ID == r.Items[1].ID || !slices.Contains(r.Destinations, "Disk/Books") || slices.Contains(r.Destinations, "Disk/Films") {
 		t.Fatal(r)
 	}
-	m := wire.Upload{Operation: rand.Text(), Title: "extra", Count: 1, Destination: "Disk/Books", Folders: []string{"saved"}}
+	m := wire.Upload{FolderRevision: r.FolderRevision, Operation: rand.Text(), Title: "extra", Count: 1, Destination: "Disk/Books", Folders: []string{"saved"}}
 	upload := func() (wire.Item, error) { return a.Import(ctx, "writer", m, source("fresh.txt", []byte("new book"))) }
 	item, e := upload()
 	if e != nil {
@@ -107,6 +107,9 @@ func TestManagedScanFolders(t *testing.T) {
 	}
 	set.Revision = next.Revision
 	run("manager", set)
+	if _, e := upload(); !errors.Is(e, store.ErrConflict) {
+		t.Fatal("stale upload grant accepted", e)
+	}
 	if len(lib().Items) != 3 || len(lib().Memberships) != 1 || len(run("writer", wire.Command{Op: "bookmarks", Item: item.ID}).Bookmarks) != 1 {
 		t.Fatal("reattach")
 	}

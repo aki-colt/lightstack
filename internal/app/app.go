@@ -251,6 +251,9 @@ func (a *App) library(ctx context.Context, user, account string) (r wire.Reply, 
 	defer a.publishMu.RUnlock()
 	r.CanManageFolders = a.scan.managers[account]
 	r.Destinations = a.destinations(account)
+	if len(r.Destinations) > 0 {
+		r.FolderRevision = a.scan.revision
+	}
 	r.Unavailable = a.imports.unavailable
 	for _, d := range a.scan.active {
 		r.Unavailable += d.missing

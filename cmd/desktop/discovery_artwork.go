@@ -117,6 +117,7 @@ func (x *screen) artworkActions(c wire.Command, title string, downloads artworkD
 
 func (x *screen) artworkImport(c wire.Command, downloads artworkDownloads) {
 	targets := x.data.Destinations
+	c.FolderRevision = x.data.FolderRevision
 	if len(targets) == 0 {
 		return
 	}

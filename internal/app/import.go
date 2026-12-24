@@ -267,6 +267,9 @@ func (a *App) Import(ctx context.Context, account string, m wire.Upload, next Ne
 		for i := range a.scan.active {
 			d := &a.scan.active[i]
 			if d.lib != nil && d.Storage && d.Path == m.Destination {
+				if m.FolderRevision != a.scan.revision {
+					return wire.Item{}, store.ErrConflict
+				}
 				target = destination{dir: ".", info: d.info, scan: d}
 				lib, prefix = d.lib, scopePrefix+d.Key+"/"
 				ok = true
@@ -280,6 +283,9 @@ func (a *App) Import(ctx context.Context, account string, m wire.Upload, next Ne
 	if err := ctx.Err(); err != nil {
 		return wire.Item{}, err
 	}
+	// A revision binds admission only. A retry of the same accepted bytes
+	// must retain its import fingerprint after unrelated folder edits.
+	m.FolderRevision = ""
 	name, reader, e := next()
 	if e != nil {
 		return wire.Item{}, store.ErrInvalid

@@ -14,7 +14,7 @@ var imageKey = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 
 // Artwork uses only an image identifier from a fresh, account-scoped result.
 // Neither a client nor Lua can choose a network location.
-func (h *Host) Artwork(ctx context.Context, user, query string, page, index int) (wire.Hit, []byte, error) {
+func (h *Host) Artwork(ctx context.Context, user, query string, page, index int, expected string) (wire.Hit, []byte, error) {
 	key, ok := lookupKey(user, strings.TrimSpace(query), page)
 	if !ok || index < 0 || index >= pageSize {
 		return wire.Hit{}, nil, invalid
@@ -22,7 +22,7 @@ func (h *Host) Artwork(ctx context.Context, user, query string, page, index int)
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	p := h.providers["artic"]
-	hit, err := p.reserveImage(ctx, key, index, h.now)
+	hit, err := p.reserveImage(ctx, key, index, expected, h.now)
 	if err != nil {
 		return wire.Hit{}, nil, err
 	}
@@ -43,12 +43,12 @@ func (h *Host) Artwork(ctx context.Context, user, query string, page, index int)
 
 // Wait only for the short gap after a search. Never queue another request
 // behind an active one, and recheck cache expiry before leaving the lock.
-func (p *provider) reserveImage(ctx context.Context, key cacheKey, index int, clock func() time.Time) (wire.Hit, error) {
+func (p *provider) reserveImage(ctx context.Context, key cacheKey, index int, expected string, clock func() time.Time) (wire.Hit, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := clock()
 	saved, ok := p.cache[key]
-	if !ok || !now.Before(saved.expires) || index >= len(saved.result.Hits) || !imageKey.MatchString(saved.result.Hits[index].ImageID) {
+	if !ok || !now.Before(saved.expires) || index >= len(saved.result.Hits) || saved.result.Hits[index].ImageID != expected || !imageKey.MatchString(expected) {
 		return wire.Hit{}, invalid
 	}
 	delay := p.next.Sub(now)

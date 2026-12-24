@@ -13,7 +13,7 @@ import (
 )
 
 type artworkSource interface {
-	Artwork(context.Context, string, string, int, int) (wire.Hit, []byte, error)
+	Artwork(context.Context, string, string, int, int, string) (wire.Hit, []byte, error)
 }
 
 func (a *App) artwork(ctx context.Context, account, user, query string, c wire.Command) (wire.Reply, error) {
@@ -22,7 +22,7 @@ func (a *App) artwork(ctx context.Context, account, user, query string, c wire.C
 	if !ok || c.HitIndex < 0 || c.HitIndex >= 10 || c.ImageID == "" || len(c.ImageID) > 64 {
 		return r, store.ErrInvalid
 	}
-	m := wire.Upload{Operation: c.Operation, Destination: c.Destination, Count: 1}
+	m := wire.Upload{FolderRevision: c.FolderRevision, Operation: c.Operation, Destination: c.Destination, Count: 1}
 	if c.Op == "artwork.import" {
 		a.publishMu.RLock()
 		allowed := a.destinations(account)
@@ -37,7 +37,7 @@ func (a *App) artwork(ctx context.Context, account, user, query string, c wire.C
 			return r, store.ErrInvalid
 		}
 	}
-	hit, b, err := provider.Artwork(ctx, user, query, c.Page, c.HitIndex)
+	hit, b, err := provider.Artwork(ctx, user, query, c.Page, c.HitIndex, c.ImageID)
 	if err != nil {
 		return r, err
 	}
