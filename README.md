@@ -50,6 +50,16 @@ The default listener is loopback only. For a trusted private network, supply `-l
 
 For a path such as `/apps/library/`, start the server with `-base-path /apps/library/`. Open [the mounted client](http://127.0.0.1:8174/apps/library/) or pass the same URL with `desktop -server`. A reverse proxy must preserve the prefix and original host. Use TLS to the backend or configure the trusted proxy to set Secure on the session cookie. Use a dedicated origin if neighboring applications are untrusted. A cookie path does not isolate scripts on the same origin.
 
+## Discover books and papers
+
+External sources are off by default. To offer both catalogs, append `-source openlibrary -source crossref` to the server command above or to a standalone desktop command. A remote desktop uses the server's catalog. No request is made on startup.
+
+1. In **设置 → 搜索来源**, enable one source or use **全部启用**. Accounts have separate selections. **全部停用** cancels the account's pending searches.
+2. Open **发现** and enter a title or keywords. Both enabled catalogs are checked by default. Clear a checkbox to exclude a catalog from this query. Switch results without searching again. Paging and manual retries affect only that catalog.
+3. Choose **详情** for bibliographic information and **打开原站详情** for a validated external record, when present. The original site may redirect to its publisher. The adapters provide metadata only.
+
+Search sends your keywords to the selected [Open Library search API](https://openlibrary.org/dev/docs/api/search) or [Crossref REST API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/). Each catalog allows one in-flight request and at most one start per second, with an eight-second deadline, ten pages of up to ten results, direct HTTPS and no automated retries. Successful responses are cached in memory per account for up to five minutes. Two reviewed Lua adapters are embedded in the library host. They have no file access, network client or UI bridge.
+
 ## Remember a device
 
 Select **记住此设备 30 天** on a private device and optionally give it a name. On startup the client tries the current session, then a remembered login. If the session expires while working, select **使用已记住的设备**. A successful renewal rotates the credential and keeps the original 30-day deadline. Sign in again after that deadline.
@@ -92,14 +102,14 @@ Choose **添加书签** in the reader or player. The editor captures the current
 
 - Text EPUB uses unencrypted linear UTF-8 XHTML in spine order. Maximum archive and declared expanded size are 64 MiB each, with up to 2,048 entries and 8 MiB of text. Complex styling, embedded audio and fixed layouts are unsupported.
 - CBZ displays JPEG or PNG pages in natural file order. Supported archives are ordinary single-volume ZIP files up to 512 MiB with at most 4,096 entries and a 512 KiB central directory. Each page is limited to 8 MiB and 12 megapixels with neither dimension above 8,192 pixels.
-- This build upgrades a portable preview database to schema 8. Take a consistent snapshot first. Creation receipts keep only identifiers after deletion to reject delayed retries.
+- This build upgrades a portable preview database to schema 9. Take a consistent snapshot first. Creation receipts keep only identifiers after deletion to reject delayed retries.
 
 ## Library and storage
 
 - Startup scans the directory recursively and hashes each item. Large libraries can start slowly. Restart after adding or replacing files outside the app. Refresh reloads the current index. Content or relative path changes create a new item version.
 - Put plain WebVTT cues in `Film.vtt` next to `Film.mp4`. Optional `Film.mp4.danmaku.json` contains a lowercase `sha256` for the movie and a `comments` array of objects with integer `ms` and plain `text`. Text books are limited to 8 MiB.
 - SQLite is the default. For `-db postgres` or `-db mariadb`, configure `LIGHTSTACK_DSN` with a dedicated database using a pgx connection string or MySQL driver DSN respectively. Back up before upgrades. Stop the service and restore the matching database snapshot and executable together for rollback.
-- The [collection extension](internal/extensions/README.md) demonstrates host controls, constrained logic, operator updates and rollback. Lua source packages, arbitrary UI plugins and a marketplace are outside this preview.
+- The [collection extension](internal/extensions/README.md) demonstrates host controls, constrained logic, operator updates and rollback. External Lua packages, arbitrary UI plugins and a marketplace are outside this preview.
 
 ## Development
 

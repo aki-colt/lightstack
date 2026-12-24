@@ -36,3 +36,9 @@ The host probes the module with zero in an isolated child before activation. The
 ## Verification
 
 Run `go test ./internal/extensions/...` and `go vet ./internal/extensions/...` from the repository root. Tests construct their own small modules in memory. Cases cover malformed or incompatible manifests, undeclared authority, stale confirmations, concurrent updates, failed probes, disabled extensions, persistent rollback and device scope separation.
+
+## Discovery page
+
+The independent [discovery contribution](discovery.json) requires the operator's catalog flags. Its navigation label can be upgraded without replacing collection tools. Stage a copy with a higher version and a new title, then rename it to `discovery.json` in the same watched directory. Refresh the library after polling. An unsupported widget, permission, action, logic module or conflicting navigation label rejects the update. The shared rollback marker pins both profiles to their embedded versions. Removing a staged file alone leaves a live release in memory until restart.
+
+A page label cannot enable a provider or override account settings. The host owns the search form, metadata rendering, external-link validation and immutable catalog selection. The two built-in Lua adapters run in the library process with only the host's data access and result functions. Do not load arbitrary Lua code into this interpreter.
