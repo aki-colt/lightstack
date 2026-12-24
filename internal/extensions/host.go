@@ -11,6 +11,7 @@ import (
 // Host keeps one previous in-memory release. The activation nonce changes even
 // on rollback so an old confirmation can never authorize a new action.
 type Host struct {
+	catalog           catalogPage
 	mu                sync.RWMutex
 	current, previous release
 	disabled          bool
@@ -24,7 +25,7 @@ func New() *Host {
 	if err != nil {
 		panic(err)
 	}
-	h := &Host{}
+	h := &Host{catalog: builtinDiscovery()}
 	h.activate(r)
 	return h
 }
@@ -104,6 +105,7 @@ func (h *Host) pinBuiltin(pin bool) {
 	}
 	h.pinned = pin
 	if pin {
+		h.catalog = builtinDiscovery()
 		r, err := parse(builtin, nil)
 		if err != nil {
 			panic(err)
