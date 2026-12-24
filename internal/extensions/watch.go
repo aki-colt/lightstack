@@ -23,16 +23,12 @@ func (h *Host) Watch(ctx context.Context, dir string, interval time.Duration, on
 	defer root.Close()
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
-	var seen [sha256.Size]byte
+	var lastManifest, lastLogic [sha256.Size]byte
 	var failed bool
 	poll := func() error {
 		data, err := readFile(root, "manifest.json", maxManifest)
 		if err != nil {
 			return err
-		}
-		digest := sha256.Sum256(data)
-		if seen == digest {
-			return nil
 		}
 		var logic []byte
 		if _, err := root.Lstat("logic.wasm"); err == nil {
@@ -43,11 +39,13 @@ func (h *Host) Watch(ctx context.Context, dir string, interval time.Duration, on
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return ErrLogic
 		}
-		if err := h.Install(ctx, data, logic); err != nil {
-			return err
+		manifest, code := sha256.Sum256(data), sha256.Sum256(logic)
+		if manifest == lastManifest && code == lastLogic {
+			return nil
 		}
-		seen = digest
-		return nil
+		// Never keep executing a failed package on each tick.
+		lastManifest, lastLogic = manifest, code
+		return h.Install(ctx, data, logic)
 	}
 	for ctx.Err() == nil {
 		err := poll()

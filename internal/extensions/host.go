@@ -66,6 +66,9 @@ func (h *Host) Install(ctx context.Context, data, logic []byte) error {
 	h.mu.RLock()
 	current := h.current
 	h.mu.RUnlock()
+	if r.digest == current.digest {
+		return nil
+	}
 	if slices.Compare(r.number[:], current.number[:]) <= 0 {
 		return ErrVersion
 	}

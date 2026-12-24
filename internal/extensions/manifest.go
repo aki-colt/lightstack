@@ -36,6 +36,7 @@ var (
 type View = settings.View
 type release struct {
 	view   View
+	digest [sha256.Size]byte
 	number [3]int
 	logic  []byte
 }
@@ -88,6 +89,7 @@ type manifest struct {
 	} `json:"contributes"`
 }
 
+var idPattern = regexp.MustCompile("^[a-zA-Z][a-zA-Z0-9_-]{0,31}$")
 var versionPattern = regexp.MustCompile(`^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$`)
 
 func display(s string) bool {
@@ -95,7 +97,7 @@ func display(s string) bool {
 		return false
 	}
 	for _, r := range s {
-		if !(unicode.IsPrint(r) || r == '　') {
+		if !unicode.IsPrint(r) {
 			return false
 		}
 	}
@@ -116,7 +118,11 @@ func parse(data, logic []byte) (release, error) {
 	} else if m.LogicABI != 1 || m.LogicHash != fmt.Sprintf("%x", sha256.Sum256(logic)) {
 		return release{}, ErrManifest
 	}
-	r := release{view: View{
+	normalized, err := json.Marshal(m)
+	if err != nil {
+		return release{}, ErrManifest
+	}
+	r := release{digest: sha256.Sum256(normalized), view: View{
 		ID: m.ID, Version: m.Version, Title: m.Contributes.Pages[0].Title, Label: m.Contributes.Menus[0].Label, HasLogic: len(logic) > 0,
 	}, logic: bytes.Clone(logic)}
 	for i, part := range strings.Split(m.Version, ".") {
@@ -146,10 +152,13 @@ func (m manifest) supported() bool {
 		return false
 	}
 	p, menu, a, event := c.Pages[0], c.Menus[0], c.Actions[0], c.Events[0]
-	return p.ID == "saved" && display(p.Title) && p.Slot == "navigation" && p.Widget == "list" &&
+	if !idPattern.MatchString(p.ID) || !idPattern.MatchString(menu.ID) || !idPattern.MatchString(a.ID) || p.ID == menu.ID || p.ID == a.ID || menu.ID == a.ID {
+		return false
+	}
+	return display(p.Title) && p.Slot == "navigation" && p.Widget == "list" &&
 		p.Query == "memberships.mine" && p.SortSetting == order.ID && p.DensitySetting == density.ID &&
-		menu.ID == "removeHere" && menu.Slot == "membership.context" && display(menu.Label) &&
-		menu.Selection == "oneWorkMembership" && menu.Action == a.ID && a.ID == "unlinkHere" &&
+		menu.Slot == "membership.context" && display(menu.Label) &&
+		menu.Selection == "oneWorkMembership" && menu.Action == a.ID &&
 		a.Command == "memberships.unlinkSelectedWork" && a.Target == "host.selection" && a.Confirmation == "host.preview" &&
 		event.Name == "membership.changed" && event.Effect == "invalidate" && event.Page == p.ID
 }
