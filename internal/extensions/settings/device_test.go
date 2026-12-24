@@ -2,13 +2,16 @@ package settings
 
 import (
 	"encoding/json/v2"
+	"runtime"
 	"testing"
 )
 
 func TestDeviceDensity(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("AppData", t.TempDir())
-	t.Setenv("HOME", t.TempDir())
+	if runtime.GOOS != "js" {
+		t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+		t.Setenv("AppData", t.TempDir())
+		t.Setenv("HOME", t.TempDir())
+	}
 	d := NewDevice("server-b", "alice")
 	if d.Load() != "comfortable" {
 		t.Fatal("missing default")

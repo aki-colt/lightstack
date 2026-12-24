@@ -189,3 +189,61 @@ func TestLogicHotLoadingDoesNotRetryFaults(t *testing.T) {
 		t.Fatal("bad release activated")
 	}
 }
+
+func TestOperatorRollbackSurvivesRestart(t *testing.T) {
+	dir := t.TempDir()
+	manifest := filepath.Join(dir, "manifest.json")
+	marker := filepath.Join(dir, "rollback")
+	write := func(path string, data []byte) {
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	start := func(h *Host) func() {
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan error, 1)
+		go func() { done <- h.Watch(ctx, dir, 10*time.Millisecond, nil) }()
+		return func() { cancel(); <-done }
+	}
+	wait := func(h *Host, v string) {
+		t.Helper()
+		deadline := time.Now().Add(2 * time.Second)
+		for time.Now().Before(deadline) {
+			if h.View().Version == v {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Fatalf("expected %s, got %s", v, h.View().Version)
+	}
+	write(manifest, version("1.2.0"))
+	h := New()
+	stop := start(h)
+	wait(h, "1.2.0")
+	old := h.View()
+	write(marker, []byte("builtin\n"))
+	wait(h, "1.0.0")
+	if h.WithRevision(old.Revision, func() error { return nil }) == nil {
+		t.Fatal("old preview survived rollback")
+	}
+	if h.Rollback() == nil {
+		t.Fatal("unsafe version can be restored while pinned")
+	}
+	stop()
+	h = New()
+	stop = start(h)
+	defer stop()
+	time.Sleep(80 * time.Millisecond)
+	if h.View().Version != "1.0.0" {
+		t.Fatal("bad package reactivated after restart")
+	}
+	write(manifest, version("1.3.0"))
+	time.Sleep(80 * time.Millisecond)
+	if h.View().Version != "1.0.0" {
+		t.Fatal("upgrade bypassed rollback marker")
+	}
+	if err := os.Remove(marker); err != nil {
+		t.Fatal(err)
+	}
+	wait(h, "1.3.0")
+}

@@ -26,6 +26,17 @@ func (h *Host) Watch(ctx context.Context, dir string, interval time.Duration, on
 	var lastManifest, lastLogic [sha256.Size]byte
 	var failed bool
 	poll := func() error {
+		// Presence alone pins the known-good release, even during a partial
+		// write. Never open a marker, symlink or device node.
+		if _, err := root.Lstat("rollback"); !errors.Is(err, os.ErrNotExist) {
+			h.pinBuiltin(true)
+			lastManifest, lastLogic = [sha256.Size]byte{}, [sha256.Size]byte{}
+			if err != nil {
+				return ErrManifest
+			}
+			return nil
+		}
+		h.pinBuiltin(false)
 		data, err := readFile(root, "manifest.json", maxManifest)
 		if err != nil {
 			return err

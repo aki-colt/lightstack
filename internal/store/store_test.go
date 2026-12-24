@@ -251,12 +251,19 @@ func TestUpgradeAndReopen(t *testing.T) {
 		"CREATE TABLE ls_memberships(edge_id TEXT PRIMARY KEY,account_id TEXT NOT NULL,folder_id TEXT NOT NULL,item_id TEXT NOT NULL,UNIQUE(account_id,folder_id,item_id))",
 		"INSERT INTO ls_memberships VALUES ('old','u','folder','item')",
 		"CREATE TABLE ls_progress(account_id TEXT NOT NULL,item_id TEXT NOT NULL,epoch BIGINT NOT NULL,write_seq BIGINT NOT NULL,location_value BIGINT NOT NULL,PRIMARY KEY(account_id,item_id))",
+		"INSERT INTO ls_progress VALUES ('u','item',12,4,67890)",
 	} {
 		if _, err := db.Exec(stmt); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	// Snapshot a fully closed database. The test restores to a separate
+	// location and never overwrites a database with post-migration writes.
+	snapshot, err := os.ReadFile(file)
+	if err != nil {
 		t.Fatal(err)
 	}
 	up := mustStore(t, "sqlite", file)
@@ -272,6 +279,26 @@ func TestUpgradeAndReopen(t *testing.T) {
 	}
 	if got, err := reopened.List(ctx, "u"); err != nil || len(got) != 1 || got[0] != edge {
 		t.Fatal(got, err)
+	}
+	if p, err := reopened.Read(ctx, "u", "item"); err != nil || p != (Progress{Epoch: 12, Seq: 4, Position: 67890}) {
+		t.Fatal(p, err)
+	}
+	restored := filepath.Join(t.TempDir(), "restored.db")
+	if err := os.WriteFile(restored, snapshot, 0600); err != nil {
+		t.Fatal(err)
+	}
+	old, err := sql.Open("sqlite", restored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer old.Close()
+	var version int
+	var id string
+	var p Progress
+	err = old.QueryRowContext(ctx, `SELECT version_num,edge_id,epoch,write_seq,location_value
+ FROM ls_schema CROSS JOIN ls_progress CROSS JOIN ls_memberships`).Scan(&version, &id, &p.Epoch, &p.Seq, &p.Position)
+	if err != nil || version != 1 || id != edge.ID || p != (Progress{Epoch: 12, Seq: 4, Position: 67890}) {
+		t.Fatal(version, id, p, err)
 	}
 }
 

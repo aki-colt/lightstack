@@ -14,6 +14,7 @@ type Host struct {
 	mu                sync.RWMutex
 	current, previous release
 	disabled          bool
+	pinned            bool
 	active            context.Context
 	cancel            context.CancelFunc
 }
@@ -64,8 +65,11 @@ func (h *Host) Install(ctx context.Context, data, logic []byte) error {
 		return err
 	}
 	h.mu.RLock()
-	current := h.current
+	current, pinned := h.current, h.pinned
 	h.mu.RUnlock()
+	if pinned {
+		return ErrStale
+	}
 	if r.digest == current.digest {
 		return nil
 	}
@@ -82,7 +86,7 @@ func (h *Host) Install(ctx context.Context, data, logic []byte) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if current.view.Revision != h.current.view.Revision {
+	if h.pinned || current.view.Revision != h.current.view.Revision {
 		return ErrStale
 	}
 	h.previous = h.current
@@ -90,6 +94,27 @@ func (h *Host) Install(ctx context.Context, data, logic []byte) error {
 	return nil
 }
 
+// Pinning is fail-closed. A rejected release is not a rollback candidate.
+// A monitor restart reads the marker before looking at any staged package.
+func (h *Host) pinBuiltin(pin bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if pin == h.pinned {
+		return
+	}
+	h.pinned = pin
+	if pin {
+		r, err := parse(builtin, nil)
+		if err != nil {
+			panic(err)
+		}
+		h.previous = release{}
+		h.activate(r)
+	}
+}
+
+// Rollback reverts one live activation. Operators should instead use the
+// persistent rollback marker to pin the embedded package across restarts.
 func (h *Host) Rollback() error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
