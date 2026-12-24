@@ -176,6 +176,9 @@ func (x *screen) discovery(settings func()) {
 				if c, ok := current.artwork(i); ok && enabled {
 					x.artworkActions(c, hit.Title, downloads)
 				}
+				if enabled && x.data.CatalogFavoritesEnabled && cataloglink.Valid(hit.URL) {
+					x.favoriteLink(current, i, hit)
+				}
 			})
 		})
 	})
@@ -230,11 +233,7 @@ func (x *screen) discoveryHit(hit wire.Hit, actions func()) {
 			}
 			actions()
 			if cataloglink.Valid(hit.URL) {
-				button("打开原站详情", func() {
-					if err := openCatalogLink(hit.URL); err != nil {
-						x.notice.Set("未能打开浏览器，请复制下方地址")
-					}
-				})
+				x.linkButton(hit.URL)
 				ui.Text(hit.URL).Style(full, s.TextColor(accent), s.FontSize(14)).Selectable()
 			}
 		})

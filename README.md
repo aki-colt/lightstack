@@ -6,6 +6,8 @@ Lightstack is a personal media library. Play a video, read a book and keep your 
 
 **Developer preview.** This build supports uploads, JPEG, PNG, still GIF, still WebP, MP4, WebM, MKV, MOV, M4V, UTF-8 TXT, text EPUB, CBZ, named bookmarks, collections and progress. The interface is currently in Chinese. Use a separate test directory and a fresh database. The previous application remains the reference for features awaiting migration. An offline importer can preview a supported subset of a legacy snapshot. Keep the previous installation intact.
 
+Operators can check a staged extension directory with `server -check-extensions <dir>` before publishing. See the [extension guide](internal/extensions/README.md).
+
 ## Build
 
 Use Go 1.27.5. Run from the repository root.
@@ -32,7 +34,7 @@ On Linux and macOS use `./desktop` and `./server` with the same options. The cli
 
 Switch libraries in **设置 → 切换资料库**. Enter the complete HTTPS service URL including its mount, choose **检查连接** and verify the instance before connecting. HTTP is allowed only on loopback. **返回本机库** reopens the initial local profile or the default one for a remote-only launch. Switching keeps any remembered device active. Choose **退出** to revoke it. Web clients stay on their original server.
 
-Desktop verifies the deployment ID and API version without sending cookies before each authenticated request. TLS authenticates the host. A database copy retains the same instance ID for the same library and mount. This preview uses schema 11 and scopes native credentials and device preferences by instance. Sign in once again if upgrading from an earlier desktop preview. Back up the database while the server is stopped before upgrading.
+Desktop verifies the deployment ID and API version without sending cookies before each authenticated request. TLS authenticates the host. A database copy retains the same instance ID for the same library and mount. This preview uses schema 12 and scopes native credentials and device preferences by instance. Sign in once again if upgrading from an earlier desktop preview. Back up the database while the server is stopped before upgrading.
 
 ## Connect a browser or remote desktop
 
@@ -65,6 +67,8 @@ Choose system, light or dark under **设置 → 当前设备的外观**. The dev
 Place the [example palette](internal/extensions/theme.json) in the server or local desktop `-extensions` directory. Refresh and choose **使用资料库配色** in settings. See the [extension guide](internal/extensions/README.md) for supported fields, hot updates and rollback.
 
 ## Discover public domain artwork
+
+In **详情**, choose **收藏原站条目** to keep an online reference in the same private folders as local files. The server verifies the selected result against your recent search. An expired selection requires a new search. Opening **收藏夹** reads the saved metadata offline. Only **打开原站详情** visits the source. Store up to 256 distinct links per account. Removing one membership keeps other folders and local files intact.
 
 Choose **本页筛选和排序** to order the current source page by title or year. When the source supplies subject labels, select an exact tag or inspect them in **详情**. Filters reset on a source or page change and issue no network requests. There is no view-count sort for catalogs without this data.
 
@@ -138,7 +142,7 @@ Choose **添加书签** in the reader or player. The editor captures the current
 
 - Text EPUB uses unencrypted linear UTF-8 XHTML in spine order. Maximum archive and declared expanded size are 64 MiB each, with up to 2,048 entries and 8 MiB of text. Complex styling, embedded audio and fixed layouts are unsupported.
 - CBZ displays JPEG, PNG, still GIF and still WebP pages in natural file order. Earlier mixed uploads keep their original pagination. Scanned mixed comics with newly recognized pages receive new version IDs. Supported archives are ordinary single-volume ZIP files up to 512 MiB with at most 4,096 entries and a 512 KiB central directory. Each page is limited to 8 MiB and 12 megapixels with neither dimension above 8,192 pixels.
-- This build upgrades a portable preview database to schema 10. Take a consistent snapshot first. Creation receipts keep only identifiers after deletion to reject delayed retries.
+- This build upgrades a portable preview database to schema 12. Take a consistent snapshot first. Creation receipts keep only identifiers after deletion to reject delayed retries.
 
 ## Library and storage
 

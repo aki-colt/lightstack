@@ -315,9 +315,12 @@ func (x *screen) favorites() {
 	}
 	heading(title)
 	if len(x.data.Memberships) == 0 {
-		note("在资源库中选择作品，点击「收藏」后即可在这里找到。")
+		note("收藏本机作品或发现页的原站条目后，可在这里查看。")
 	}
 	byID := map[string]wire.Item{}
+	for _, it := range x.data.Links {
+		byID[it.ID] = it
+	}
 	for _, it := range x.data.Items {
 		byID[it.ID] = it
 	}
@@ -384,13 +387,25 @@ func (x *screen) row(it wire.Item, edge *wire.Membership) {
 					x.send(action, func(r wire.Reply) { action.Preview = r.Preview; action.Op = "unlink"; mode.Set("remove") })
 				})
 			}
-			if it.ID != "" {
+			if it.Kind == "online" {
+				button("资料", func() {
+					if mode.Peek() == "info" {
+						mode.Set("")
+					} else {
+						mode.Set("info")
+					}
+				})
+				x.linkButton(it.ExternalURL)
+			} else if it.ID != "" {
 				primary(op, func() { x.open(it) })
 			}
 		})
 		ui.Dynamic(func() {
 			switch mode.Get() {
 			case "info":
+				if it.Kind == "online" {
+					ui.Text(it.ExternalURL).Style(full, s.TextColor(accent), s.FontSize(14)).Selectable()
+				}
 				for _, pair := range [][2]string{{"作者", it.Author}, {"别名", it.Alias}, {"标签", it.Tags}, {"简介", it.Summary}} {
 					if pair[1] != "" {
 						note(pair[0] + "  " + pair[1])
