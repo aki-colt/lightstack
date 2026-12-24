@@ -1,10 +1,13 @@
 package main
 
 import (
+	"crypto/sha256"
+	"fmt"
+	"syscall/js"
+
 	"github.com/aki-colt/lightstack/internal/client"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/video"
-	"syscall/js"
 )
 
 func setup() *screen {
@@ -14,6 +17,28 @@ func setup() *screen {
 		panic(e)
 	}
 	return &screen{api: r, remote: r, instance: r.Base}
+}
+
+// Other tabs only receive an invalidation, never an identity or credential.
+func (s *screen) watchSessions() {
+	bc := js.Global().Get("BroadcastChannel")
+	if !bc.Truthy() {
+		return
+	}
+	channel := bc.New(fmt.Sprintf("lightstack-%x", sha256.Sum256([]byte(s.instance))))
+	s.announce = func() { channel.Call("postMessage", "invalidate") }
+	listen := js.FuncOf(func(js.Value, []js.Value) any {
+		s.context.Post(func() {
+			if s.remote.ViewID() == "" || s.page.Peek() == "login" {
+				return
+			}
+			s.signedOut()
+			s.notice.Set("其他页面已更改登录状态，请重新连接。")
+		})
+		return nil
+	})
+	channel.Set("onmessage", listen)
+	ui.OnCleanup(func() { channel.Call("close"); listen.Release(); s.announce = nil })
 }
 func (s *screen) movie(id string) (*ui.VideoPlayer, func(), error) {
 	v, e := video.OpenURL(s.remote.Base + "stream/" + id + "?view=" + s.remote.ViewID())

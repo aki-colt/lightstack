@@ -39,6 +39,9 @@ func (r *Remote) Upload(ctx context.Context, m wire.Upload, next func() (string,
 	}
 	defer res.Body.Close()
 	data, _ := io.ReadAll(io.LimitReader(res.Body, 64<<10))
+	if r.ViewID() != view {
+		return wire.Reply{}, ErrStale
+	}
 	return UploadReply(res.StatusCode, data)
 }
 func writeUpload(w *multipart.Writer, m wire.Upload, next func() (string, io.Reader, error)) error {

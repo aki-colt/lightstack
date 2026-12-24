@@ -32,6 +32,8 @@ type screen struct {
 	current      wire.Item
 	density      string
 	tab          string
+	generation   uint64
+	announce     func()
 }
 
 var (
@@ -70,6 +72,9 @@ func (x *screen) view() {
 	x.context = ui.Current()
 	x.page = ui.NewSignal("loading")
 	x.notice = ui.NewSignal("正在读取资料库…")
+	if x.remote != nil {
+		x.watchSessions()
+	}
 	ui.Column().Style(full, s.Height(s.Fill), s.Background(paper)).Children(func() {
 		ui.Row().Style(full, s.Background(white), s.Padding(18), s.Align(s.Center), s.Gap(12)).Children(func() {
 			ui.Box().Style(s.Width(5), s.Height(22), s.Background(accent))
@@ -83,7 +88,7 @@ func (x *screen) view() {
 					} else {
 						note("本机资料库")
 					}
-					if p == "library" && x.remote != nil {
+					if (p == "library" || p == "devices") && x.remote != nil {
 						button("退出", x.logout)
 					}
 				}
@@ -97,6 +102,8 @@ func (x *screen) view() {
 						x.login()
 					case "library":
 						x.library()
+					case "devices":
+						x.devices()
 					case "upload":
 						x.upload()
 					case "reader":
@@ -104,14 +111,14 @@ func (x *screen) view() {
 					case "movie":
 						x.player()
 					case "error":
-						button("重新连接", x.refresh)
+						button("重新连接", x.start)
 					}
 				})
 				ui.Text(func() string { return x.notice.Get() }).Style(s.FontSize(14), s.TextColor(quiet))
 			})
 		})
 	})
-	x.context.After(time.Millisecond, x.refresh)
+	x.context.After(time.Millisecond, x.start)
 }
 
 // Keep all view transitions on the UI thread, including error handling.
@@ -123,17 +130,21 @@ func (x *screen) withFeedback(work func() (wire.Reply, error), done func(wire.Re
 		return
 	}
 	x.busy = true
+	generation := x.generation
 	go func() {
 		r, e := work()
 		x.context.Post(func() {
+			if x.generation != generation {
+				return
+			}
 			x.busy = false
 			if e != nil {
-				if errors.Is(e, client.ErrLogin) {
-					x.data = wire.Reply{}
-					x.entry = wire.Reply{}
-					x.current = wire.Item{}
-					x.tab = ""
-					x.page.Set("login")
+				if errors.Is(e, client.ErrLogin) || errors.Is(e, client.ErrStale) || errors.Is(e, client.ErrLogoutUnconfirmed) {
+					x.signedOut()
+					if errors.Is(e, client.ErrLogoutUnconfirmed) && x.remote.StorageWarning() {
+						x.notice.Set("本机已关闭会话，凭据清除和服务器撤销均未确认。请在其他设备检查并撤销。")
+						return
+					}
 				} else if failed != nil {
 					failed(e)
 					return
@@ -153,35 +164,56 @@ func (x *screen) send(c wire.Command, done func(wire.Reply)) {
 }
 func (x *screen) login() {
 	name, key := ui.NewSignal(""), ui.NewSignal("")
+	remember, deviceName := ui.NewSignal(false), ui.NewSignal("")
 	ui.Column().Style(s.MaxWidth(380), full, s.Gap(16), s.PaddingTop(45)).Children(func() {
 		heading("连接资料库")
 		note(strings.TrimSuffix(x.instance, "/api/v1/"))
 		ui.TextInput(name).Label("账号").Placeholder("账号").Style(full)
 		ui.TextInput(key).Password(true).Label("访问密钥").Placeholder("访问密钥").Style(full)
-		primary("登录", func() {
-			v := wire.Login{Account: name.Peek(), Key: key.Peek()}
-			key.Set("")
-			x.async(func() (wire.Reply, error) { return wire.Reply{}, x.remote.Login(context.Background(), v) }, func(wire.Reply) { x.refresh() })
+		ui.Checkbox(remember, "记住此设备 30 天")
+		ui.Dynamic(func() {
+			if remember.Get() {
+				ui.TextInput(deviceName).Label("设备名称").Placeholder("设备名称（可选）").Style(full)
+				note(deviceHint())
+			}
 		})
+		primary("登录", func() {
+			if x.busy {
+				return
+			}
+			v := wire.Login{Account: strings.TrimSpace(name.Peek()), Key: key.Peek(), Remember: remember.Peek()}
+			if v.Remember {
+				v.DeviceName = strings.TrimSpace(deviceName.Peek())
+				if len([]rune(v.DeviceName)) > 64 {
+					x.notice.Set("设备名称最多 64 字")
+					return
+				}
+			}
+			key.Set("")
+			x.async(func() (wire.Reply, error) { return wire.Reply{}, x.remote.Login(context.Background(), v) }, x.signedIn)
+		})
+		button("使用已记住的设备", x.renew)
 	})
 }
 func (x *screen) logout() {
 	x.async(func() (wire.Reply, error) { return wire.Reply{}, x.remote.Logout(context.Background()) }, func(wire.Reply) {
-		x.data = wire.Reply{}
-		x.entry = wire.Reply{}
-		x.tab = ""
-		x.page.Set("login")
+		x.broadcast()
+		x.signedOut()
 	})
 }
 func (x *screen) refresh() {
-	x.send(wire.Command{Op: "library"}, func(r wire.Reply) {
-		x.data = r
-		x.density = settings.NewDevice(x.instance, r.Account).Load()
-		if x.page.Peek() == "library" {
-			x.page.Set("loading")
-		}
-		x.page.Set("library")
-	})
+	x.send(wire.Command{Op: "library"}, x.showLibrary)
+}
+func (x *screen) showLibrary(r wire.Reply) {
+	x.data = r
+	x.density = settings.NewDevice(x.instance, r.Account).Load()
+	if x.page.Peek() == "library" {
+		x.page.Set("loading")
+	}
+	x.page.Set("library")
+	if x.remote != nil && x.remote.StorageWarning() {
+		x.notice.Set("系统凭据管理器不可用。本次仅在内存保留登录，重启可能恢复之前的账号，请检查设备列表。")
+	}
 }
 func (x *screen) update(c wire.Command) { x.send(c, func(wire.Reply) { x.refresh() }) }
 func (x *screen) open(it wire.Item) {
@@ -381,4 +413,11 @@ func (x *screen) preferences() {
 		button(label, func() { x.update(wire.Command{Op: "preferences", Enabled: !x.data.Enabled, Sort: x.data.Sort}) })
 		note(x.data.Extension.Version)
 	})
+	if x.remote != nil {
+		button("管理登录设备", func() {
+			if !x.busy {
+				x.page.Set("devices")
+			}
+		})
+	}
 }

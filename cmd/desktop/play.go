@@ -180,13 +180,9 @@ func (x *screen) newProgress() *progress {
 				if q.closed {
 					return
 				}
-				if errors.Is(err, client.ErrLogin) {
+				if errors.Is(err, client.ErrLogin) || errors.Is(err, client.ErrStale) {
 					q.closed = true
-					x.data = wire.Reply{}
-					x.entry = wire.Reply{}
-					x.current = wire.Item{}
-					x.tab = ""
-					x.page.Set("login")
+					x.signedOut()
 					x.notice.Set(err.Error())
 					return
 				}

@@ -69,6 +69,9 @@ func (x *screen) uploadFiles(ctx context.Context, m wire.Upload, files []chosenF
 		return client.UploadReply(status, nil)
 	}
 	body := settle(result.Call("text"))
+	if x.remote.ViewID() != view {
+		return wire.Reply{}, client.ErrStale
+	}
 	if body.Type() != js.TypeString {
 		return client.UploadReply(0, nil)
 	}

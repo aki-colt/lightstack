@@ -32,6 +32,8 @@ type local struct {
 	session string
 }
 
+func (s *screen) watchSessions() {}
+
 func (l local) Run(ctx context.Context, c wire.Command) (wire.Reply, error) {
 	r, e := l.App.Run(ctx, "本机", l.session, c)
 	if e != nil && (c.Op == "bookmark.put" || c.Op == "bookmark.delete" || c.Op == "bookmark.resolve") {
@@ -64,6 +66,7 @@ func setup() *screen {
 		if e != nil {
 			log.Fatal(e)
 		}
+		r.EnableDeviceStorage()
 		return &screen{api: r, remote: r, instance: r.Base}
 	}
 	base, e := os.UserConfigDir()
@@ -114,6 +117,10 @@ func (s *screen) movie(id string) (*ui.VideoPlayer, func(), error) {
 	}
 	address := l.Addr().String()
 	path := "/" + rand.Text() + ".mp4"
+	view := ""
+	if s.remote != nil {
+		view = s.remote.ViewID()
+	}
 	srv := &http.Server{ReadHeaderTimeout: 4 * time.Second, IdleTimeout: 30 * time.Second}
 	srv.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != address || r.URL.Path != path || r.Method != "GET" && r.Method != "HEAD" {
@@ -124,7 +131,11 @@ func (s *screen) movie(id string) (*ui.VideoPlayer, func(), error) {
 			transport.Stream(s.api.(local).App, id, w, r)
 			return
 		}
-		req, err := http.NewRequestWithContext(r.Context(), r.Method, s.remote.Base+"stream/"+id, nil)
+		if view == "" || s.remote.ViewID() != view {
+			w.WriteHeader(401)
+			return
+		}
+		req, err := http.NewRequestWithContext(r.Context(), r.Method, s.remote.Base+"stream/"+id+"?view="+view, nil)
 		if err != nil {
 			w.WriteHeader(502)
 			return
