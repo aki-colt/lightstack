@@ -212,6 +212,16 @@ func (x *screen) newProgress() *progress {
 func (x *screen) reader() {
 	pos, text := ui.NewSignal(x.entry.Position), ui.NewSignal(x.entry.Text)
 	q := x.newProgress()
+	if x.current.Kind == "image" {
+		line(func() { button("返回", q.discard); heading(x.current.Title) })
+		b, err := pageBitmap(x.entry)
+		if err != nil {
+			note("图片无法读取")
+			return
+		}
+		ui.Image(b).Fit(ui.Contain).Style(full, s.Height(530))
+		return
+	}
 	comic := x.current.Kind == "comic"
 	bitmap := ui.NewSignal[*ui.Bitmap](nil)
 	show := func(n int64, r wire.Reply) {

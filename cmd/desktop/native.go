@@ -49,13 +49,15 @@ func setup() *screen {
 	if len(os.Args) == 2 && os.Args[1] == "-extension-worker" {
 		os.Exit(extensions.Worker(os.Stdin, os.Stdout))
 	}
+	var targets []string
+	flag.Func("upload-to", "repeatable label=existing/relative/directory", func(v string) error { targets = append(targets, v); return nil })
 	dir := flag.String("media", "", "local media folder")
 	remote := flag.String("server", "", "remote Lightstack address")
 	profile := flag.String("state", "", "local SQLite file outside media")
 	ext := flag.String("extensions", "", "local extension directory")
 	flag.Parse()
 	if *remote != "" {
-		if *dir != "" || *profile != "" || *ext != "" {
+		if len(targets) > 0 || *dir != "" || *profile != "" || *ext != "" {
 			log.Fatal("choose local or remote mode")
 		}
 		r, e := client.Connect(*remote)
@@ -87,6 +89,15 @@ func setup() *screen {
 	}
 	if e != nil {
 		log.Fatal("cannot open local library")
+	}
+	if *profile == ":memory:" && len(targets) > 0 {
+		log.Fatal("uploads require persistent state")
+	}
+	if len(targets) == 0 && *profile != ":memory:" {
+		targets = []string{"本机资料库=."}
+	}
+	if a.ConfigureImports(targets, []string{"本机"}) != nil {
+		log.Fatal("invalid -upload-to directory")
 	}
 	if *ext != "" {
 		go a.Extensions.Watch(context.Background(), *ext, time.Second, func(error) { log.Print("extension update rejected") })

@@ -97,6 +97,8 @@ func (x *screen) view() {
 						x.login()
 					case "library":
 						x.library()
+					case "upload":
+						x.upload()
 					case "reader":
 						x.reader()
 					case "movie":
@@ -201,9 +203,20 @@ func (x *screen) library() {
 			button(t, func() { tab.Set(t); x.tab = t })
 		}
 		ui.Box().Style(s.Grow(1))
+		if len(x.data.Destinations) > 0 {
+			button("上传", func() {
+				if !x.busy {
+					x.notice.Set("")
+					x.page.Set("upload")
+				}
+			})
+		}
 		button("刷新", x.refresh)
 	})
 	ui.Dynamic(func() {
+		if x.data.Unavailable > 0 {
+			note(fmt.Sprintf("有 %d 件已入库作品不可用，请检查存储位置或文件版本。", x.data.Unavailable))
+		}
 		switch tab.Get() {
 		case "收藏夹":
 			x.favorites()
@@ -251,6 +264,8 @@ func (x *screen) favorites() {
 }
 func mediaAction(kind string) (string, string) {
 	switch kind {
+	case "image":
+		return "单图", "查看"
 	case "comic":
 		return "漫画", "阅读"
 	case "book":
@@ -279,6 +294,22 @@ func (x *screen) row(it wire.Item, edge *wire.Membership) {
 				note(fmt.Sprint(it.Year))
 			}
 			if edge == nil {
+				if it.Deferred || it.Author != "" || it.Alias != "" || it.Tags != "" || it.Summary != "" {
+					button("资料", func() {
+						if mode.Peek() == "info" {
+							mode.Set("")
+						} else if it.Deferred {
+							x.send(wire.Command{Op: "metadata", Item: it.ID}, func(r wire.Reply) {
+								if r.Metadata != nil && r.Metadata.ID == it.ID && x.page.Peek() == "library" {
+									it = *r.Metadata
+									mode.Set("info")
+								}
+							})
+						} else {
+							mode.Set("info")
+						}
+					})
+				}
 				button("收藏", func() { mode.Set("add") })
 			} else if x.data.Extension.ID != "" {
 				button(x.data.Extension.Label, func() {
@@ -292,6 +323,12 @@ func (x *screen) row(it wire.Item, edge *wire.Membership) {
 		})
 		ui.Dynamic(func() {
 			switch mode.Get() {
+			case "info":
+				for _, pair := range [][2]string{{"作者", it.Author}, {"别名", it.Alias}, {"标签", it.Tags}, {"简介", it.Summary}} {
+					if pair[1] != "" {
+						note(pair[0] + "  " + pair[1])
+					}
+				}
 			case "add":
 				line(func() {
 					ui.TextInput(folder).Style(s.Width(164)).Label("收藏夹名称")
