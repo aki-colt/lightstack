@@ -32,6 +32,9 @@ func TestTwoClients(t *testing.T) {
 	}
 	index := run(wire.Command{Op: "library"})
 	id := index.Items[0].ID
+	if _, e := a.Run(ctx, "reader", "device", wire.Command{Op: "page", Item: id, Position: index.Items[0].Pages}); !errors.Is(e, store.ErrInvalid) {
+		t.Fatal(e)
+	}
 	first := run(wire.Command{Op: "claim", Item: id})
 	run(wire.Command{Op: "save", Item: id, Epoch: first.Epoch, Seq: 1, Position: 1})
 	if _, err := a.Run(ctx, "reader", "other", wire.Command{Op: "save", Item: id, Epoch: first.Epoch, Seq: 2}); !errors.Is(err, store.ErrConflict) {

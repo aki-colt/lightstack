@@ -109,7 +109,7 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 		r.Epoch, r.Position = p.Epoch, p.Position
 		r.Detail, e = a.Media.Detail(item.ID, p.Position)
 	case "page":
-		if item.Kind != "book" {
+		if item.Kind != "book" || c.Position < 0 || c.Position >= item.Pages {
 			return r, store.ErrInvalid
 		}
 		r.Detail, e = a.Media.Detail(item.ID, c.Position)
