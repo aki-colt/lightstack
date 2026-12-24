@@ -16,6 +16,7 @@ import (
 // Each view owns one serial queue. Only the UI thread touches its state.
 // A later position replaces an unsent save, never a request to leave.
 type progress struct {
+	navigation              uint64
 	item                    string
 	epoch, seq              int64
 	pending                 wire.Command
@@ -37,6 +38,7 @@ func (q *progress) save(at int64) {
 }
 
 func (q *progress) requestPage(n int64) {
+	q.navigation++
 	q.pending = wire.Command{Op: "page", Item: q.item, Position: n}
 	q.flush()
 }
@@ -119,6 +121,7 @@ type seekWait struct {
 var errSeek = errors.New("无法确认跳转位置，未保存本次进度")
 
 func (q *progress) beginSeek(from, target int64, now time.Time) {
+	q.navigation++
 	q.pending = wire.Command{}
 	q.seeking = &seekWait{from: from, target: target, settle: now.Add(150 * time.Millisecond), deadline: now.Add(8 * time.Second)}
 }
@@ -230,12 +233,13 @@ func (x *screen) reader() {
 		show(x.entry.Position, x.entry)
 	}
 	next := x.entry.Position
-	jump := func(n int64) {
+	jump := func(n int64) bool {
 		if n < 0 || n >= x.current.Pages || q.returning || q.failed != nil {
-			return
+			return false
 		}
 		next = n
 		q.requestPage(n)
+		return true
 	}
 	move := func(delta int64) { jump(next + delta) }
 	x.titleAndMarks(q, q.back, func() (int64, bool) { return pos.Peek(), true }, jump)
@@ -286,17 +290,18 @@ func (x *screen) player() {
 		note("播放器不可用，请检查运行环境。")
 		return
 	}
-	goTo := func(at int64) {
+	goTo := func(at int64) bool {
 		if !ready || q.closed || q.returning || q.failed != nil {
-			return
+			return false
 		}
 		if d := p.Duration().Milliseconds(); d > 0 {
 			at = min(d, at)
 		}
 		q.beginSeek(p.Position().Milliseconds(), at, time.Now())
 		p.Seek(time.Duration(at) * time.Millisecond)
+		return true
 	}
-	x.titleAndMarks(q, back, func() (int64, bool) {
+	leave := x.titleAndMarks(q, back, func() (int64, bool) {
 		if !ready || x.current.DurationMS == 0 || p.Err() != nil {
 			return 0, false
 		}
@@ -381,11 +386,7 @@ func (x *screen) player() {
 		}
 	})
 	line(func() {
-		button("保存并返回", func() {
-			if !x.busy {
-				back()
-			}
-		})
+		button("保存并返回", leave)
 	})
 	last := time.Now()
 	var tick func()

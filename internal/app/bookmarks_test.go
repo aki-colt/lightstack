@@ -113,3 +113,32 @@ func TestCanceledMediaSlot(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestRecoverBookmarkOnLostReply(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "book.txt"), []byte("sample"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	db := filepath.Join(t.TempDir(), "state.db")
+	c := wire.Command{Op: "bookmark.put", Operation: "same-create-request-4013", Bookmark: wire.Bookmark{Name: "year one"}}
+	var first string
+	for i := range 2 {
+		a, e := Open(t.Context(), dir, "sqlite", db)
+		if e != nil {
+			t.Fatal(e)
+		}
+		c.Item = a.Media.Items[0].ID
+		r, e := a.Run(t.Context(), "user", "session", c)
+		if e != nil || r.Bookmark.ID == "" || i > 0 && first != r.Bookmark.ID {
+			t.Fatal("lost response created another mark", e)
+		}
+		first = r.Bookmark.ID
+		if i == 1 {
+			c.Bookmark.Name = "changed"
+			if _, e := a.Run(t.Context(), "user", "session", c); !errors.Is(e, store.ErrConflict) {
+				t.Fatal(e)
+			}
+		}
+		a.Close()
+	}
+}

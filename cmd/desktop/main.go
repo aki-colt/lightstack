@@ -114,6 +114,9 @@ func (x *screen) view() {
 
 // Keep all view transitions on the UI thread, including error handling.
 func (x *screen) async(work func() (wire.Reply, error), done func(wire.Reply)) {
+	x.withFeedback(work, done, nil)
+}
+func (x *screen) withFeedback(work func() (wire.Reply, error), done func(wire.Reply), failed func(error)) {
 	if x.busy {
 		return
 	}
@@ -129,6 +132,9 @@ func (x *screen) async(work func() (wire.Reply, error), done func(wire.Reply)) {
 					x.current = wire.Item{}
 					x.tab = ""
 					x.page.Set("login")
+				} else if failed != nil {
+					failed(e)
+					return
 				} else if x.page.Peek() == "loading" {
 					x.page.Set("error")
 				}

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"strings"
@@ -22,6 +24,8 @@ func (q *progress) canMark() bool {
 	return !q.closed && !q.returning && q.failed == nil && q.seeking == nil
 }
 
+func (q *progress) mayJump(previous uint64) bool { return q.canMark() && previous == q.navigation }
+
 func pageBitmap(r wire.Reply) (*ui.Bitmap, error) {
 	if !picture.Valid(r.Picture) {
 		return nil, errors.New("无法读取此漫画页")
@@ -31,54 +35,81 @@ func pageBitmap(r wire.Reply) (*ui.Bitmap, error) {
 
 // The editor takes a snapshot of the displayed position. A later page change
 // or a slow reply must never move a mark while the user is typing its name.
-func (x *screen) titleAndMarks(q *progress, back func(), capture func() (int64, bool), jump func(int64)) {
+func (x *screen) titleAndMarks(q *progress, back func(), capture func() (int64, bool), jump func(int64) bool) func() {
+	feedback := ui.NewSignal("")
 	mode := ui.NewSignal("")
 	name, desc := ui.NewSignal(""), ui.NewSignal("")
 	var selection wire.Bookmark
+	var operation string
 	var rows []wire.Bookmark
 	kind := x.current.Kind
 	open := func(m wire.Bookmark) {
+		feedback.Set("")
 		selection = m
+		operation = ""
+		if m.ID == "" {
+			operation = rand.Text()
+		}
 		name.Set(m.Name)
 		desc.Set(m.Description)
 		mode.Set("edit")
 	}
 	send := func(op string, b wire.Bookmark, done func(wire.Reply)) {
-		x.send(wire.Command{Op: op, Item: q.item, Bookmark: b}, func(r wire.Reply) {
+		cmd := wire.Command{Op: op, Item: q.item, Bookmark: b}
+		if op == "bookmark.put" {
+			cmd.Operation = operation
+		}
+		feedback.Set("")
+		x.withFeedback(func() (wire.Reply, error) { return x.api.Run(context.Background(), cmd) }, func(r wire.Reply) {
 			if !q.closed {
 				done(r)
+			}
+		}, func(err error) {
+			if !q.closed {
+				feedback.Set(err.Error())
 			}
 		})
 	}
 	list := func() {
 		send("bookmarks", wire.Bookmark{}, func(r wire.Reply) { rows = r.Bookmarks; mode.Set("list") })
 	}
-	closePanel := func() { mode.Set(""); name.Set(""); desc.Set("") }
+	closePanel := func() { mode.Set(""); feedback.Set(""); name.Set(""); desc.Set("") }
+	blocked := func() bool {
+		if x.busy {
+			return true
+		}
+		if mode.Peek() == "edit" {
+			feedback.Set("请先保存或取消当前书签")
+			return true
+		}
+		return false
+	}
+	leave := func() {
+		if !blocked() {
+			back()
+		}
+	}
 	line(func() {
-		button("返回", func() {
-			if !x.busy {
-				back()
-			}
-		})
+		button("返回", leave)
 		heading(x.current.Title)
 		ui.Box().Style(s.Grow(1))
 		button("添加书签", func() {
-			if x.busy {
+			if blocked() {
 				return
 			}
 			if !q.canMark() {
-				x.notice.Set("请等待当前位置确认")
+				feedback.Set("请等待当前位置确认")
 				return
 			}
 			at, ok := capture()
 			if !ok {
-				x.notice.Set("当前页或播放时间尚不可用")
+				feedback.Set("当前页或播放时间尚不可用")
 				return
 			}
 			open(wire.Bookmark{Position: at})
 		})
 		button("书签", func() {
-			if !x.busy {
+			if !blocked() {
 				if mode.Peek() == "list" {
 					closePanel()
 				} else {
@@ -86,6 +117,11 @@ func (x *screen) titleAndMarks(q *progress, back func(), capture func() (int64, 
 				}
 			}
 		})
+	})
+	ui.Dynamic(func() {
+		if msg := feedback.Get(); msg != "" {
+			note(msg)
+		}
 	})
 	ui.Dynamic(func() {
 		if mode.Get() == "" {
@@ -103,7 +139,7 @@ func (x *screen) titleAndMarks(q *progress, back func(), capture func() (int64, 
 						b.Name = strings.TrimSpace(name.Peek())
 						b.Description = strings.TrimSpace(desc.Peek())
 						if b.Name == "" || utf8.RuneCountInString(b.Name) > 80 || utf8.RuneCountInString(b.Description) > 500 {
-							x.notice.Set("请检查书签名称和描述长度")
+							feedback.Set("请检查书签名称和描述长度")
 							return
 						}
 						send("bookmark.put", b, func(wire.Reply) { closePanel(); x.notice.Set("书签已保存") })
@@ -136,10 +172,12 @@ func (x *screen) titleAndMarks(q *progress, back func(), capture func() (int64, 
 							if !q.canMark() {
 								return
 							}
+							version := q.navigation
 							send("bookmark.resolve", m, func(r wire.Reply) {
-								if q.canMark() {
+								if q.mayJump(version) && jump(r.Bookmark.Position) {
 									closePanel()
-									jump(r.Bookmark.Position)
+								} else {
+									feedback.Set("请等待播放器或页面就绪后重试")
 								}
 							})
 						})
@@ -162,4 +200,5 @@ func (x *screen) titleAndMarks(q *progress, back func(), capture func() (int64, 
 			}
 		})
 	})
+	return leave
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/aki-colt/lightstack/internal/wire"
 	"testing"
+	"time"
 )
 
 func TestReaderTargets(t *testing.T) {
@@ -33,5 +34,21 @@ func TestRefuseInvalidPicture(t *testing.T) {
 func TestComicAction(t *testing.T) {
 	if label, action := mediaAction("comic"); label != "漫画" || action != "阅读" {
 		t.Fatal(label, action)
+	}
+}
+
+func TestStaleBookmarkCannotReplaceLaterNavigation(t *testing.T) {
+	for _, video := range []bool{false, true} {
+		h := harness()
+		version := h.navigation
+		if video {
+			h.beginSeek(0, 10000, time.Now())
+			h.seeking = nil
+		} else {
+			h.requestPage(2)
+		}
+		if h.mayJump(version) || !h.mayJump(h.navigation) {
+			t.Fatal("old jump superseded navigation")
+		}
 	}
 }

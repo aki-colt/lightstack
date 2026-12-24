@@ -33,7 +33,13 @@ func (a *App) bookmarks(ctx context.Context, user string, item wire.Item, c wire
 		if b.ID == "" && item.Kind == "comic" && a.Media.CheckPage(item.ID, b.Position) != nil {
 			return out, store.ErrInvalid
 		}
-		saved, e := a.db.PutBookmark(ctx, user, item.ID, store.Bookmark(b))
+		var saved store.Bookmark
+		var e error
+		if c.Operation != "" {
+			saved, e = a.db.CreateBookmarkOnce(ctx, user, item.ID, c.Operation, store.Bookmark(b))
+		} else {
+			saved, e = a.db.PutBookmark(ctx, user, item.ID, store.Bookmark(b))
+		}
 		out.Bookmark = wire.Bookmark(saved)
 		return out, e
 	}

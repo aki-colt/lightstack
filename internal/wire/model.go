@@ -8,6 +8,7 @@ type Bookmark struct {
 	Position, Revision    int64
 }
 type Command struct {
+	Operation                                 string   `json:",omitempty"`
 	Bookmark                                  Bookmark `json:",omitzero"`
 	Op, Item, Folder, Edge, Revision, Preview string
 	Position, Epoch, Seq                      int64
