@@ -19,7 +19,9 @@ For your own release, point the command at a separate local staging directory. O
 | `discovery.json` | Catalog version, permission, navigation title and widget |
 | `theme.json` | Palette version, permissions and readable light and dark colors |
 
-Include at least one JSON contribution. Each recognized file must be a nonempty regular file of at most 16 KiB. Avoid symbolic links. Keep the directory unchanged during the check. The command ignores unrelated files and reports the presence of a `rollback` marker while still checking the staged release.
+Include at least one JSON contribution. Each recognized file must be a nonempty regular file of at most 16 KiB. Keep the directory unchanged during the check. The command ignores unrelated files and reports the presence of a `rollback` marker while still checking the staged release.
+
+Both `-check-extensions` and `-extensions` require an existing local directory. Use an absolute path or a path below the current working directory. Every path component must be a directory. Parent traversal (`..`), symbolic links and Windows junctions are rejected. Keep the package files themselves free of links. Windows also rejects UNC paths, mapped network drives, device paths and reparse points. On macOS the standard aliases `/var`, `/tmp` and `/etc` are accepted only when they point to the corresponding directory under `/private`. On Unix the operator must ensure the underlying mount is local and grant directory read and traversal access throughout the path.
 
 Exit code `0` prints versions and capabilities. Code `1` identifies an invalid input. Code `2` indicates a command-line error. If you see `logic.wasm: missing module declared by manifest.json`, supply the matching module or remove both logic fields for a declaration-only release.
 

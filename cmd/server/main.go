@@ -66,6 +66,11 @@ func main() {
 		fmt.Print(report)
 		return
 	}
+	if *ext != "" {
+		if err := extensions.CheckDirectory(*ext); err != nil {
+			log.Fatal(err)
+		}
+	}
 	if _, err := mount.Path(*base); err != nil {
 		log.Fatal(err)
 	}

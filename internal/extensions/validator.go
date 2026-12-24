@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -17,23 +16,11 @@ import (
 // ValidateDirectory checks a static snapshot against the embedded releases.
 // It never activates a contribution, starts a worker or calls guest code.
 func ValidateDirectory(dir string) (string, error) {
-	if dir == "" || strings.HasPrefix(filepath.VolumeName(dir), `\\`) {
-		return "", errors.New("provide a local extension directory")
-	}
-	dir = filepath.Clean(dir)
-	info, err := os.Lstat(dir)
-	if err != nil || !info.IsDir() {
-		return "", errors.New("expected an existing directory, not a file or symbolic link")
-	}
-	root, err := os.OpenRoot(dir)
+	root, err := openExtensionDirectory(dir)
 	if err != nil {
-		return "", errors.New("cannot open extension directory")
+		return "", err
 	}
 	defer root.Close()
-	opened, err := root.Stat(".")
-	if err != nil || !os.SameFile(info, opened) {
-		return "", errors.New("extension directory changed during validation")
-	}
 
 	files := make(map[string][]byte)
 	for _, name := range []string{"manifest.json", "logic.wasm", "discovery.json", "theme.json"} {

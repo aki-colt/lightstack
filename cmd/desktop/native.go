@@ -75,6 +75,11 @@ func setup() *screen {
 	return desktop(lib, "")
 }
 func openLocal(dir, profile, ext string, targets, trees, providers []string) (*screen, error) {
+	if ext != "" {
+		if err := extensions.CheckDirectory(ext); err != nil {
+			return nil, err
+		}
+	}
 	base, e := os.UserConfigDir()
 	if e != nil {
 		return nil, errors.New("no application directory")

@@ -9,4 +9,4 @@
 - [x] 2.1 Verify the standalone command in a disposable Windows directory without credentials or service configuration.
 - [x] 2.2 Check exit status, rejected inputs and the absence of filesystem side effects.
 - [x] 2.3 Verify that the Windows executable rejects NTFS directory junctions at the package root and in a contribution slot.
-- [ ] 2.4 Repeat the symbolic link rejection test in an environment that can create links. Windows skipped this case for lack of privilege.
+- [x] 2.4 Reject parent, root and file symlinks in an offline Linux VM. Windows skipped the symbolic link case for lack of privilege.
