@@ -84,7 +84,12 @@ func TestFilteredPreview(t *testing.T) {
 	input("搜索关键词", "mineral")
 	click("搜索")
 	click("本页筛选和排序")
-	input("本页标签", "Gold")
+	input("本页标签", "Go")
+	if !win.HasText("Cloud") || !win.HasText("Zinc") {
+		t.Fatal("typing partial label collapsed the page")
+	}
+	win.Type("ld")
+	win.Frame()
 	wait("Amber")
 	if win.HasText("Cloud") || win.HasText("Zinc") {
 		t.Fatal("unfiltered results")
@@ -93,6 +98,9 @@ func TestFilteredPreview(t *testing.T) {
 	click("详情")
 	click("预览图片")
 	wait("无法显示此图像")
+	click("资源库")
+	click("发现")
+	wait("搜索结果  ·  mineral")
 	if a.searches != 1 || len(a.calls) != 1 || a.calls[0].HitIndex != 2 || a.calls[0].ImageID != "amber" {
 		t.Fatal(a.searches, a.calls)
 	}

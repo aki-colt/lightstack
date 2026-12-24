@@ -259,6 +259,7 @@ func (x *screen) library() {
 	}
 	tab := ui.NewSignal(x.tab)
 	filters := newLibraryControls()
+	discovery := newDiscoveryControls(x.data.Providers)
 	choose := func(t string) {
 		x.tab = t
 		tab.Set(t)
@@ -298,7 +299,7 @@ func (x *screen) library() {
 		}
 		switch tab.Get() {
 		case discoveryTab:
-			x.discovery(func() { choose("设置") })
+			x.discovery(discovery, func() { choose("设置") })
 		case "收藏夹":
 			x.favorites()
 		case "设置":

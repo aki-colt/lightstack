@@ -38,24 +38,36 @@ func (x *screen) sourcePreferences() {
 	})
 }
 
-func (x *screen) discovery(settings func()) {
-	heading(discoveryLabel(x.data.DiscoveryTitle))
-	selected := map[string]*ui.Signal[bool]{}
-	labels := map[string]string{}
-	for _, p := range x.data.Providers {
+// One library view owns its search state. Refresh and account changes create
+// a new view, while navigating between tabs preserves the last search.
+type discoveryControls struct {
+	query     *ui.Signal[string]
+	output    *ui.Signal[*discoveryState]
+	downloads artworkDownloads
+	selected  map[string]*ui.Signal[bool]
+	labels    map[string]string
+}
+
+func newDiscoveryControls(providers []wire.Provider) discoveryControls {
+	d := discoveryControls{query: ui.NewSignal(""), output: ui.NewSignal[*discoveryState](nil), downloads: artworkDownloads{}, selected: map[string]*ui.Signal[bool]{}, labels: map[string]string{}}
+	for _, p := range providers {
 		if p.Enabled {
-			selected[p.ID] = ui.NewSignal(true)
-			labels[p.ID] = p.Label
+			d.selected[p.ID] = ui.NewSignal(true)
+			d.labels[p.ID] = p.Label
 		}
 	}
+	return d
+}
+
+func (x *screen) discovery(d discoveryControls, settings func()) {
+	heading(discoveryLabel(x.data.DiscoveryTitle))
+	selected, labels := d.selected, d.labels
 	if len(selected) == 0 {
 		note("尚未启用搜索来源。请在设置中选择要检索的公开目录。")
 		button("前往设置", settings)
 		return
 	}
-	query := ui.NewSignal("")
-	downloads := artworkDownloads{}
-	output := ui.NewSignal[*discoveryState](nil)
+	query, downloads, output := d.query, d.downloads, d.output
 	closed := false
 	ui.OnCleanup(func() { closed = true })
 	run := func(cmd wire.Command, prior *discoveryState) {
