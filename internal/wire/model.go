@@ -3,6 +3,12 @@ package wire
 
 import "github.com/aki-colt/lightstack/internal/extensions/settings"
 
+type Upload struct {
+	Operation, Destination, Title, Author, Alias, Tags, Summary string
+	Year                                                        int
+	Folders                                                     []string
+	Count                                                       int
+}
 type Bookmark struct {
 	ID, Name, Description string
 	Position, Revision    int64
@@ -18,6 +24,10 @@ type Command struct {
 type Membership struct{ ID, Folder, Item string }
 type Item struct {
 	ID, Title, Kind string
+	Author          string `json:",omitempty"`
+	Alias           string `json:",omitempty"`
+	Tags            string `json:",omitempty"`
+	Summary         string `json:",omitempty"`
 	Year            int
 	Pages           int64
 	DurationMS      int64 `json:",omitempty"`
@@ -37,15 +47,17 @@ type Cue struct {
 	Text       string
 }
 type Reply struct {
-	Bookmark    Bookmark   `json:",omitzero"`
-	Bookmarks   []Bookmark `json:",omitempty"`
-	ViewID      string     `json:",omitempty"`
-	Account     string
-	Items       []Item
-	Memberships []Membership
-	Extension   settings.View
-	Enabled     bool
-	Sort        string
+	Destinations []string   `json:",omitempty"`
+	Imported     *Item      `json:",omitempty"`
+	Bookmark     Bookmark   `json:",omitzero"`
+	Bookmarks    []Bookmark `json:",omitempty"`
+	ViewID       string     `json:",omitempty"`
+	Account      string
+	Items        []Item
+	Memberships  []Membership
+	Extension    settings.View
+	Enabled      bool
+	Sort         string
 	Detail
 	Position, Epoch, Seq int64
 	Preview              string
