@@ -1,0 +1,42 @@
+// Package wire contains only portable projections and client commands.
+package wire
+
+import "github.com/aki-colt/lightstack/internal/extensions/settings"
+
+type Command struct {
+	Op, Item, Folder, Edge, Revision, Preview string
+	Position, Epoch, Seq                      int64
+	Enabled                                   bool
+	Sort                                      string
+}
+type Membership struct{ ID, Folder, Item string }
+type Item struct {
+	ID, Title, Kind string
+	Year            int
+	Pages           int64
+}
+type Detail struct {
+	Text     string
+	Comments []Comment
+	Captions []Cue
+}
+type Comment struct {
+	MS   int64
+	Text string
+}
+type Cue struct {
+	Start, End int64
+	Text       string
+}
+type Reply struct {
+	Account     string
+	Items       []Item
+	Memberships []Membership
+	Extension   settings.View
+	Enabled     bool
+	Sort        string
+	Detail
+	Position, Epoch, Seq int64
+	Preview              string
+}
+type Login struct{ Account, Key string }

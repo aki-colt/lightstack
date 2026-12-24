@@ -9,14 +9,6 @@ import (
 	"unicode/utf8"
 )
 
-type Comment struct {
-	MS   int64
-	Text string
-}
-type Cue struct {
-	Start, End int64
-	Text       string
-}
 type track struct {
 	SHA256   string
 	Comments []struct {
@@ -36,7 +28,7 @@ func comments(b []byte, digest string) []Comment {
 		if raw.MS == nil {
 			continue
 		}
-		c := Comment{*raw.MS, strings.Join(strings.Fields(raw.Text), " ")}
+		c := Comment{MS: *raw.MS, Text: strings.Join(strings.Fields(raw.Text), " ")}
 		if c.MS < 0 || c.Text == "" || utf8.RuneCountInString(c.Text) > 80 || seen[c] {
 			continue
 		}
@@ -95,7 +87,7 @@ func captions(b []byte) []Cue {
 		if start < 0 || end <= start || text == "" || len(text) > 2048 {
 			continue
 		}
-		out = append(out, Cue{start, end, text})
+		out = append(out, Cue{Start: start, End: end, Text: text})
 		if len(out) == 5000 {
 			break
 		}

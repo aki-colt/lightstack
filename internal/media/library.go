@@ -14,21 +14,16 @@ import (
 	"unicode/utf8"
 
 	"github.com/aki-colt/lightstack/internal/metadata"
+	"github.com/aki-colt/lightstack/internal/wire"
 )
 
 const pageRunes = 360
 const maxText = 8 << 20
 
-type Item struct {
-	ID, Title, Kind string
-	Year            int
-	Pages           int64
-}
-type Detail struct {
-	Text     string
-	Comments []Comment
-	Captions []Cue
-}
+type Item = wire.Item
+type Detail = wire.Detail
+type Comment = wire.Comment
+type Cue = wire.Cue
 type file struct {
 	item         Item
 	name, digest string
