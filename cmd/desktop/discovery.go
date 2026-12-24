@@ -195,7 +195,7 @@ func sourceFailure(status string) string {
 
 func (x *screen) discoveryHit(hit wire.Hit, actions func()) {
 	expanded := ui.NewSignal(false)
-	ui.Column().Style(full, s.Gap(8), s.Padding(14), s.Background(white)).Children(func() {
+	ui.Column().Style(full, s.Gap(8), s.Padding(14), s.Background(surface)).Children(func() {
 		line(func() {
 			ui.Dynamic(func() {
 				if expanded.Get() {

@@ -133,7 +133,7 @@ func (x *screen) upload() {
 			})
 			return
 		}
-		ui.Column().Style(full, s.Padding(18), s.Gap(12), s.Background(white)).Children(func() {
+		ui.Column().Style(full, s.Padding(18), s.Gap(12), s.Background(surface)).Children(func() {
 			line(func() {
 				primary("选择文件", choose)
 				ui.Text(func() string { return fileInfo.Get() }).Style(s.Grow(1), s.MaxLines(2), s.TextColor(ink))

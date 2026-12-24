@@ -37,12 +37,12 @@ type screen struct {
 }
 
 var (
-	ink    = s.RGB(26, 45, 57)
-	quiet  = s.RGB(81, 103, 116)
-	accent = s.RGB(23, 97, 96)
-	paper  = s.RGB(239, 243, 245)
-	white  = s.RGB(255, 255, 255)
-	full   = s.Width(s.Fill)
+	ink     = s.Palette.Text
+	quiet   = s.Palette.TextMuted
+	accent  = s.Palette.Accent
+	paper   = s.Palette.Background
+	surface = s.Palette.Surface
+	full    = s.Width(s.Fill)
 )
 
 func main() {
@@ -61,7 +61,7 @@ func button(label string, fn func()) ui.Element {
 	return ui.Button(label).Style(s.Radius(3), s.FontSize(14), s.PaddingX(14), s.PaddingY(9)).OnClick(fn)
 }
 func primary(label string, fn func()) {
-	button(label, fn).Style(s.Background(accent), s.TextColor(white), s.Hover(s.Background(s.RGB(17, 79, 80))), s.Pressed(s.Background(ink)))
+	button(label, fn).Style(s.Background(accent), s.TextColor(s.Palette.AccentText), s.Hover(s.Background(s.Palette.AccentHover)), s.Pressed(s.Background(s.Palette.AccentPressed)))
 }
 func heading(text string) { ui.Text(text).Style(s.FontSize(25), s.TextColor(ink), s.MaxLines(2)) }
 func note(text string)    { ui.Text(text).Style(s.FontSize(14), s.TextColor(quiet)) }
@@ -70,13 +70,14 @@ func line(body func()) {
 }
 func (x *screen) view() {
 	x.context = ui.Current()
+	x.applyTheme("system")
 	x.page = ui.NewSignal("loading")
 	x.notice = ui.NewSignal("正在读取资料库…")
 	if x.remote != nil {
 		x.watchSessions()
 	}
 	ui.Column().Style(full, s.Height(s.Fill), s.Background(paper)).Children(func() {
-		ui.Row().Style(full, s.Background(white), s.Padding(18), s.Align(s.Center), s.Gap(12)).Children(func() {
+		ui.Row().Style(full, s.Background(surface), s.Padding(18), s.Align(s.Center), s.Gap(12)).Children(func() {
 			ui.Box().Style(s.Width(5), s.Height(22), s.Background(accent))
 			ui.Text("光栈  Lightstack").Style(s.FontSize(18), s.TextColor(ink))
 			ui.Box().Style(s.Grow(1))
@@ -217,7 +218,9 @@ func (x *screen) refresh() {
 }
 func (x *screen) showLibrary(r wire.Reply) {
 	x.data = r
-	x.density = settings.NewDevice(x.instance, r.Account).Load()
+	device := settings.NewDevice(x.instance, r.Account)
+	x.density = device.Load()
+	x.applyTheme(device.Appearance())
 	if x.page.Peek() == "library" {
 		x.page.Set("loading")
 	}
@@ -340,7 +343,7 @@ func (x *screen) row(it wire.Item, edge *wire.Membership) {
 		gap = 8
 	}
 	var action wire.Command
-	ui.Column().Style(full, s.Padding(gap), s.Gap(8), s.Background(white)).Children(func() {
+	ui.Column().Style(full, s.Padding(gap), s.Gap(8), s.Background(surface)).Children(func() {
 		line(func() {
 			label, op := mediaAction(it.Kind)
 			if edge != nil {
@@ -413,6 +416,7 @@ func (x *screen) preferences() {
 		})
 	}
 	heading("显示和收藏")
+	x.themeSelector()
 	line(func() {
 		note("当前设备的列表密度")
 		for _, p := range []struct{ id, title string }{{"compact", "紧凑"}, {"comfortable", "宽松"}} {

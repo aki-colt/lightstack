@@ -140,7 +140,7 @@ func (p *folderPanel) overview(v wire.FolderView) {
 	}
 	pending := ui.NewSignal("")
 	for _, root := range v.Roots {
-		ui.Column().Style(full, s.Padding(14), s.Gap(8), s.Background(white)).Children(func() {
+		ui.Column().Style(full, s.Padding(14), s.Gap(8), s.Background(surface)).Children(func() {
 			name := ui.Text("/"+root.Path).Style(full, s.TextColor(ink), s.FontSize(16)).Selectable()
 			label, status := "用作上传位置", "仅扫描"
 			if root.Storage {
@@ -211,7 +211,7 @@ func (p *folderPanel) picker(v wire.FolderView) {
 				}
 			})
 		}
-		ui.Column().Style(full, s.Padding(12), s.Gap(8), s.Background(white)).Children(func() {
+		ui.Column().Style(full, s.Padding(12), s.Gap(8), s.Background(surface)).Children(func() {
 			for _, child := range children {
 				line(func() {
 					name := ui.Text(child).Style(s.Grow(1), s.MaxLines(2), s.FontSize(16), s.TextColor(ink)).TooltipTruncated()

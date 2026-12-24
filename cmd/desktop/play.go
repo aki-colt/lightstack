@@ -249,7 +249,7 @@ func (x *screen) reader() {
 	}
 	move := func(delta int64) { jump(next + delta) }
 	x.titleAndMarks(q, q.back, func() (int64, bool) { return pos.Peek(), true }, jump)
-	ui.Column().Style(full, s.Background(white), s.Padding(22), s.Gap(16)).Children(func() {
+	ui.Column().Style(full, s.Background(surface), s.Padding(22), s.Gap(16)).Children(func() {
 		if comic {
 			ui.Dynamic(func() {
 				if b := bitmap.Get(); b != nil {
@@ -339,7 +339,7 @@ func (x *screen) player() {
 						break
 					}
 					if pos-c.MS < 7000 && count < 4 {
-						ui.Text(c.Text).Style(s.Position(s.Absolute), s.Left(s.Percent(71-float32(pos-c.MS)/130)), s.Top(18+count*32), s.TextColor(white), s.FontSize(18), s.Padding(4), s.Background(s.RGBA(0, 0, 0, 0.65)))
+						ui.Text(c.Text).Style(s.Position(s.Absolute), s.Left(s.Percent(71-float32(pos-c.MS)/130)), s.Top(18+count*32), s.TextColor(s.RGB(255, 255, 255)), s.FontSize(18), s.Padding(4), s.Background(s.RGBA(0, 0, 0, 0.65)))
 						count++
 					}
 				}
@@ -348,7 +348,7 @@ func (x *screen) player() {
 				for _, c := range x.entry.Captions {
 					if c.Start <= pos && pos < c.End {
 						ui.Column().Style(s.Position(s.Absolute), s.Bottom(18), full, s.Align(s.Center)).Children(func() {
-							ui.Text(c.Text).Style(s.TextColor(white), s.FontSize(19), s.Padding(5), s.Background(s.RGBA(0, 0, 0, 0.75)))
+							ui.Text(c.Text).Style(s.TextColor(s.RGB(255, 255, 255)), s.FontSize(19), s.Padding(5), s.Background(s.RGBA(0, 0, 0, 0.75)))
 						})
 						break
 					}

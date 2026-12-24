@@ -44,6 +44,7 @@ func (x *screen) signedIn(wire.Reply) {
 func (x *screen) signedOut() {
 	x.generation++
 	x.busy = false
+	x.applyTheme("system")
 	x.data = wire.Reply{}
 	x.entry = wire.Reply{}
 	x.current = wire.Item{}
@@ -98,7 +99,7 @@ func (x *screen) devices() {
 			if d.Current {
 				title += "  ·  当前设备"
 			}
-			ui.Column().Style(full, s.Padding(14), s.Gap(8), s.Background(white)).Children(func() {
+			ui.Column().Style(full, s.Padding(14), s.Gap(8), s.Background(surface)).Children(func() {
 				line(func() {
 					ui.Text(title).Style(s.Grow(1), s.FontSize(16), s.TextColor(ink))
 					button("撤销", func() {
