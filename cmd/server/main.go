@@ -53,11 +53,11 @@ func main() {
 	cert := flag.String("cert", "", "TLS certificate")
 	key := flag.String("key", "", "TLS private key")
 	flag.Parse()
+	if flag.NArg() != 0 || check != "" && flag.NFlag() != 1 {
+		fmt.Fprintln(os.Stderr, "usage: server [service options] or server -check-extensions <dir>")
+		os.Exit(2)
+	}
 	if check != "" {
-		if flag.NFlag() != 1 || flag.NArg() != 0 {
-			fmt.Fprintln(os.Stderr, "usage: server -check-extensions <dir>")
-			os.Exit(2)
-		}
 		report, err := extensions.ValidateDirectory(check)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "Extension validation failed:", err)

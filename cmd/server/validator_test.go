@@ -13,7 +13,7 @@ import (
 
 // Re-enter the actual CLI with a fresh process and no application environment.
 func TestMain(m *testing.M) {
-	if len(os.Args) > 1 && os.Args[1] == "-check-extensions" {
+	if os.Getenv("LIGHTSTACK_CLI_TEST") == "1" {
 		main()
 		return
 	}
@@ -30,13 +30,13 @@ func TestCheckExtensionsCLI(t *testing.T) {
 		t.Fatal(err)
 	}
 	work := t.TempDir()
-	run := func(code int, want string, args ...string) {
+	invoke := func(code int, want string, args ...string) {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, executable, append([]string{"-check-extensions"}, args...)...)
+		cmd := exec.CommandContext(ctx, executable, args...)
 		cmd.Dir = work
-		cmd.Env = []string{"SystemRoot=" + os.Getenv("SystemRoot"), "TMP=" + work, "TEMP=" + work}
+		cmd.Env = []string{"LIGHTSTACK_CLI_TEST=1", "SystemRoot=" + os.Getenv("SystemRoot"), "TMP=" + work, "TEMP=" + work}
 		out, e := cmd.CombinedOutput()
 		var exit *exec.ExitError
 		if e != nil && !errors.As(e, &exit) {
@@ -46,6 +46,12 @@ func TestCheckExtensionsCLI(t *testing.T) {
 			t.Fatalf("exit %d, output %q", cmd.ProcessState.ExitCode(), out)
 		}
 	}
+	run := func(code int, want string, args ...string) {
+		t.Helper()
+		invoke(code, want, append([]string{"-check-extensions"}, args...)...)
+	}
+	invoke(2, "-check-extensions", "-media", work, "extra", "-check-extensions", samples)
+	invoke(2, "-check-extensions", "--", "-check-extensions", samples)
 	run(0, "theme.palette", samples)
 	run(1, "manifest.json", work)
 	run(2, "-check-extensions")
