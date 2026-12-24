@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 type part struct{ name, body string }
@@ -123,5 +124,21 @@ func TestBudgetsAndCorruptArchives(t *testing.T) {
 	}
 	if err := text.write([]byte("字")); err == nil {
 		t.Fatal("accepted oversized text")
+	}
+}
+
+func TestChapterOffsetsFollowLinearSpine(t *testing.T) {
+	data := archive(t, sample())
+	names, offsets, texts := []string{}, []int{}, []string{}
+	all, e := ReadChapters(bytes.NewReader(data), int64(len(data)), func(name string, raw []byte, offset int, text string) {
+		if len(raw) == 0 {
+			t.Fatal("empty chapter")
+		}
+		names = append(names, name)
+		offsets = append(offsets, offset)
+		texts = append(texts, text)
+	})
+	if e != nil || len(names) != 2 || names[0] != "Book/text/one a.xhtml" || names[1] != "Book/2.xhtml" || offsets[0] != 0 || offsets[1] != utf8.RuneCountInString(texts[0])+2 || all != strings.Join(texts, "\n\n") {
+		t.Fatal(e, names, offsets, texts)
 	}
 }
