@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"github.com/aki-colt/lightstack/internal/extensions"
 	"github.com/aki-colt/lightstack/internal/extensions/settings"
 	"github.com/aki-colt/lightstack/internal/media"
+	"github.com/aki-colt/lightstack/internal/paths"
 	"github.com/aki-colt/lightstack/internal/store"
 	"github.com/aki-colt/lightstack/internal/wire"
 )
@@ -39,7 +41,7 @@ type App struct {
 	previews   map[string]approval
 }
 
-func Open(ctx context.Context, dir, driver, dsn string) (*App, error) {
+func Open(ctx context.Context, dir, driver, dsn string, privateFiles ...string) (*App, error) {
 	root, e := filepath.Abs(dir)
 	if e != nil {
 		return nil, e
@@ -48,7 +50,30 @@ func Open(ctx context.Context, dir, driver, dsn string) (*App, error) {
 	if e != nil {
 		return nil, e
 	}
-	lib, e := media.Open(root)
+	var private []os.FileInfo
+	for _, name := range privateFiles {
+		path, err := paths.Private(root, name)
+		if err != nil {
+			return nil, err
+		}
+		info, err := os.Stat(path)
+		if err != nil {
+			return nil, paths.ErrPrivate
+		}
+		private = append(private, info)
+	}
+	if driver == "sqlite" {
+		dsn, e = paths.State(root, dsn)
+		if e != nil {
+			return nil, e
+		}
+		files, err := paths.StateFiles(dsn)
+		if err != nil {
+			return nil, err
+		}
+		private = append(private, files...)
+	}
+	lib, e := media.Open(root, private...)
 	if e != nil {
 		return nil, e
 	}
@@ -97,6 +122,12 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	peer := sha256.Sum256([]byte(session))
 	switch c.Op {
 	case "claim":
+		// Read and validate before taking over another client's writer.
+		// Only the atomic claim knows the most recently confirmed position.
+		prepared, err := a.Media.Prepare(item.ID)
+		if err != nil {
+			return r, err
+		}
 		a.claimMu.Lock()
 		p, err := a.db.Claim(ctx, user, c.Item)
 		if err == nil {
@@ -107,7 +138,7 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 			return r, err
 		}
 		r.Epoch, r.Position = p.Epoch, p.Position
-		r.Detail, e = a.Media.Detail(item.ID, p.Position)
+		r.Detail, e = prepared.Detail(p.Position)
 	case "page":
 		if item.Kind != "book" || c.Position < 0 || c.Position >= item.Pages {
 			return r, store.ErrInvalid

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestLibrary(t *testing.T) {
@@ -62,6 +63,53 @@ func TestLibrary(t *testing.T) {
 	write("Moon.2024.1080p.mp4", "replaced!")
 	if _, e := l.File(movie.ID); e == nil {
 		t.Fatal("stale version")
+	}
+}
+
+func TestMovieChangedWithRestoredMtime(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "movie.mp4")
+	if err := os.WriteFile(path, []byte("first!"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	l, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	id := l.Items[0].ID
+	stamp := l.files[id].info.ModTime()
+	time.Sleep(20 * time.Millisecond)
+	if err := os.WriteFile(path, []byte("second"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(path, stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if f, err := l.File(id); err == nil {
+		f.Close()
+		t.Fatal("stream reused an outdated video version")
+	}
+	if _, err := l.Detail(id, 0); err == nil {
+		t.Fatal("used stale track version")
+	}
+}
+
+func BenchmarkReopenVideo(b *testing.B) {
+	dir := b.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "movie.mp4"), make([]byte, 16<<20), 0600); err != nil {
+		b.Fatal(err)
+	}
+	l, err := Open(dir)
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer l.Close()
+	id := l.Items[0].ID
+	for b.Loop() {
+		if _, err := l.Detail(id, 0); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 func TestRejectMismatchedSidecars(t *testing.T) {

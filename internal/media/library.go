@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/aki-colt/lightstack/internal/metadata"
+	"github.com/aki-colt/lightstack/internal/paths"
 	"github.com/aki-colt/lightstack/internal/wire"
 )
 
@@ -28,21 +29,23 @@ type file struct {
 	item         Item
 	name, digest string
 	info         os.FileInfo
+	changed      int64
 }
 type Library struct {
-	root  *os.Root
-	files map[string]file
-	Items []Item
+	root    *os.Root
+	files   map[string]file
+	Items   []Item
+	private []os.FileInfo
 }
 
 func (l *Library) Close() error { return l.root.Close() }
 
-func Open(dir string) (*Library, error) {
+func Open(dir string, private ...os.FileInfo) (*Library, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, err
 	}
-	l := &Library{root: root, files: make(map[string]file)}
+	l := &Library{root: root, files: make(map[string]file), private: private}
 	err = fs.WalkDir(root.FS(), ".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -68,6 +71,14 @@ func Open(dir string) (*Library, error) {
 	}
 	return l, nil
 }
+func (l *Library) isPrivate(info os.FileInfo) bool {
+	for _, blocked := range l.private {
+		if os.SameFile(info, blocked) {
+			return true
+		}
+	}
+	return false
+}
 func (l *Library) index(name, ext string) error {
 	f, e := l.root.Open(name)
 	if e != nil {
@@ -78,12 +89,16 @@ func (l *Library) index(name, ext string) error {
 	if e != nil {
 		return e
 	}
+	if l.isPrivate(info) {
+		return paths.ErrPrivate
+	}
 	if !info.Mode().IsRegular() || info.Size() == 0 {
 		return nil
 	}
 	if ext == ".txt" && info.Size() > maxText {
 		return nil
 	}
+	changed := changeTime(f, info)
 	h := sha256.New()
 	var pages int64
 	if ext == ".txt" {
@@ -109,8 +124,12 @@ func (l *Library) index(name, ext string) error {
 	if ext == ".txt" {
 		item.Kind = "book"
 	}
+	x := file{item, name, digest, info, changed}
+	if !x.matches(f) {
+		return errors.New("resource changed during indexing")
+	}
 	l.Items = append(l.Items, item)
-	l.files[id] = file{item, name, digest, info}
+	l.files[id] = x
 	return nil
 }
 
@@ -124,12 +143,27 @@ func (l *Library) File(id string) (*os.File, error) {
 	if e != nil {
 		return nil, e
 	}
-	st, e := f.Stat()
-	if e != nil || !os.SameFile(x.info, st) || st.Size() != x.info.Size() || !st.ModTime().Equal(x.info.ModTime()) {
+	if !x.matches(f) {
 		f.Close()
 		return nil, errors.New("resource changed")
 	}
 	return f, nil
+}
+
+// Reuse the indexed digest only while the same open file still has its
+// original size, modification time and filesystem change time. A filesystem
+// without a change clock falls back to checking the full content.
+func (x file) matches(f *os.File) bool {
+	st, err := f.Stat()
+	if err != nil || !os.SameFile(x.info, st) || x.info.Size() != st.Size() || !x.info.ModTime().Equal(st.ModTime()) {
+		return false
+	}
+	if x.changed != 0 {
+		return changeTime(f, st) == x.changed
+	}
+	h := sha256.New()
+	_, err = io.Copy(h, io.NewSectionReader(f, 0, st.Size()))
+	return err == nil && hex.EncodeToString(h.Sum(nil)) == x.digest
 }
 func (l *Library) Lookup(id string) (Item, bool) { x, ok := l.files[id]; return x.item, ok }
 
@@ -144,7 +178,7 @@ func (l *Library) aux(name string) []byte {
 	}
 	defer f.Close()
 	after, e := f.Stat()
-	if e != nil || !os.SameFile(st, after) {
+	if e != nil || !os.SameFile(st, after) || l.isPrivate(after) {
 		return nil
 	}
 	b, e := io.ReadAll(io.LimitReader(f, (2<<20)+1))
@@ -154,42 +188,48 @@ func (l *Library) aux(name string) []byte {
 	return b
 }
 func (l *Library) Detail(id string, page int64) (Detail, error) {
-	f, e := l.File(id)
+	p, e := l.Prepare(id)
 	if e != nil {
 		return Detail{}, e
+	}
+	return p.Detail(page)
+}
+
+// Prepared holds a validated snapshot until the owner assigns a writer.
+type Prepared struct {
+	text   []rune
+	tracks Detail
+}
+
+func (l *Library) Prepare(id string) (Prepared, error) {
+	f, e := l.File(id)
+	if e != nil {
+		return Prepared{}, e
 	}
 	defer f.Close()
 	x := l.files[id]
 	if x.item.Kind == "book" {
-		if page < 0 || page >= x.item.Pages {
-			return Detail{}, fs.ErrInvalid
-		}
 		data, e := io.ReadAll(io.LimitReader(f, maxText+1))
 		if e != nil {
-			return Detail{}, e
+			return Prepared{}, e
 		}
 		if fmt.Sprintf("%x", sha256.Sum256(data)) != x.digest {
-			return Detail{}, fs.ErrInvalid
+			return Prepared{}, fs.ErrInvalid
 		}
-		text := []rune(string(data))
-		start := page * pageRunes
-		return Detail{Text: string(text[start:min(int64(len(text)), start+pageRunes)])}, nil
-	}
-	if err := l.verifyTrackVersion(f, x); err != nil {
-		return Detail{}, err
+		return Prepared{text: []rune(string(data))}, nil
 	}
 	vtt := strings.TrimSuffix(x.name, filepath.Ext(x.name)) + ".vtt"
-	return Detail{Comments: comments(l.aux(x.name+".danmaku.json"), x.digest), Captions: captions(l.aux(vtt))}, nil
+	return Prepared{tracks: Detail{Comments: comments(l.aux(x.name+".danmaku.json"), x.digest), Captions: captions(l.aux(vtt))}}, nil
 }
 
-// Only tracks with matching bytes should accompany a previously indexed file.
-func (l *Library) verifyTrackVersion(f *os.File, x file) error {
-	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
-		return err
+func (p Prepared) Detail(page int64) (Detail, error) {
+	if p.text == nil {
+		return p.tracks, nil
 	}
-	if hex.EncodeToString(h.Sum(nil)) != x.digest {
-		return fs.ErrInvalid
+	size := int64(len(p.text))
+	if page < 0 || page >= (size+pageRunes-1)/pageRunes {
+		return Detail{}, fs.ErrInvalid
 	}
-	return nil
+	start := page * pageRunes
+	return Detail{Text: string(p.text[start:min(size, start+pageRunes)])}, nil
 }

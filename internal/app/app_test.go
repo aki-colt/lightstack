@@ -99,3 +99,80 @@ func TestSeparateLibraries(t *testing.T) {
 		a.Close()
 	}
 }
+
+func TestStateOutsideLibrary(t *testing.T) {
+	dir := t.TempDir()
+	state := filepath.Join(dir, "state.db")
+	for _, path := range []string{state, "file:" + filepath.ToSlash(state), state + "?mode=rwc"} {
+		if a, err := Open(t.Context(), dir, "sqlite", path); err == nil {
+			a.Close()
+			t.Errorf("accepted state in media: %s", path)
+		}
+	}
+	if _, err := os.Stat(state); !os.IsNotExist(err) {
+		t.Fatal("state written before path checks")
+	}
+}
+
+func TestRejectPrivateFileAliases(t *testing.T) {
+	dir := t.TempDir()
+	private := filepath.Join(t.TempDir(), "private.txt")
+	if err := os.WriteFile(private, []byte("sample"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(private, filepath.Join(dir, "book.txt")); err != nil {
+		t.Skip(err)
+	}
+	if a, err := Open(t.Context(), dir, "sqlite", ":memory:", private); err == nil {
+		a.Close()
+		t.Fatal("indexed a hard link to a private file")
+	}
+}
+
+func TestRejectStateSidecarAliases(t *testing.T) {
+	dir := t.TempDir()
+	state := filepath.Join(t.TempDir(), "state.db")
+	name := filepath.Join(dir, "book.txt")
+	if err := os.WriteFile(name, []byte("sample"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(name, state+"-shm"); err != nil {
+		t.Skip(err)
+	}
+	if a, err := Open(t.Context(), dir, "sqlite", state); err == nil {
+		a.Close()
+		t.Fatal("accepted a hard link to an SQLite sidecar")
+	}
+}
+
+func TestFailedClaimKeepsWriter(t *testing.T) {
+	for _, name := range []string{"book.txt", "movie.mp4"} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, name)
+			if err := os.WriteFile(path, make([]byte, 800), 0600); err != nil {
+				t.Fatal(err)
+			}
+			a, err := Open(t.Context(), dir, "sqlite", filepath.Join(t.TempDir(), "state.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer a.Close()
+			c := wire.Command{Op: "claim", Item: a.Media.Items[0].ID}
+			original, err := a.Run(t.Context(), "user", "old", c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Rename(path, path+".offline"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := a.Run(t.Context(), "user", "new", c); err == nil {
+				t.Fatal("claimed missing item")
+			}
+			save := wire.Command{Op: "save", Item: c.Item, Epoch: original.Epoch, Seq: 1, Position: 1}
+			if _, err := a.Run(t.Context(), "user", "old", save); err != nil {
+				t.Fatal("failed open evicted current writer", err)
+			}
+		})
+	}
+}

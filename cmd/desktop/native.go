@@ -19,6 +19,7 @@ import (
 	"github.com/aki-colt/lightstack/internal/app"
 	"github.com/aki-colt/lightstack/internal/client"
 	"github.com/aki-colt/lightstack/internal/extensions"
+	"github.com/aki-colt/lightstack/internal/paths"
 	"github.com/aki-colt/lightstack/internal/store"
 	"github.com/aki-colt/lightstack/internal/transport"
 	"github.com/aki-colt/lightstack/internal/wire"
@@ -47,7 +48,7 @@ func setup() *screen {
 	}
 	dir := flag.String("media", "", "local media folder")
 	remote := flag.String("server", "", "remote Lightstack address")
-	profile := flag.String("state", "", "local SQLite path")
+	profile := flag.String("state", "", "local SQLite file outside media")
 	ext := flag.String("extensions", "", "local extension directory")
 	flag.Parse()
 	if *remote != "" {
@@ -78,6 +79,9 @@ func setup() *screen {
 		}
 	}
 	a, e := app.Open(context.Background(), *dir, "sqlite", *profile)
+	if errors.Is(e, paths.ErrPrivate) {
+		log.Fatal(paths.ErrPrivate)
+	}
 	if e != nil {
 		log.Fatal("cannot open local library")
 	}

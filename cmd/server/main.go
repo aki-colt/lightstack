@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"log"
 	"net"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/aki-colt/lightstack/internal/app"
 	"github.com/aki-colt/lightstack/internal/extensions"
+	"github.com/aki-colt/lightstack/internal/paths"
 	"github.com/aki-colt/lightstack/internal/transport"
 )
 
@@ -51,8 +53,21 @@ func main() {
 		dsn = os.Getenv("LIGHTSTACK_DSN")
 		os.Unsetenv("LIGHTSTACK_DSN")
 	}
+	var private []string
+	if *cert != "" {
+		for _, name := range []*string{cert, key} {
+			*name, err = paths.Private(*dir, *name)
+			if err != nil {
+				log.Fatal(paths.ErrPrivate)
+			}
+			private = append(private, *name)
+		}
+	}
 	ctx := context.Background()
-	a, err := app.Open(ctx, *dir, *driver, dsn)
+	a, err := app.Open(ctx, *dir, *driver, dsn, private...)
+	if errors.Is(err, paths.ErrPrivate) {
+		log.Fatal(paths.ErrPrivate)
+	}
 	if err != nil {
 		log.Fatal("cannot open library or configured database")
 	}
