@@ -15,3 +15,6 @@ The service SHALL expose only authorized media trees to explicitly selected mana
 - **WHEN** a saved directory is no longer available on startup
 - **THEN** primary media remain accessible and no writes redirect to a different directory
 
+#### Scenario: Another disk replaces an existing path
+- **WHEN** a server restarts with a different directory at a previously writable location
+- **THEN** its stored grant remains offline until a manager explicitly replaces the selection
