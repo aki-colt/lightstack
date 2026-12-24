@@ -132,6 +132,7 @@ func (l *Library) inspect(ctx context.Context, name, ext string, expected os.Fil
 	h := sha256.New()
 	strict := expected != nil
 	item := Item{}
+	var pagination string
 	switch ext {
 	case ".epub":
 		text, e := epub.Read(source, info.Size())
@@ -147,6 +148,13 @@ func (l *Library) inspect(ctx context.Context, name, ext string, expected os.Fil
 		}
 		item.Kind = "comic"
 		item.Pages = int64(len(members))
+		// Newly recognized pages can shift saved offsets in mixed archives.
+		for _, page := range members {
+			switch strings.ToLower(filepath.Ext(page.Name)) {
+			case ".gif", ".webp":
+				pagination = "\x00comic-static-v2"
+			}
+		}
 	case ".txt":
 		data, e := io.ReadAll(io.NewSectionReader(source, 0, info.Size()))
 		if e != nil {
@@ -158,7 +166,7 @@ func (l *Library) inspect(ctx context.Context, name, ext string, expected os.Fil
 		item.Kind = "book"
 		item.Pages = int64((utf8.RuneCount(data) + pageRunes - 1) / pageRunes)
 		h.Write(data)
-	case ".jpg", ".jpeg", ".png":
+	case ".jpg", ".jpeg", ".png", ".gif", ".webp":
 		if info.Size() > picture.MaxBytes {
 			return file{}, nil
 		}
@@ -181,7 +189,7 @@ func (l *Library) inspect(ctx context.Context, name, ext string, expected os.Fil
 		}
 	}
 	digest := hex.EncodeToString(h.Sum(nil))
-	version := filepath.ToSlash(name) + "\x00" + digest
+	version := filepath.ToSlash(name) + "\x00" + digest + pagination
 	if l.scope != "" {
 		version = l.scope + "\x00" + version
 	}

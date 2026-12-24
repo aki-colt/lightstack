@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/aki-colt/lightstack/internal/picture"
 	"github.com/aki-colt/lightstack/internal/store"
 )
 
@@ -20,11 +21,11 @@ func uploadFormat(name string, count int) (string, int64) {
 		return "", 0
 	}
 	ext := strings.ToLower(path.Ext(name))
-	if ext == ".jpg" || ext == ".jpeg" || ext == ".png" {
+	if picture.Supported(ext) {
 		if count > 1 {
 			return ".cbz", maxComicBytes
 		}
-		return ext, 8 << 20
+		return ext, picture.MaxBytes
 	}
 	if count != 1 {
 		return "", 0
@@ -71,7 +72,7 @@ func receive(ctx context.Context, dst io.Writer, count int, name string, r io.Re
 		maximum := limit
 		if z != nil {
 			ext, n := uploadFormat(name, 1)
-			if n == 0 || ext != ".png" && ext != ".jpg" && ext != ".jpeg" {
+			if n == 0 || !picture.Supported(ext) {
 				return store.ErrInvalid
 			}
 			var err error

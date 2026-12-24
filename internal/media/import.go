@@ -7,14 +7,16 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/aki-colt/lightstack/internal/picture"
 )
 
 func supported(ext string) bool {
 	switch ext {
-	case ".txt", ".epub", ".cbz", ".mp4", ".jpg", ".jpeg", ".png":
+	case ".txt", ".epub", ".cbz", ".mp4":
 		return true
 	}
-	return false
+	return picture.Supported(ext)
 }
 
 type checkedReader struct {

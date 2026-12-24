@@ -138,7 +138,7 @@ func (x *screen) upload() {
 				primary("选择文件", choose)
 				ui.Text(func() string { return fileInfo.Get() }).Style(s.Grow(1), s.MaxLines(2), s.TextColor(ink))
 			})
-			note("支持 MP4、TXT、EPUB、CBZ、JPEG 和 PNG。多张图片会合成一部漫画。")
+			note("支持 MP4、TXT、EPUB、CBZ 及静态 JPEG、PNG、GIF、WebP。多张图片合成漫画。")
 			line(func() {
 				note("存放位置")
 				ui.Dynamic(func() {

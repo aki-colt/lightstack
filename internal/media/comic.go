@@ -94,8 +94,7 @@ func comicFiles(r io.ReaderAt, n int64) ([]*zip.File, error) {
 		if !f.Mode().IsRegular() {
 			return nil, fs.ErrInvalid
 		}
-		switch strings.ToLower(path.Ext(name)) {
-		case ".jpg", ".jpeg", ".png":
+		if picture.Supported(strings.ToLower(path.Ext(name))) {
 			if f.UncompressedSize64 > picture.MaxBytes || f.CompressedSize64 > picture.MaxBytes+65536 || f.Method != zip.Store && f.Method != zip.Deflate {
 				return nil, fs.ErrInvalid
 			}
@@ -127,7 +126,7 @@ func decodeMember(f *zip.File) ([]byte, error) {
 	}
 	defer member.Close()
 	b, e := io.ReadAll(io.LimitReader(member, picture.MaxBytes+1))
-	if e != nil || !picture.Decodable(b) {
+	if e != nil || !picture.Matches(b, strings.ToLower(path.Ext(f.Name))) {
 		return nil, fs.ErrInvalid
 	}
 	return b, nil

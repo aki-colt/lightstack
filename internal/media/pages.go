@@ -122,7 +122,7 @@ func (l *Library) readPage(owner *Library, x file, page int64) (pageEntry, error
 
 func readPicture(r io.Reader, ext string) ([]byte, error) {
 	data, err := io.ReadAll(io.LimitReader(r, picture.MaxBytes+1))
-	if err != nil || !picture.Decodable(data) || (ext == ".png") != (data[0] == 0x89) {
+	if err != nil || !picture.Matches(data, ext) {
 		return nil, fs.ErrInvalid
 	}
 	return data, nil
