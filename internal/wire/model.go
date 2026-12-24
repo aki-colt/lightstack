@@ -58,24 +58,25 @@ type Cue struct {
 	Text       string
 }
 type Reply struct {
-	FolderRevision   string         `json:",omitempty"`
-	CanManageFolders bool           `json:",omitempty"`
-	Folders          *FolderView    `json:",omitempty"`
-	SourceWarning    bool           `json:",omitempty"`
-	SourceRevision   string         `json:",omitempty"`
-	DiscoveryTitle   string         `json:",omitempty"`
-	Providers        []Provider     `json:",omitempty"`
-	Results          []SourceResult `json:",omitempty"`
-	DeviceID         string         `json:",omitempty"`
-	ExpiresAt        int64          `json:",omitempty"`
-	Devices          []Device       `json:",omitempty"`
-	Metadata         *Item          `json:",omitempty"`
-	Unavailable      int            `json:",omitempty"`
-	Destinations     []string       `json:",omitempty"`
-	Imported         *Item          `json:",omitempty"`
-	Bookmark         Bookmark       `json:",omitzero"`
-	Bookmarks        []Bookmark     `json:",omitempty"`
-	ViewID           string         `json:",omitempty"`
+	Palette          *settings.Palette `json:",omitempty"`
+	FolderRevision   string            `json:",omitempty"`
+	CanManageFolders bool              `json:",omitempty"`
+	Folders          *FolderView       `json:",omitempty"`
+	SourceWarning    bool              `json:",omitempty"`
+	SourceRevision   string            `json:",omitempty"`
+	DiscoveryTitle   string            `json:",omitempty"`
+	Providers        []Provider        `json:",omitempty"`
+	Results          []SourceResult    `json:",omitempty"`
+	DeviceID         string            `json:",omitempty"`
+	ExpiresAt        int64             `json:",omitempty"`
+	Devices          []Device          `json:",omitempty"`
+	Metadata         *Item             `json:",omitempty"`
+	Unavailable      int               `json:",omitempty"`
+	Destinations     []string          `json:",omitempty"`
+	Imported         *Item             `json:",omitempty"`
+	Bookmark         Bookmark          `json:",omitzero"`
+	Bookmarks        []Bookmark        `json:",omitempty"`
+	ViewID           string            `json:",omitempty"`
 	Account          string
 	Items            []Item
 	Memberships      []Membership

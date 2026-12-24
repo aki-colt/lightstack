@@ -249,6 +249,7 @@ func (a *App) library(ctx context.Context, user, account string) (r wire.Reply, 
 	}
 	a.publishMu.RLock()
 	defer a.publishMu.RUnlock()
+	r.Palette = a.Extensions.Theme()
 	r.CanManageFolders = a.scan.managers[account]
 	r.Destinations = a.destinations(account)
 	if len(r.Destinations) > 0 {

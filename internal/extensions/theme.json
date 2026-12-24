@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "org.lightstack.palette",
+  "version": "1.0.0",
+  "hostApi": ">=1.0.0 <2.0.0",
+  "required": ["theme.palette"],
+  "permissions": [],
+  "contributes": {
+    "light": {"background": "#F8F5F0", "surface": "#FFFEFB", "accent": "#814831"},
+    "dark": {"background": "#1E1A19", "surface": "#2C2523", "accent": "#F2B897"}
+  }
+}

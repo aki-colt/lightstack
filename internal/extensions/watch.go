@@ -37,8 +37,11 @@ func (h *Host) Watch(ctx context.Context, dir string, interval time.Duration, on
 			return nil
 		}
 		h.pinBuiltin(false)
-		defer func() { err = errors.Join(err, h.pollDiscovery(root)) }()
+		defer func() { err = errors.Join(err, h.pollDiscovery(root), h.pollTheme(root)) }()
 		if _, e := root.Lstat("manifest.json"); errors.Is(e, os.ErrNotExist) {
+			if _, e = root.Lstat("theme.json"); e == nil {
+				return nil
+			}
 			if _, e = root.Lstat("discovery.json"); e == nil {
 				return nil
 			}

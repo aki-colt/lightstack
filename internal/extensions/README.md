@@ -41,4 +41,12 @@ Run `go test ./internal/extensions/...` and `go vet ./internal/extensions/...` f
 
 The independent [discovery contribution](discovery.json) requires the operator's catalog flags. Its navigation label can be upgraded without replacing collection tools. Stage a copy with a higher version and a new title, then rename it to `discovery.json` in the same watched directory. Refresh the library after polling. An unsupported widget, permission, action, logic module or conflicting navigation label rejects the update. The shared rollback marker pins both profiles to their embedded versions. Removing a staged file alone leaves a live release in memory until restart.
 
-A page label cannot enable a provider or override account settings. The host owns the search form, metadata rendering, external-link validation and immutable catalog selection. The two built-in Lua adapters run in the library process with only the host's data access and result functions. Do not load arbitrary Lua code into this interpreter.
+A page label cannot enable a provider or override account settings. The host owns the search form, metadata rendering, external-link validation and immutable catalog selection. The built-in Lua adapters run in the library process with only the host's data access and result functions. Do not load arbitrary Lua code into this interpreter.
+
+## Library palette
+
+Copy the [example theme](theme.json) into the operator directory as `theme.json`. It can be the only package in the directory. After the next poll, refresh the library. Each client chooses **设置 → 使用资料库配色** independently. It can restore the built-in colors at any time.
+
+The `org.lightstack.palette` slot accepts opaque `#RRGGBB` background, surface and accent colors for light and dark themes. Keep the ID, required capability, empty permissions and host API unchanged. Both sides check a contrast ratio of at least 4.5 for notes, links and primary labels. The host owns the typography, controls, foreground colors, focus behavior and layout. Unknown fields and unreadable palettes are rejected.
+
+Publish changes atomically with a higher three-part version. A failed update preserves the active palette in memory. Restart reads only the installed file. A missing or invalid file at startup leaves built-in colors active. The shared rollback marker also disables the optional palette. Refresh after changes to receive the new projection.
