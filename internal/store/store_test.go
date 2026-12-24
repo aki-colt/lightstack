@@ -139,6 +139,7 @@ func TestContract(t *testing.T) {
 			testImports(t, s, peer)
 			testConcurrentImports(t, s, peer)
 			testDevices(t, s, peer)
+			testSourceSelection(t, s, peer, user)
 			const record = `{"Title":"秋日 🍁","Year":2026}`
 			if err := s.PutEditorial(ctx, user, item, record); err != nil {
 				t.Fatal(err)
@@ -349,5 +350,32 @@ func testRecent(t *testing.T, first, second *Store, user string) {
 	got, err = first.List(ctx, user)
 	if err != nil || len(got) != 2 || got[0] != readded || got[1] != b {
 		t.Fatalf("expected re-created membership first, got %v, %v", got, err)
+	}
+}
+
+func testSourceSelection(t *testing.T, a, b *Store, user string) {
+	t.Helper()
+	ctx := t.Context()
+	if selection, rev, e := a.SourceSelection(ctx, user); e != nil || len(selection) != 0 || rev != "" {
+		t.Fatal(selection, rev, e)
+	}
+	if err := a.SetSourceSelection(ctx, user, "", []string{"a", "b"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.SetSourceSelection(ctx, user, "", nil); !errors.Is(err, ErrConflict) {
+		t.Fatal("stale empty", err)
+	}
+	selected, rev, e := b.SourceSelection(ctx, user)
+	if e != nil || len(selected) != 2 || selected[1] != "b" || rev == "" {
+		t.Fatal(selected, e)
+	}
+	if err := b.SetSourceSelection(ctx, user, rev, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.SetSourceSelection(ctx, user, rev, selected); !errors.Is(err, ErrConflict) {
+		t.Fatal("stale enable", err)
+	}
+	if selected, next, e := a.SourceSelection(ctx, user); e != nil || len(selected) != 0 || next == rev {
+		t.Fatal("unexpected grants", e)
 	}
 }

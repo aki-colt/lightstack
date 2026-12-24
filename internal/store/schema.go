@@ -7,7 +7,7 @@ import (
 	"fmt"
 )
 
-const schemaVersion = 8
+const schemaVersion = 9
 
 // MariaDB DDL may commit independently. Keep each version additive and
 // replayable, and advance its marker only after all of its statements succeed.
@@ -140,6 +140,9 @@ func (s *Store) migration(version int) []string {
 		}
 	case 8:
 		return legacySchema(key, engine)
+	case 9:
+		return []string{fmt.Sprintf(`CREATE TABLE IF NOT EXISTS ls_source_grants (
+ account_id %[1]s PRIMARY KEY, selection_json TEXT NOT NULL, revision_id %[1]s NOT NULL)%[2]s`, key, engine)}
 	default:
 		panic("missing schema migration")
 	}

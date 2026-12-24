@@ -51,6 +51,7 @@ type Cue struct {
 	Text       string
 }
 type Reply struct {
+	SourceRevision string         `json:",omitempty"`
 	DiscoveryTitle string         `json:",omitempty"`
 	Providers      []Provider     `json:",omitempty"`
 	Results        []SourceResult `json:",omitempty"`
