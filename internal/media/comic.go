@@ -3,7 +3,9 @@ package media
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/binary"
+	"image"
 	"io"
 	"io/fs"
 	"path"
@@ -115,7 +117,11 @@ func comicPage(f io.ReaderAt, x file, page int64) ([]byte, error) {
 	if e != nil || int64(len(pages)) != x.item.Pages {
 		return nil, fs.ErrInvalid
 	}
-	member, e := pages[page].Open()
+	return decodeMember(pages[page])
+}
+
+func decodeMember(f *zip.File) ([]byte, error) {
+	member, e := f.Open()
 	if e != nil {
 		return nil, e
 	}
@@ -125,4 +131,35 @@ func comicPage(f io.ReaderAt, x file, page int64) ([]byte, error) {
 		return nil, fs.ErrInvalid
 	}
 	return b, nil
+}
+
+// Bound both the total expanded ZIP payload and the amount of pixel work.
+// Decode one page at a time, retaining no decoded pixels in the catalog.
+func validComic(ctx context.Context, pages []*zip.File) bool {
+	var total uint64
+	for _, page := range pages {
+		if page.UncompressedSize64 > maxComic-total {
+			return false
+		}
+		total += page.UncompressedSize64
+	}
+	var pixels int64
+	for _, page := range pages {
+		if ctx.Err() != nil {
+			return false
+		}
+		b, err := decodeMember(page)
+		if err != nil {
+			return false
+		}
+		c, _, err := image.DecodeConfig(bytes.NewReader(b))
+		if err != nil {
+			return false
+		}
+		pixels += int64(c.Width) * int64(c.Height)
+		if pixels > 256_000_000 {
+			return false
+		}
+	}
+	return true
 }

@@ -2,6 +2,8 @@
 package media
 
 import (
+	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -11,11 +13,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/aki-colt/lightstack/internal/media/epub"
 	"github.com/aki-colt/lightstack/internal/metadata"
 	"github.com/aki-colt/lightstack/internal/paths"
+	"github.com/aki-colt/lightstack/internal/picture"
 	"github.com/aki-colt/lightstack/internal/wire"
 )
 
@@ -33,6 +37,7 @@ type file struct {
 	changed      int64
 }
 type Library struct {
+	mu      sync.RWMutex
 	root    *os.Root
 	files   map[string]file
 	Items   []Item
@@ -62,10 +67,15 @@ func Open(dir string, private ...os.FileInfo) (*Library, error) {
 			return nil
 		}
 		ext := strings.ToLower(filepath.Ext(path))
-		if ext != ".mp4" && ext != ".txt" && ext != ".cbz" && ext != ".epub" {
+		if !supported(ext) {
 			return nil
 		}
-		return l.index(filepath.FromSlash(path), ext)
+		x, err := l.inspect(context.Background(), filepath.FromSlash(path), ext, nil)
+		if err == nil && x.item.ID != "" {
+			l.Items = append(l.Items, x.item)
+			l.files[x.item.ID] = x
+		}
+		return err
 	})
 	if err != nil {
 		root.Close()
@@ -81,81 +91,98 @@ func (l *Library) isPrivate(info os.FileInfo) bool {
 	}
 	return false
 }
-func (l *Library) index(name, ext string) error {
+func (l *Library) inspect(ctx context.Context, name, ext string, expected os.FileInfo) (file, error) {
 	f, e := l.root.Open(name)
 	if e != nil {
-		return e
+		return file{}, e
 	}
 	defer f.Close()
 	info, e := f.Stat()
 	if e != nil {
-		return e
+		return file{}, e
+	}
+	if expected != nil && !os.SameFile(info, expected) {
+		return file{}, fs.ErrInvalid
 	}
 	if l.isPrivate(info) {
-		return paths.ErrPrivate
+		return file{}, paths.ErrPrivate
 	}
-	if !info.Mode().IsRegular() || info.Size() == 0 {
-		return nil
+	if !supported(ext) || !info.Mode().IsRegular() || info.Size() == 0 {
+		return file{}, nil
 	}
 	if ext == ".txt" && info.Size() > maxText || ext == ".cbz" && info.Size() > maxComic || ext == ".epub" && info.Size() > epub.MaxArchiveSize {
-		return nil
+		return file{}, nil
 	}
 	changed := changeTime(f, info)
+	source := checkedReader{ctx, f}
 	h := sha256.New()
-	var pages int64
-	if ext == ".epub" {
-		text, e := epub.Read(f, info.Size())
+	strict := expected != nil
+	item := Item{}
+	switch ext {
+	case ".epub":
+		text, e := epub.Read(source, info.Size())
 		if e != nil {
-			return nil
+			return file{}, nil
 		}
-		pages = int64((utf8.RuneCountInString(text) + pageRunes - 1) / pageRunes)
-	}
-	if ext == ".cbz" {
-		members, err := comicFiles(f, info.Size())
-		if err != nil {
-			return nil
+		item.Kind = "book"
+		item.Pages = int64((utf8.RuneCountInString(text) + pageRunes - 1) / pageRunes)
+	case ".cbz":
+		members, err := comicFiles(source, info.Size())
+		if err != nil || strict && !validComic(ctx, members) {
+			return file{}, nil
 		}
-		pages = int64(len(members))
-	}
-	if ext == ".txt" {
-		data, e := io.ReadAll(io.LimitReader(f, maxText+1))
+		item.Kind = "comic"
+		item.Pages = int64(len(members))
+	case ".txt":
+		data, e := io.ReadAll(io.NewSectionReader(source, 0, info.Size()))
 		if e != nil {
-			return e
+			return file{}, e
 		}
-		if len(data) > maxText || !utf8.Valid(data) {
-			return nil
+		if len(data) > maxText || !utf8.Valid(data) || strict && bytes.IndexByte(data, 0) >= 0 {
+			return file{}, nil
 		}
-		pages = int64((utf8.RuneCount(data) + pageRunes - 1) / pageRunes)
+		item.Kind = "book"
+		item.Pages = int64((utf8.RuneCount(data) + pageRunes - 1) / pageRunes)
 		h.Write(data)
-	} else if _, e = io.Copy(h, f); e != nil {
-		return e
+	case ".jpg", ".jpeg", ".png":
+		if info.Size() > picture.MaxBytes {
+			return file{}, nil
+		}
+		data, err := readPicture(io.NewSectionReader(source, 0, info.Size()), ext)
+		if err != nil {
+			return file{}, nil
+		}
+		item.Kind, item.Pages = "image", 1
+		h.Write(data)
+	case ".mp4":
+		item.Kind = "video"
+		item.DurationMS = durationMS(source, info.Size())
+		if strict && (item.DurationMS <= 0 || !validMovie(source, info.Size())) {
+			return file{}, nil
+		}
+	}
+	if ext != ".txt" && item.Kind != "image" {
+		if _, e = io.Copy(h, io.NewSectionReader(source, 0, info.Size())); e != nil {
+			return file{}, e
+		}
 	}
 	digest := hex.EncodeToString(h.Sum(nil))
 	id := fmt.Sprintf("%x", sha256.Sum256([]byte(filepath.ToSlash(name)+"\x00"+digest)))[:32]
 	meta := metadata.Parse(name)
-	item := Item{ID: id, Title: meta.Title, Year: meta.Year, Kind: "video", Pages: pages}
+	item.ID, item.Title, item.Year = id, meta.Title, meta.Year
 	if item.Title == "" {
 		item.Title = strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
 	}
-	if ext == ".epub" || ext == ".txt" {
-		item.Kind = "book"
-	} else if ext == ".cbz" {
-		item.Kind = "comic"
-	} else {
-		item.DurationMS = durationMS(f, info.Size())
-	}
 	x := file{item, name, digest, info, changed}
 	if !x.matches(f) {
-		return errors.New("resource changed during indexing")
+		return file{}, errors.New("resource changed during indexing")
 	}
-	l.Items = append(l.Items, item)
-	l.files[id] = x
-	return nil
+	return x, ctx.Err()
 }
 
 // File pins an indexed regular file, even if a path is replaced after opening.
 func (l *Library) File(id string) (*os.File, error) {
-	x, ok := l.files[id]
+	x, ok := l.lookup(id)
 	if !ok {
 		return nil, fs.ErrNotExist
 	}
@@ -185,7 +212,7 @@ func (x file) matches(f *os.File) bool {
 	_, err = io.Copy(h, io.NewSectionReader(f, 0, st.Size()))
 	return err == nil && hex.EncodeToString(h.Sum(nil)) == x.digest
 }
-func (l *Library) Lookup(id string) (Item, bool) { x, ok := l.files[id]; return x.item, ok }
+func (l *Library) Lookup(id string) (Item, bool) { x, ok := l.lookup(id); return x.item, ok }
 
 func (l *Library) aux(name string) []byte {
 	st, e := l.root.Lstat(name)
@@ -208,7 +235,7 @@ func (l *Library) aux(name string) []byte {
 	return b
 }
 func (l *Library) Detail(id string, page int64) (Detail, error) {
-	x, ok := l.files[id]
+	x, ok := l.lookup(id)
 	if ok && x.item.Kind != "video" {
 		entry, err := l.readPage(id, page)
 		if err != nil {

@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/aki-colt/lightstack/internal/media/epub"
+	"github.com/aki-colt/lightstack/internal/picture"
 )
 
 const (
@@ -69,7 +70,7 @@ func (l *Library) CheckPage(id string, position int64) error {
 }
 
 func (l *Library) readPage(id string, page int64) (pageEntry, error) {
-	x, ok := l.files[id]
+	x, ok := l.lookup(id)
 	if !ok || page < 0 || page >= x.item.Pages {
 		return pageEntry{}, fs.ErrInvalid
 	}
@@ -94,9 +95,12 @@ func (l *Library) readPage(id string, page int64) (pageEntry, error) {
 		}
 	}
 	entry := pageEntry{id: id, page: key}
-	if x.item.Kind == "comic" {
+	switch x.item.Kind {
+	case "image":
+		entry.image, err = readPicture(f, strings.ToLower(filepath.Ext(x.name)))
+	case "comic":
 		entry.image, err = comicPage(f, x, page)
-	} else {
+	default:
 		entry.text, err = readText(f, x)
 		if err == nil {
 			err = entry.paginate(x.item.Pages)
@@ -110,6 +114,14 @@ func (l *Library) readPage(id string, page int64) (pageEntry, error) {
 	}
 	c.remember(entry)
 	return entry, nil
+}
+
+func readPicture(r io.Reader, ext string) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(r, picture.MaxBytes+1))
+	if err != nil || !picture.Decodable(data) || (ext == ".png") != (data[0] == 0x89) {
+		return nil, fs.ErrInvalid
+	}
+	return data, nil
 }
 
 func readText(f *os.File, x file) (string, error) {

@@ -5,15 +5,15 @@ import (
 	"io"
 )
 
-// child scans a bounded number of ISO BMFF headers, skipping media payloads.
-func child(r *io.SectionReader, name string) *io.SectionReader {
+// scanBoxes visits a bounded number of ISO BMFF headers, skipping payloads.
+func scanBoxes(r *io.SectionReader, visit func(string, *io.SectionReader) bool) bool {
 	var h [8]byte
 	var offset int64
 	for n := 0; n < 4096 && offset <= r.Size()-8; n++ {
 		if _, e := r.ReadAt(h[:], offset); e != nil {
-			return nil
+			return false
 		}
-		match := string(h[4:]) == name
+		name := string(h[4:])
 		size := int64(binary.BigEndian.Uint32(h[:4]))
 		header := int64(8)
 		switch size {
@@ -21,20 +21,34 @@ func child(r *io.SectionReader, name string) *io.SectionReader {
 			size = r.Size() - offset
 		case 1:
 			if _, e := r.ReadAt(h[:], offset+8); e != nil {
-				return nil
+				return false
 			}
 			size = int64(binary.BigEndian.Uint64(h[:]))
 			header = 16
 		}
 		if size < header || size > r.Size()-offset {
-			return nil
+			return false
 		}
-		if match {
-			return io.NewSectionReader(r, offset+header, size-header)
+		if !visit(name, io.NewSectionReader(r, offset+header, size-header)) {
+			return false
 		}
 		offset += size
 	}
-	return nil
+	return offset == r.Size()
+}
+
+func child(r *io.SectionReader, name string) (out *io.SectionReader) {
+	if r == nil {
+		return nil
+	}
+	scanBoxes(r, func(kind string, body *io.SectionReader) bool {
+		if kind == name {
+			out = body
+			return false
+		}
+		return true
+	})
+	return out
 }
 
 // Unknown or unbounded durations do not authorize a named video location.
