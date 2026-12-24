@@ -14,6 +14,9 @@ type Bookmark struct {
 	Position, Revision    int64
 }
 type Command struct {
+	Sources                                   []string `json:",omitempty"`
+	Query                                     string   `json:",omitempty"`
+	Page                                      int      `json:",omitempty"`
 	Operation                                 string   `json:",omitempty"`
 	Bookmark                                  Bookmark `json:",omitzero"`
 	Op, Item, Folder, Edge, Revision, Preview string
@@ -48,22 +51,25 @@ type Cue struct {
 	Text       string
 }
 type Reply struct {
-	DeviceID     string     `json:",omitempty"`
-	ExpiresAt    int64      `json:",omitempty"`
-	Devices      []Device   `json:",omitempty"`
-	Metadata     *Item      `json:",omitempty"`
-	Unavailable  int        `json:",omitempty"`
-	Destinations []string   `json:",omitempty"`
-	Imported     *Item      `json:",omitempty"`
-	Bookmark     Bookmark   `json:",omitzero"`
-	Bookmarks    []Bookmark `json:",omitempty"`
-	ViewID       string     `json:",omitempty"`
-	Account      string
-	Items        []Item
-	Memberships  []Membership
-	Extension    settings.View
-	Enabled      bool
-	Sort         string
+	DiscoveryTitle string         `json:",omitempty"`
+	Providers      []Provider     `json:",omitempty"`
+	Results        []SourceResult `json:",omitempty"`
+	DeviceID       string         `json:",omitempty"`
+	ExpiresAt      int64          `json:",omitempty"`
+	Devices        []Device       `json:",omitempty"`
+	Metadata       *Item          `json:",omitempty"`
+	Unavailable    int            `json:",omitempty"`
+	Destinations   []string       `json:",omitempty"`
+	Imported       *Item          `json:",omitempty"`
+	Bookmark       Bookmark       `json:",omitzero"`
+	Bookmarks      []Bookmark     `json:",omitempty"`
+	ViewID         string         `json:",omitempty"`
+	Account        string
+	Items          []Item
+	Memberships    []Membership
+	Extension      settings.View
+	Enabled        bool
+	Sort           string
 	Detail
 	Position, Epoch, Seq int64
 	Preview              string
