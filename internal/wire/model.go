@@ -17,6 +17,7 @@ type Item struct {
 	DurationMS      int64 `json:",omitempty"`
 }
 type Detail struct {
+	Picture  []byte `json:",omitempty"`
 	Text     string
 	Comments []Comment
 	Captions []Cue

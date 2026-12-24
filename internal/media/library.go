@@ -60,7 +60,7 @@ func Open(dir string, private ...os.FileInfo) (*Library, error) {
 			return nil
 		}
 		ext := strings.ToLower(filepath.Ext(path))
-		if ext != ".mp4" && ext != ".txt" {
+		if ext != ".mp4" && ext != ".txt" && ext != ".cbz" {
 			return nil
 		}
 		return l.index(filepath.FromSlash(path), ext)
@@ -95,12 +95,19 @@ func (l *Library) index(name, ext string) error {
 	if !info.Mode().IsRegular() || info.Size() == 0 {
 		return nil
 	}
-	if ext == ".txt" && info.Size() > maxText {
+	if ext == ".txt" && info.Size() > maxText || ext == ".cbz" && info.Size() > maxComic {
 		return nil
 	}
 	changed := changeTime(f, info)
 	h := sha256.New()
 	var pages int64
+	if ext == ".cbz" {
+		members, err := comicFiles(f, info.Size())
+		if err != nil {
+			return nil
+		}
+		pages = int64(len(members))
+	}
 	if ext == ".txt" {
 		data, e := io.ReadAll(io.LimitReader(f, maxText+1))
 		if e != nil {
@@ -123,6 +130,8 @@ func (l *Library) index(name, ext string) error {
 	}
 	if ext == ".txt" {
 		item.Kind = "book"
+	} else if ext == ".cbz" {
+		item.Kind = "comic"
 	} else {
 		item.DurationMS = durationMS(f, info.Size())
 	}
@@ -190,6 +199,9 @@ func (l *Library) aux(name string) []byte {
 	return b
 }
 func (l *Library) Detail(id string, page int64) (Detail, error) {
+	if x, ok := l.files[id]; ok && x.item.Kind == "comic" {
+		return l.comicPage(x, page)
+	}
 	p, e := l.Prepare(id)
 	if e != nil {
 		return Detail{}, e
