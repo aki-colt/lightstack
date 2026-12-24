@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "org.example.collection-tools",
+  "version": "1.0.0",
+  "hostApi": ">=1.0.0 <2.0.0",
+  "settingsVersion": 1,
+  "required": ["page.list", "menu.membership", "command.unlinkWork"],
+  "permissions": ["memberships.readOwn", "memberships.unlinkSelectedWork"],
+  "settings": [
+    {"id": "sort", "scope": "account", "type": "enum", "values": ["recent", "title"], "default": "recent"},
+    {"id": "density", "scope": "device", "type": "enum", "values": ["compact", "comfortable"], "default": "comfortable"}
+  ],
+  "contributes": {
+    "pages": [
+      {"id": "saved", "title": "收藏整理", "slot": "navigation", "widget": "list", "query": "memberships.mine", "sortSetting": "sort", "densitySetting": "density"}
+    ],
+    "menus": [
+      {"id": "removeHere", "slot": "membership.context", "label": "从这个收藏夹移除", "selection": "oneWorkMembership", "action": "unlinkHere"}
+    ],
+    "actions": [
+      {"id": "unlinkHere", "command": "memberships.unlinkSelectedWork", "target": "host.selection", "confirmation": "host.preview"}
+    ],
+    "events": [
+      {"name": "membership.changed", "effect": "invalidate", "page": "saved"}
+    ]
+  }
+}
