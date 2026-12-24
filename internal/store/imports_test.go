@@ -230,7 +230,7 @@ func TestImportUpgradeAndSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer old.Close()
-	for db, version := range map[*sql.DB]int{old: 5, reopened.db: 6} {
+	for db, version := range map[*sql.DB]int{old: 5, reopened.db: schemaVersion} {
 		var actual int
 		var id string
 		if err := db.QueryRow(`SELECT version_num,r.bookmark_id FROM ls_schema,ls_bookmark_receipts r JOIN ls_bookmarks b ON r.bookmark_id=b.bookmark_id WHERE b.location_value=7`).Scan(&actual, &id); err != nil || actual != version || id != saved.ID {
