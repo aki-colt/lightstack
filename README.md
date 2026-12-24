@@ -4,7 +4,7 @@
 
 Lightstack is a personal media library. Play a video, read a book and keep your place across devices. A single MyGo interface runs in native windows and in the browser. The Go server works without a desktop environment.
 
-**Developer preview.** This build supports uploads, JPEG, PNG, MP4, UTF-8 TXT, text EPUB, CBZ, named bookmarks, collections and progress. The interface is currently in Chinese. Use a separate test directory and a fresh database. The previous application remains the reference for features awaiting migration. An offline importer can preview a supported subset of a legacy snapshot. Keep the previous installation intact.
+**Developer preview.** This build supports uploads, JPEG, PNG, still GIF, still WebP, MP4, UTF-8 TXT, text EPUB, CBZ, named bookmarks, collections and progress. The interface is currently in Chinese. Use a separate test directory and a fresh database. The previous application remains the reference for features awaiting migration. An offline importer can preview a supported subset of a legacy snapshot. Keep the previous installation intact.
 
 ## Build
 
@@ -50,6 +50,16 @@ The default listener is loopback only. For a trusted private network, supply `-l
 
 For a path such as `/apps/library/`, start the server with `-base-path /apps/library/`. Open [the mounted client](http://127.0.0.1:8174/apps/library/) or pass the same URL with `desktop -server`. A reverse proxy must preserve the prefix and original host. Use TLS to the backend or configure the trusted proxy to set Secure on the session cookie. Use a dedicated origin if neighboring applications are untrusted. A cookie path does not isolate scripts on the same origin.
 
+## Appearance
+
+Choose system, light or dark under **设置 → 当前设备的外观**. The device saves appearance independently from density by account and instance. Captions and timed comments keep white text on a dark backing.
+
+## Discover public domain artwork
+
+Append `-source artic` to the server or standalone desktop command. Enable the Art Institute of Chicago in **设置 → 搜索来源**. Search for a work or artist such as `Water Lilies Claude Monet` in **发现**. Choose **详情 → 预览图片**. Search and preview leave the library unchanged. With upload rights, choose a destination and an optional private collection, then click **下载入库**. All library users can see imported works.
+
+Only results marked public domain by the [museum API](https://api.artic.edu/docs/) with a valid image ID are shown. The operator retrieves an 843-pixel-wide JPEG from the official IIIF service. Search again if the account's five-minute result expires or changes. Check the library before retrying. Starting another download after leaving discovery may create a separate copy.
+
 ## Discover books and papers
 
 External sources are off by default. To offer both catalogs, append `-source openlibrary -source crossref` to the server command above or to a standalone desktop command. A remote desktop uses the server's catalog. No request is made on startup.
@@ -58,7 +68,7 @@ External sources are off by default. To offer both catalogs, append `-source ope
 2. Open **发现** and enter a title or keywords. Both enabled catalogs are checked by default. Clear a checkbox to exclude a catalog from this query. Switch results without searching again. Paging and manual retries affect only that catalog.
 3. Choose **详情** for bibliographic information and **打开原站详情** for a validated external record, when present. The original site may redirect to its publisher. The adapters provide metadata only.
 
-Search sends your keywords to the selected [Open Library search API](https://openlibrary.org/dev/docs/api/search) or [Crossref REST API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/). Each catalog allows one in-flight request and at most one start per second, with an eight-second deadline, ten pages of up to ten results, direct HTTPS and no automated retries. Successful responses are cached in memory per account for up to five minutes. Two reviewed Lua adapters are embedded in the library host. They have no file access, network client or UI bridge.
+Search sends your keywords to the selected [Open Library search API](https://openlibrary.org/dev/docs/api/search) or [Crossref REST API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/). Each catalog allows one in-flight request and at most one start per second, with an eight-second deadline, ten pages of up to ten results, direct HTTPS and no automated retries. Successful responses are cached in memory per account for up to five minutes. Reviewed Lua adapters are embedded in the library host. They have no file access, network client or UI bridge.
 
 ## Remember a device
 
@@ -106,8 +116,8 @@ In a local desktop library with persistent state, choose **上传**. To enable t
 ```
 
 - Uploads are off on the server until both a destination and an authorized account are configured. Repeat either flag for additional choices. Each destination is a label and an existing directory relative to the media root. Use forward slashes and avoid hidden directories and links. Local desktop defaults to the root and accepts the same destination flag.
-- Choose one work, or select 2–512 JPEG/PNG files for one CBZ in the order returned by the picker. Select the destination, confirm the title, add comma-separated collection names and expand **填写更多资料** for author, year, alias, tags and description. Choose **上传并入库**. All library users can see the work and metadata. Collections are private to the account.
-- Limits per upload are 4 GiB for a self-contained, non-fragmented MP4, 8 MiB for UTF-8 TXT or one JPEG/PNG, 64 MiB for text EPUB and 128 MiB for CBZ or a set of images including archive overhead. Image limits below also apply. The host checks structure and does not transcode. Actual playback depends on the device. Only one import can run at a time, with a 30-minute request limit.
+- Choose one work, or select 2–512 JPEG, PNG, still GIF or still WebP files for one CBZ in the order returned by the picker. Select the destination, confirm the title, add comma-separated collection names and expand **填写更多资料** for author, year, alias, tags and description. Choose **上传并入库**. All library users can see the work and metadata. Collections are private to the account.
+- Limits per upload are 4 GiB for a self-contained, non-fragmented MP4, 8 MiB for UTF-8 TXT or one still image, 64 MiB for text EPUB and 128 MiB for CBZ or a set of images including archive overhead. Image limits below also apply. The host checks structure and does not transcode. Actual playback depends on the device. Only one import can run at a time, with a 30-minute request limit.
 - The host copies media to random names in `.lightstack-uploads` under the selected directory. It never moves the original. Back up these directories with the matching database and keep the same absolute media root. After interruption, check the library before selecting files again. Uncommitted files may remain hidden on disk after a crash. A missing or replaced file is unavailable until restored and rechecked at startup. Windows flushes file contents without a separate directory sync.
 
 ## Reading and bookmarks
@@ -115,7 +125,7 @@ In a local desktop library with persistent state, choose **上传**. To enable t
 Choose **添加书签** in the reader or player. The editor captures the current page or pauses at the current video time. Choose **书签** to jump, edit the annotation or confirm deletion. Editing preserves the location. Marks are scoped to one account and edition, independently of automatic resume. You can save 200 per work, with 80 characters for a name and 500 for a description. Named video locations require a readable MP4 movie duration.
 
 - Text EPUB uses unencrypted linear UTF-8 XHTML in spine order. Maximum archive and declared expanded size are 64 MiB each, with up to 2,048 entries and 8 MiB of text. Complex styling, embedded audio and fixed layouts are unsupported.
-- CBZ displays JPEG or PNG pages in natural file order. Supported archives are ordinary single-volume ZIP files up to 512 MiB with at most 4,096 entries and a 512 KiB central directory. Each page is limited to 8 MiB and 12 megapixels with neither dimension above 8,192 pixels.
+- CBZ displays JPEG, PNG, still GIF and still WebP pages in natural file order. Earlier mixed uploads keep their original pagination. Scanned mixed comics with newly recognized pages receive new version IDs. Supported archives are ordinary single-volume ZIP files up to 512 MiB with at most 4,096 entries and a 512 KiB central directory. Each page is limited to 8 MiB and 12 megapixels with neither dimension above 8,192 pixels.
 - This build upgrades a portable preview database to schema 10. Take a consistent snapshot first. Creation receipts keep only identifiers after deletion to reject delayed retries.
 
 ## Library and storage

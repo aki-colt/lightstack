@@ -14,4 +14,8 @@ The existing React application remains the production reference until parity tes
 
 10. Choose two independent folders on the host from Settings. Reject unauthorized browsing and conflicting edits. Remove one without deleting data. Reattach after restart and recover progress, memberships and uploads. The primary profile remains available when a selected directory goes offline.
 
+11. On two different profiles in one browser choose a theme, reload and verify that appearance and collection density are independent. Verify that captions retain contrast.
+12. Upload a still GIF, a still WebP and a mixed comic. Check page order, invalid inputs, restart recovery and bookmarks.
+13. With the museum catalog enabled, search for a public domain work, preview it without adding it, then explicitly save it to an authorized destination and a private collection. Reject stale images, unknown destinations, cross-account requests and disabled catalogs.
+
 See the [approved architecture](../openspec/changes/native-desktop-server/proposal.md) for the full product target. Acceptance requires observed results.

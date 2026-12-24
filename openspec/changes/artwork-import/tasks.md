@@ -6,5 +6,5 @@
 
 ## 2. Interactive import
 
-- [ ] 2.1 Enforce provider grants and import permissions. Reject stale or mismatched selections.
-- [ ] 2.2 Verify the user-facing preview, explicit save to the selected destination and library persistence.
+- [x] 2.1 Enforce provider grants and import permissions. Reject stale or mismatched selections.
+- [x] 2.2 Verify the user-facing preview, explicit save to the selected destination and library persistence.
