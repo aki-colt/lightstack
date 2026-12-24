@@ -107,6 +107,10 @@ func Open(ctx context.Context, dir, driver, dsn string, privateFiles ...string) 
 		return nil, e
 	}
 	a := &App{root: root, writers: map[[2]string]activeClaim{}, Media: lib, db: db, Extensions: extensions.New(), previews: map[string]approval{}}
+	if e := a.restoreEditorial(ctx); e != nil {
+		a.Close()
+		return nil, e
+	}
 	if e := a.restoreImports(ctx); e != nil {
 		a.Close()
 		return nil, e

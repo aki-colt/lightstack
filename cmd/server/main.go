@@ -21,6 +21,9 @@ import (
 )
 
 func main() {
+	if len(os.Args) >= 2 && (os.Args[1] == "migrate" || os.Args[1] == "inventory") {
+		os.Exit(offline(os.Args[1], os.Args[2:]))
+	}
 	if len(os.Args) == 2 && os.Args[1] == "-extension-worker" {
 		os.Exit(extensions.Worker(os.Stdin, os.Stdout))
 	}
