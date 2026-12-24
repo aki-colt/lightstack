@@ -111,7 +111,7 @@ func (resumeAPI) Run(_ context.Context, c wire.Command) (wire.Reply, error) {
 	case "save":
 		return wire.Reply{Position: c.Position}, nil
 	}
-	return wire.Reply{Items: []wire.Item{{ID: "book", Title: "Journal", Kind: "book", Pages: 5, Resume: 1}, {ID: "clip", Title: "Movie", Kind: "video", Resume: 123000, DurationMS: 240000}, {ID: "still", Kind: "image", Title: "Landscape"}}, Memberships: []wire.Membership{{ID: "edge", Item: "book", Folder: "Shelf"}}}, nil
+	return wire.Reply{Items: []wire.Item{{ID: "book", Title: "Journal", Kind: "book", Pages: 5, Resume: 1}, {ID: "clip", Title: "Movie", Kind: "video", Resume: 123000, DurationMS: 240000}, {ID: "still", Kind: "image", Title: "Landscape"}, {ID: "intro", Kind: "video", Title: "Intro", Resume: 415, DurationMS: 240000}}, Memberships: []wire.Membership{{ID: "edge", Item: "book", Folder: "Shelf"}}}, nil
 }
 func TestResumeSharedView(t *testing.T) {
 	x := &screen{api: resumeAPI{}, instance: t.TempDir()}
@@ -120,6 +120,7 @@ func TestResumeSharedView(t *testing.T) {
 	wait, click := viewActions(t, x, win)
 	wait("上次读到第 2 页")
 	wait("上次看到 02:03")
+	wait("上次看到不足 1 秒")
 	click("筛选和排序")
 	click("仅看有进度的作品")
 	if win.HasText("Landscape") {

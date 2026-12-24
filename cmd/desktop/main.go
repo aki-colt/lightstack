@@ -406,6 +406,9 @@ func (x *screen) row(it wire.Item, edge *wire.Membership) {
 			switch it.Kind {
 			case "video":
 				label := "上次看到 " + timestamp(it.Resume)
+				if it.Resume < 1000 {
+					label = "上次看到不足 1 秒"
+				}
 				if it.DurationMS > 0 {
 					label += " / " + timestamp(it.DurationMS)
 				}
