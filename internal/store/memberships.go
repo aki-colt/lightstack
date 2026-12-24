@@ -16,7 +16,7 @@ func (s *Store) List(ctx context.Context, user string) ([]Membership, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
 	defer cancel()
-	const stmt = `SELECT edge_id,folder_id,item_id FROM ls_memberships WHERE account_id=? ORDER BY folder_id,item_id`
+	const stmt = `SELECT edge_id,folder_id,item_id FROM ls_memberships WHERE account_id=? ORDER BY created_order DESC,folder_id,item_id`
 	rows, err := s.db.QueryContext(ctx, s.bind(stmt), user)
 	if err != nil {
 		return nil, err
@@ -39,16 +39,25 @@ func (s *Store) Add(ctx context.Context, user, folder, item string) (Membership,
 	}
 	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
 	defer cancel()
-	stmt := `INSERT INTO ls_memberships(edge_id,account_id,folder_id,item_id) VALUES(?,?,?,?) `
+	// Updating a per-account clock first serializes assignments without
+	// depending on wall time. Duplicate Adds keep the original edge order.
+	clock := "INSERT INTO ls_membership_clock(account_id,ticks) VALUES(?,1) "
+	stmt := `INSERT INTO ls_memberships(edge_id,account_id,folder_id,item_id,created_order)
+ VALUES(?,?,?,?,(SELECT ticks FROM ls_membership_clock WHERE account_id=?)) `
 	if s.dialect == "mariadb" {
+		clock += "ON DUPLICATE KEY UPDATE ticks=ticks+1"
 		stmt += "ON DUPLICATE KEY UPDATE edge_id=edge_id"
 	} else {
+		clock += "ON CONFLICT(account_id) DO UPDATE SET ticks=ls_membership_clock.ticks+1"
 		stmt += "ON CONFLICT(account_id,folder_id,item_id) DO NOTHING"
 	}
 	const read = `SELECT edge_id FROM ls_memberships WHERE account_id=? AND folder_id=? AND item_id=?`
 	m := Membership{Folder: folder, Item: item}
 	err := s.atomic(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, s.bind(stmt), rand.Text(), user, folder, item); err != nil {
+		if _, err := tx.ExecContext(ctx, s.bind(clock), user); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, s.bind(stmt), rand.Text(), user, folder, item, user); err != nil {
 			return err
 		}
 		return tx.QueryRowContext(ctx, s.bind(read), user, folder, item).Scan(&m.ID)

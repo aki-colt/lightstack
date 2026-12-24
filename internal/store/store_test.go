@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"errors"
 	"os"
 	"path/filepath"
@@ -130,6 +131,7 @@ func TestContract(t *testing.T) {
 			if on, order, err := s.Preferences(ctx, user); err != nil || !on || order != "recent" {
 				t.Fatal(on, order, err)
 			}
+			testRecent(t, s, peer, user+"-recent")
 			testConcurrentWrites(t, s, peer, user)
 		})
 	}
@@ -236,14 +238,21 @@ func TestUnsupportedSchema(t *testing.T) {
 
 func TestUpgradeAndReopen(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "state.db")
-	db := mustStore(t, "sqlite", file)
-	ctx := t.Context()
-	edge, err := db.Add(ctx, "u", "folder", "item")
+	db, err := sql.Open("sqlite", file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, stmt := range []string{"DROP TABLE ls_settings", "UPDATE ls_schema SET version_num=1"} {
-		if _, err := db.db.Exec(stmt); err != nil {
+	defer db.Close()
+	ctx := t.Context()
+	edge := Membership{ID: "old", Folder: "folder", Item: "item"}
+	for _, stmt := range []string{
+		"CREATE TABLE ls_schema (singleton INTEGER PRIMARY KEY, version_num INTEGER NOT NULL)",
+		"INSERT INTO ls_schema VALUES (1,1)",
+		"CREATE TABLE ls_memberships(edge_id TEXT PRIMARY KEY,account_id TEXT NOT NULL,folder_id TEXT NOT NULL,item_id TEXT NOT NULL,UNIQUE(account_id,folder_id,item_id))",
+		"INSERT INTO ls_memberships VALUES ('old','u','folder','item')",
+		"CREATE TABLE ls_progress(account_id TEXT NOT NULL,item_id TEXT NOT NULL,epoch BIGINT NOT NULL,write_seq BIGINT NOT NULL,location_value BIGINT NOT NULL,PRIMARY KEY(account_id,item_id))",
+	} {
+		if _, err := db.Exec(stmt); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -263,5 +272,36 @@ func TestUpgradeAndReopen(t *testing.T) {
 	}
 	if got, err := reopened.List(ctx, "u"); err != nil || len(got) != 1 || got[0] != edge {
 		t.Fatal(got, err)
+	}
+}
+
+func testRecent(t *testing.T, first, second *Store, user string) {
+	t.Helper()
+	ctx := t.Context()
+	a, err := first.Add(ctx, user, "A", "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := second.Add(ctx, user, "Z", "z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := first.Add(ctx, user, a.Folder, a.Item); err != nil {
+		t.Fatal(err)
+	}
+	got, err := second.List(ctx, user)
+	if err != nil || len(got) != 2 || got[0] != b || got[1] != a {
+		t.Fatalf("expected latest new membership first, got %v, %v", got, err)
+	}
+	if err := first.Unlink(ctx, user, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	readded, err := second.Add(ctx, user, a.Folder, a.Item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = first.List(ctx, user)
+	if err != nil || len(got) != 2 || got[0] != readded || got[1] != b {
+		t.Fatalf("expected re-created membership first, got %v, %v", got, err)
 	}
 }

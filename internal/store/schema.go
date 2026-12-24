@@ -7,7 +7,7 @@ import (
 	"fmt"
 )
 
-const schemaVersion = 2
+const schemaVersion = 3
 
 // MariaDB DDL may commit independently. Keep each version additive and
 // replayable, and advance its marker only after all of its statements succeed.
@@ -27,21 +27,32 @@ func (s *Store) migrate(ctx context.Context) error {
 		return ErrSchema
 	}
 	for ; version < schemaVersion; version++ {
-		for _, stmt := range s.migration(version + 1) {
-			if _, err := s.db.ExecContext(ctx, stmt); err != nil {
+		apply := func(db schemaExecutor) error {
+			for _, stmt := range s.migration(version + 1) {
+				if _, err := db.ExecContext(ctx, stmt); err != nil {
+					return err
+				}
+			}
+			if version == 0 {
+				_, err := db.ExecContext(ctx, "INSERT INTO ls_schema(singleton,version_num) VALUES (1,1)")
 				return err
 			}
+			return changed(db.ExecContext(ctx, s.bind("UPDATE ls_schema SET version_num=? WHERE singleton=1 AND version_num=?"), version+1, version))
 		}
-		if version == 0 {
-			_, err = s.db.ExecContext(ctx, "INSERT INTO ls_schema(singleton,version_num) VALUES (1,1)")
+		if s.dialect == "mariadb" {
+			err = apply(s.db)
 		} else {
-			err = changed(s.db.ExecContext(ctx, s.bind("UPDATE ls_schema SET version_num=? WHERE singleton=1 AND version_num=?"), version+1, version))
+			err = s.atomic(ctx, func(tx *sql.Tx) error { return apply(tx) })
 		}
 		if err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+type schemaExecutor interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }
 
 func (s *Store) migration(version int) []string {
@@ -69,6 +80,19 @@ func (s *Store) migration(version int) []string {
 		return []string{
 			fmt.Sprintf(`CREATE TABLE IF NOT EXISTS ls_settings (
     account_id %[1]s PRIMARY KEY, enabled BOOLEAN NOT NULL, sort_order VARCHAR(16) NOT NULL)%[2]s`, key, engine),
+		}
+	case 3:
+		// Old edges predate insertion tracking. The zero default keeps those
+		// edges in a deterministic order behind newly created memberships.
+		add := "ALTER TABLE ls_memberships ADD COLUMN "
+		if s.dialect == "mariadb" {
+			add += "IF NOT EXISTS "
+		}
+		return []string{
+			fmt.Sprintf(`CREATE TABLE IF NOT EXISTS ls_membership_clock (
+ account_id %[1]s PRIMARY KEY, ticks BIGINT NOT NULL)%[2]s`, key, engine),
+			add + "created_order BIGINT NOT NULL DEFAULT 0",
+			"CREATE INDEX IF NOT EXISTS ls_recent ON ls_memberships(account_id,created_order)",
 		}
 	default:
 		panic("missing schema migration")
