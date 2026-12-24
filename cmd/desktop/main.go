@@ -104,6 +104,8 @@ func (x *screen) view() {
 						x.library()
 					case "devices":
 						x.devices()
+					case "folders":
+						x.folders()
 					case "upload":
 						x.upload()
 					case "reader":
@@ -402,6 +404,14 @@ func (x *screen) row(it wire.Item, edge *wire.Membership) {
 	})
 }
 func (x *screen) preferences() {
+	if x.data.CanManageFolders {
+		button("扫描与存储", func() {
+			if !x.busy {
+				x.notice.Set("")
+				x.page.Set("folders")
+			}
+		})
+	}
 	heading("显示和收藏")
 	line(func() {
 		note("当前设备的列表密度")
