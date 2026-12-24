@@ -48,6 +48,8 @@ Open [the Web client](http://127.0.0.1:8174/) or run `.\desktop.exe -server http
 
 The default listener is loopback only. For a trusted private network, supply `-listen host:port -cert certificate.pem -key private.pem` and connect over HTTPS with a trusted certificate. Keep keys, state and operator files outside the media tree. Do not expose this preview to the public Internet.
 
+For a path such as `/apps/library/`, start the server with `-base-path /apps/library/`. Open [the mounted client](http://127.0.0.1:8174/apps/library/) or pass the same URL with `desktop -server`. A reverse proxy must preserve the prefix and original host. Use TLS to the backend or configure the trusted proxy to set Secure on the session cookie. Use a dedicated origin if neighboring applications are untrusted. A cookie path does not isolate scripts on the same origin.
+
 ## Library and storage
 
 - Startup scans the directory recursively and hashes each item. Large libraries can start slowly. Restart after adding or replacing files. Refresh reloads the current index. Content or relative path changes create a new item version.

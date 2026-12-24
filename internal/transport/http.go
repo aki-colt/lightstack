@@ -4,16 +4,21 @@ package transport
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"path"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/aki-colt/lightstack/internal/app"
+	"github.com/aki-colt/lightstack/internal/mount"
 	"github.com/aki-colt/lightstack/internal/store"
 	"github.com/aki-colt/lightstack/internal/wire"
 )
@@ -27,14 +32,29 @@ type session struct {
 	cancel context.CancelFunc
 }
 type api struct {
-	a        *app.App
-	accounts map[string]string
-	mu       sync.Mutex
-	sessions map[string]session
+	scope, name string
+	a           *app.App
+	accounts    map[string]string
+	mu          sync.Mutex
+	sessions    map[string]session
 }
 
 func Handler(a *app.App, web string, accounts map[string]string) http.Handler {
-	h := &api{a: a, accounts: accounts, sessions: map[string]session{}}
+	h, _ := Mount("/", a, web, accounts)
+	return h
+}
+
+// Mount preserves the configured prefix on the wire, including session cookies.
+func Mount(raw string, a *app.App, web string, accounts map[string]string) (http.Handler, error) {
+	scope, err := mount.Path(raw)
+	if err != nil {
+		return nil, err
+	}
+	name := cookieName
+	if scope != "/" {
+		name += fmt.Sprintf("_%.16x", sha256.Sum256([]byte(scope)))
+	}
+	h := &api{scope: scope, name: name, a: a, accounts: accounts, sessions: map[string]session{}}
 	mux := http.NewServeMux()
 	for _, name := range []string{"index.html", "app.wasm", "wasm_exec.js", "THIRD-PARTY.txt"} {
 		path := "/" + name
@@ -52,7 +72,7 @@ func Handler(a *app.App, web string, accounts map[string]string) http.Handler {
 	mux.HandleFunc("POST /api/v1/logout", h.authorized)
 	mux.HandleFunc("POST /api/v1/action", h.authorized)
 	mux.HandleFunc("GET /api/v1/stream/{id}", h.authorized)
-	return http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	inner := http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "private, no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
@@ -63,6 +83,24 @@ func Handler(a *app.App, web string, accounts map[string]string) http.Handler {
 		}
 		mux.ServeHTTP(w, r)
 	}))
+	prefix := strings.TrimSuffix(scope, "/")
+	mounted := http.StripPrefix(prefix, inner)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		if r.URL.EscapedPath() != p {
+			http.NotFound(w, r)
+			return
+		}
+		if prefix != "" && p == prefix && r.Method == "GET" {
+			http.Redirect(w, r, scope, http.StatusPermanentRedirect)
+			return
+		}
+		if !strings.HasPrefix(p, scope) || p != scope && path.Clean(p) != p {
+			http.NotFound(w, r)
+			return
+		}
+		mounted.ServeHTTP(w, r)
+	}), nil
 }
 func parse(w http.ResponseWriter, r *http.Request, v any) bool {
 	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
@@ -77,8 +115,8 @@ func respond(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(v)
 }
-func cookie(w http.ResponseWriter, r *http.Request, key string, age int) {
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: key, Path: "/", MaxAge: age, HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode})
+func (h *api) cookie(w http.ResponseWriter, r *http.Request, key string, age int) {
+	http.SetCookie(w, &http.Cookie{Name: h.name, Value: key, Path: h.scope, MaxAge: age, HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode})
 }
 func (h *api) login(w http.ResponseWriter, r *http.Request) {
 	var l wire.Login
@@ -102,7 +140,7 @@ func (h *api) login(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(429)
 		return
 	}
-	if old, e := r.Cookie(cookieName); e == nil {
+	if old, e := r.Cookie(h.name); e == nil {
 		if prev, ok := h.sessions[old.Value]; ok {
 			prev.cancel()
 			delete(h.sessions, old.Value)
@@ -111,11 +149,11 @@ func (h *api) login(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Hour)
 	view := rand.Text()
 	h.sessions[token] = session{l.Account, view, ctx, cancel}
-	cookie(w, r, token, 43200)
+	h.cookie(w, r, token, 43200)
 	respond(w, wire.Reply{Account: l.Account, ViewID: view})
 }
 func (h *api) authorized(w http.ResponseWriter, r *http.Request) {
-	c, e := r.Cookie(cookieName)
+	c, e := r.Cookie(h.name)
 	if e != nil {
 		w.WriteHeader(401)
 		return
@@ -139,7 +177,7 @@ func (h *api) authorized(w http.ResponseWriter, r *http.Request) {
 	}
 	h.mu.Unlock()
 	if logout {
-		cookie(w, r, "", -1)
+		h.cookie(w, r, "", -1)
 		respond(w, wire.Reply{})
 		return
 	}

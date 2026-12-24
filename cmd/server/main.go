@@ -15,6 +15,7 @@ import (
 
 	"github.com/aki-colt/lightstack/internal/app"
 	"github.com/aki-colt/lightstack/internal/extensions"
+	"github.com/aki-colt/lightstack/internal/mount"
 	"github.com/aki-colt/lightstack/internal/paths"
 	"github.com/aki-colt/lightstack/internal/transport"
 )
@@ -24,6 +25,7 @@ func main() {
 		os.Exit(extensions.Worker(os.Stdin, os.Stdout))
 	}
 	dir := flag.String("media", "", "read-only media directory")
+	base := flag.String("base-path", "/", "public mount path, preserved by any reverse proxy")
 	bind := flag.String("listen", "127.0.0.1:8174", "listen address")
 	driver := flag.String("db", "sqlite", "sqlite, postgres or mariadb")
 	path := flag.String("state", "lightstack.db", "SQLite file outside media")
@@ -31,6 +33,9 @@ func main() {
 	cert := flag.String("cert", "", "TLS certificate")
 	key := flag.String("key", "", "TLS private key")
 	flag.Parse()
+	if _, err := mount.Path(*base); err != nil {
+		log.Fatal(err)
+	}
 	host, _, err := net.SplitHostPort(*bind)
 	if err != nil || (*cert == "") != (*key == "") || *cert == "" && !net.ParseIP(host).IsLoopback() {
 		log.Fatal("use TLS on non-loopback addresses")
@@ -83,7 +88,11 @@ func main() {
 	if err != nil {
 		log.Fatal("missing executable path")
 	}
-	srv := http.Server{Addr: *bind, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second, Handler: transport.Handler(a, filepath.Join(filepath.Dir(exe), "web"), accounts)}
+	handler, err := transport.Mount(*base, a, filepath.Join(filepath.Dir(exe), "web"), accounts)
+	if err != nil {
+		log.Fatal(err)
+	}
+	srv := http.Server{Addr: *bind, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second, Handler: handler}
 	if *cert != "" {
 		log.Fatal(srv.ListenAndServeTLS(*cert, *key))
 	}

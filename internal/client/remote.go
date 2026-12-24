@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/aki-colt/lightstack/internal/mount"
 	"github.com/aki-colt/lightstack/internal/wire"
 )
 
@@ -30,14 +31,18 @@ type Remote struct {
 
 func Connect(address string) (*Remote, error) {
 	u, e := url.Parse(address)
-	if e != nil || u.User != nil || u.Hostname() == "" || u.RawQuery != "" || u.Fragment != "" || u.Scheme != "https" && !(u.Scheme == "http" && (net.ParseIP(u.Hostname()).IsLoopback() || u.Hostname() == "localhost")) {
+	if e != nil || u.User != nil || u.Hostname() == "" || strings.ContainsAny(address, "?#") || u.EscapedPath() != u.Path || u.Scheme != "https" && !(u.Scheme == "http" && (net.ParseIP(u.Hostname()).IsLoopback() || u.Hostname() == "localhost")) {
 		return nil, errors.New("use HTTPS or a loopback server address")
+	}
+	u.Path, e = mount.Path(u.Path)
+	if e != nil {
+		return nil, e
 	}
 	h := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	if runtime.GOOS != "js" {
 		h.Jar, _ = cookiejar.New(nil)
 	}
-	return &Remote{Base: strings.TrimRight(u.String(), "/") + "/api/v1/", HTTP: h}, nil
+	return &Remote{Base: u.String() + "api/v1/", HTTP: h}, nil
 }
 func (r *Remote) ViewID() string {
 	if v := r.view.Load(); v != nil {
