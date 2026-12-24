@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -40,7 +41,7 @@ func TestProgressCoalescesAndWaitsForFinalWrite(t *testing.T) {
 	}
 	h.done(wire.Reply{}, nil)
 	want := wire.Command{Op: "save", Item: "item", Epoch: 3, Seq: 7, Position: 0}
-	if len(h.sent) != 2 || h.sent[1] != want || h.exits != 0 {
+	if len(h.sent) != 2 || !reflect.DeepEqual(h.sent[1], want) || h.exits != 0 {
 		t.Fatal(h.sent, h.exits)
 	}
 	h.done(wire.Reply{}, nil)

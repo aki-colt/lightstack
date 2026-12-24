@@ -160,7 +160,16 @@ func (x *screen) withFeedback(work func() (wire.Reply, error), done func(wire.Re
 	}()
 }
 func (x *screen) send(c wire.Command, done func(wire.Reply)) {
-	x.async(func() (wire.Reply, error) { return x.api.Run(context.Background(), c) }, done)
+	x.async(func() (wire.Reply, error) {
+		result, err := x.api.Run(context.Background(), c)
+		if c.Op == "sources.search" && err != nil && !errors.Is(err, client.ErrLogin) && !errors.Is(err, client.ErrStale) {
+			return wire.Reply{}, errors.New("搜索未完成，请刷新并检查来源设置或连接")
+		}
+		if c.Op == "sources.set" && err != nil && !errors.Is(err, client.ErrLogin) && !errors.Is(err, client.ErrStale) {
+			return wire.Reply{}, errors.New("来源设置未确认，请刷新后核对并重试")
+		}
+		return result, err
+	}, done)
 }
 func (x *screen) login() {
 	name, key := ui.NewSignal(""), ui.NewSignal("")
@@ -228,11 +237,21 @@ func (x *screen) open(it wire.Item) {
 	})
 }
 func (x *screen) library() {
+	if x.tab == discoveryTab && !hasDiscovery(x.data) {
+		x.tab = ""
+	}
 	tab := ui.NewSignal(x.tab)
 	query := ui.NewSignal("")
+	choose := func(t string) {
+		x.tab = t
+		tab.Set(t)
+	}
 	line(func() {
 		for _, t := range []string{"资源库", "收藏夹", "设置"} {
-			button(t, func() { tab.Set(t); x.tab = t })
+			button(t, func() { choose(t) })
+		}
+		if hasDiscovery(x.data) {
+			button(discoveryLabel(x.data.DiscoveryTitle), func() { choose(discoveryTab) })
 		}
 		ui.Box().Style(s.Grow(1))
 		if len(x.data.Destinations) > 0 {
@@ -246,10 +265,15 @@ func (x *screen) library() {
 		button("刷新", x.refresh)
 	})
 	ui.Dynamic(func() {
+		if x.data.SourceWarning {
+			note("来源设置暂时不可用，外部检索已关闭。请刷新或重新选择来源。")
+		}
 		if x.data.Unavailable > 0 {
 			note(fmt.Sprintf("有 %d 件已入库作品不可用，请检查存储位置或文件版本。", x.data.Unavailable))
 		}
 		switch tab.Get() {
+		case discoveryTab:
+			x.discovery(func() { choose("设置") })
 		case "收藏夹":
 			x.favorites()
 		case "设置":
@@ -419,5 +443,8 @@ func (x *screen) preferences() {
 				x.page.Set("devices")
 			}
 		})
+	}
+	if len(x.data.Providers) > 0 {
+		x.sourcePreferences()
 	}
 }
