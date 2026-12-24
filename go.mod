@@ -7,6 +7,7 @@ require (
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/tetratelabs/wazero v1.12.0
+	github.com/yuin/gopher-lua v1.1.2
 	golang.org/x/sys v0.50.0
 	modernc.org/sqlite v1.64.0
 )

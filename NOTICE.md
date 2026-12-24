@@ -8,7 +8,7 @@ The desktop and server use the unmodified [Go MySQL driver v1.11.0 source archiv
 
 ## Dependency inventory
 
-This inventory covers Go 1.27.5 and the union of native desktop, headless server and js/wasm client dependency graphs. Of the 25 pinned modules, 23 occur in the release build graphs. The MyGo updater dependencies marked optional are absent from the default builds. Target families include platform-specific dependencies. The Go runtime, standard library and matching wasm_exec.js are covered by the Go notices. Browser code uses the Go loader directly.
+This inventory covers Go 1.27.5 and the union of native desktop, headless server and js/wasm client dependency graphs. Of the 26 pinned modules, 24 occur in the release build graphs. The MyGo updater dependencies marked optional are absent from the default builds. Target families include platform-specific dependencies. The Go runtime, standard library and matching wasm_exec.js are covered by the Go notices. Browser code uses the Go loader directly.
 
 | Module | Version | Primary terms | Target family |
 | --- | --- | --- | --- |
@@ -16,6 +16,7 @@ This inventory covers Go 1.27.5 and the union of native desktop, headless server
 | github.com/go-sql-driver/mysql | v1.11.0 | MPL-2.0 | desktop, server |
 | github.com/jackc/pgx/v5 | v5.13.0 | MIT | desktop, server |
 | github.com/tetratelabs/wazero | v1.12.0 | Apache-2.0 | desktop, server |
+| github.com/yuin/gopher-lua | v1.1.2 | MIT | desktop, server |
 | modernc.org/sqlite | v1.64.0 | BSD-3-Clause + upstream notices | desktop, server |
 | filippo.io/edwards25519 | v1.2.0 | BSD-3-Clause | desktop, server |
 | github.com/cloudflare/circl | v1.6.2 | BSD-3-Clause | optional desktop (mygo_updates_pq) |
