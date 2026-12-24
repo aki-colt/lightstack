@@ -84,7 +84,7 @@ func (p *folderPanel) request(cmd wire.Command, browse bool) {
 					p.showLibrary(data)
 					return
 				}
-				p.data = data
+				p.syncLibrary(data)
 			})
 		}
 	}, func(err error) {

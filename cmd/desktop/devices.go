@@ -44,8 +44,8 @@ func (x *screen) signedIn(wire.Reply) {
 func (x *screen) signedOut() {
 	x.generation++
 	x.busy = false
-	x.applyTheme("system")
 	x.data = wire.Reply{}
+	x.applyTheme("system")
 	x.entry = wire.Reply{}
 	x.current = wire.Item{}
 	x.tab, x.density = "", ""

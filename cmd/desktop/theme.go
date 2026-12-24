@@ -26,6 +26,14 @@ func (x *screen) applyTheme(mode string) {
 	dark.AccentHover = s.RGB(148, 221, 214)
 	dark.AccentPressed = s.RGB(91, 188, 179)
 	dark.AccentText = s.RGB(9, 36, 36)
+	if p := x.data.Palette; p.Valid() && settings.NewDevice(x.instance, x.data.Account).UsePalette() {
+		for target, tokens := range map[*ui.Theme]settings.Colors{light: p.Light, dark: p.Dark} {
+			target.Background = s.Hex(tokens.Background)
+			target.Surface = s.Hex(tokens.Surface)
+			target.Accent = s.Hex(tokens.Accent)
+		}
+	}
+	light.InactiveAccent, dark.InactiveAccent = s.Color{}, s.Color{}
 	light.Focus, dark.Focus = light.Accent, dark.Accent
 	switch mode {
 	case "light":
@@ -40,6 +48,30 @@ func (x *screen) applyTheme(mode string) {
 func (x *screen) themeSelector() {
 	d := settings.NewDevice(x.instance, x.data.Account)
 	selected := ui.NewSignal(d.Appearance())
+	if p := x.data.Palette; p.Valid() {
+		enabled := ui.NewSignal(d.UsePalette())
+		ui.Dynamic(func() {
+			use := enabled.Get()
+			label := "使用资料库配色"
+			if use {
+				label = "恢复内置配色"
+			}
+			line(func() {
+				note("资料库配色  " + p.Version)
+				button(label, func() {
+					if x.busy {
+						return
+					}
+					if d.SetPalette(!use) != nil {
+						x.notice.Set("无法保存设备配色")
+						return
+					}
+					x.applyTheme(selected.Peek())
+					enabled.Set(!use)
+				})
+			})
+		})
+	}
 	ui.Dynamic(func() {
 		current := selected.Get()
 		line(func() {

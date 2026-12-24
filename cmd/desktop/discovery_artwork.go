@@ -26,8 +26,8 @@ func (d *discoveryState) artwork(i int) (wire.Command, bool) {
 }
 
 type artworkAttempt struct {
-	operation, destination, folder string
-	saved                          bool
+	operation, destination, folder, revision string
+	saved                                    bool
 }
 
 // Keep receipts across result tabs, pagination, and detail collapse. No
@@ -47,8 +47,10 @@ func (m artworkDownloads) prepare(c wire.Command, target, folder string) (wire.C
 		return wire.Command{}, errors.New("此图已入库")
 	}
 	if rec.operation == "" {
-		rec = artworkAttempt{operation: rand.Text(), destination: target, folder: folder}
+		rec = artworkAttempt{revision: c.FolderRevision, operation: rand.Text(), destination: target, folder: folder}
 		m[c.ImageID] = rec
+	} else if rec.revision != c.FolderRevision {
+		return wire.Command{}, errors.New("存储位置已变更，请先核对资源库，再刷新并重新选择。")
 	} else if rec.destination != target || rec.folder != folder {
 		return wire.Command{}, errors.New("此图有待确认的入库操作，请收起详情后重新打开。")
 	}
@@ -161,7 +163,7 @@ func (x *screen) artworkImport(c wire.Command, downloads artworkDownloads) {
 					x.notice.Set("已入库  " + r.Imported.Title)
 					return
 				}
-				x.data = data
+				x.syncLibrary(data)
 			})
 		}, func(error) {
 			if closed {

@@ -37,9 +37,15 @@ func TestArtworkSelectionAndRetry(t *testing.T) {
 	if _, err := downloads.prepare(c, "", ""); err == nil {
 		t.Fatal("import without a destination")
 	}
+	c.FolderRevision = "one"
 	first, err := downloads.prepare(c, "Gallery", "  参考 ")
 	if err != nil || first.Operation == "" || first.Op != "artwork.import" || first.Destination != "Gallery" || first.Folder != "参考" || first.ImageID != c.ImageID || first.Page != 2 || first.HitIndex != 1 {
 		t.Fatal(first, err)
+	}
+	stale := c
+	stale.FolderRevision = "two"
+	if _, err := downloads.prepare(stale, "Gallery", "参考"); err == nil {
+		t.Fatal("rebound pending import to another disk")
 	}
 	retry, err := downloads.prepare(c, "Gallery", "参考")
 	if err != nil || first.Operation != retry.Operation {
