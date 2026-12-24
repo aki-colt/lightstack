@@ -21,6 +21,7 @@ type backend interface {
 	Run(context.Context, wire.Command) (wire.Reply, error)
 }
 type screen struct {
+	switcher     *librarySwitcher
 	api          backend
 	remote       *client.Remote
 	instance     string
@@ -85,7 +86,7 @@ func (x *screen) view() {
 				p := x.page.Get()
 				if p != "login" && p != "loading" {
 					if x.remote != nil {
-						note(x.data.Account)
+						x.accountLabel()
 					} else {
 						note("本机资料库")
 					}
@@ -101,6 +102,8 @@ func (x *screen) view() {
 					switch x.page.Get() {
 					case "login":
 						x.login()
+					case "connections":
+						x.connections()
 					case "library":
 						x.library()
 					case "devices":
@@ -117,13 +120,14 @@ func (x *screen) view() {
 						x.player()
 					case "error":
 						button("重新连接", x.start)
+						x.connectionButton()
 					}
 				})
 				ui.Text(func() string { return x.notice.Get() }).Style(s.FontSize(14), s.TextColor(quiet))
 			})
 		})
 	})
-	x.context.After(time.Millisecond, x.start)
+	x.context.After(time.Millisecond, x.initialConnection)
 }
 
 // Keep all view transitions on the UI thread, including error handling.
@@ -181,7 +185,9 @@ func (x *screen) login() {
 	remember, deviceName := ui.NewSignal(false), ui.NewSignal("")
 	ui.Column().Style(s.MaxWidth(380), full, s.Gap(16), s.PaddingTop(45)).Children(func() {
 		heading("连接资料库")
-		note(strings.TrimSuffix(x.instance, "/api/v1/"))
+		if x.remote != nil {
+			note(strings.TrimSuffix(x.remote.Base, "/api/v1/"))
+		}
 		ui.TextInput(name).Label("账号").Placeholder("账号").Style(full)
 		ui.TextInput(key).Password(true).Label("访问密钥").Placeholder("访问密钥").Style(full)
 		ui.Checkbox(remember, "记住此设备 30 天")
@@ -207,6 +213,7 @@ func (x *screen) login() {
 			x.async(func() (wire.Reply, error) { return wire.Reply{}, x.remote.Login(context.Background(), v) }, x.signedIn)
 		})
 		button("使用已记住的设备", x.renew)
+		x.connectionButton()
 	})
 }
 func (x *screen) logout() {
@@ -406,6 +413,7 @@ func (x *screen) row(it wire.Item, edge *wire.Membership) {
 	})
 }
 func (x *screen) preferences() {
+	x.connectionButton()
 	if x.data.CanManageFolders {
 		button("扫描与存储", func() {
 			if !x.busy {

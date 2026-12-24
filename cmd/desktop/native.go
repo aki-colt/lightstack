@@ -66,68 +66,83 @@ func setup() *screen {
 		if len(trees) > 0 || len(providers) > 0 || len(targets) > 0 || *dir != "" || *profile != "" || *ext != "" {
 			log.Fatal("choose local or remote mode")
 		}
-		r, e := client.Connect(*remote)
-		if e != nil {
-			log.Fatal(e)
-		}
-		r.EnableDeviceStorage()
-		return &screen{api: r, remote: r, instance: r.Base}
+		return desktop(nil, *remote)
 	}
+	lib, err := openLocal(*dir, *profile, *ext, targets, trees, providers)
+	if err != nil {
+		log.Fatal(err)
+	}
+	return desktop(lib, "")
+}
+func openLocal(dir, profile, ext string, targets, trees, providers []string) (*screen, error) {
 	base, e := os.UserConfigDir()
 	if e != nil {
-		log.Fatal("no application directory")
+		return nil, errors.New("no application directory")
 	}
 	base = filepath.Join(base, "Lightstack", "local")
-	if *profile == "" {
+	if profile == "" {
 		if os.MkdirAll(base, 0700) != nil {
-			log.Fatal("cannot create profile")
+			return nil, errors.New("cannot create profile")
 		}
-		*profile = filepath.Join(base, "state.db")
+		profile = filepath.Join(base, "state.db")
 	}
-	if *dir == "" {
-		*dir = filepath.Join(base, "Media")
-		if os.MkdirAll(*dir, 0700) != nil {
-			log.Fatal("cannot create media directory")
+	if dir == "" {
+		dir = filepath.Join(base, "Media")
+		if os.MkdirAll(dir, 0700) != nil {
+			return nil, errors.New("cannot create media directory")
 		}
 	}
-	a, e := app.Open(context.Background(), *dir, "sqlite", *profile)
+	a, e := app.Open(context.Background(), dir, "sqlite", profile)
 	if errors.Is(e, paths.ErrPrivate) {
-		log.Fatal(paths.ErrPrivate)
+		return nil, paths.ErrPrivate
 	}
 	if e != nil {
-		log.Fatal("cannot open local library")
+		return nil, errors.New("cannot open local library")
 	}
-	if *profile == ":memory:" && len(targets)+len(trees) > 0 {
-		log.Fatal("uploads require persistent state")
+	success := false
+	defer func() {
+		if !success {
+			a.Close()
+		}
+	}()
+	if profile == ":memory:" && len(targets)+len(trees) > 0 {
+		return nil, errors.New("uploads require persistent state")
 	}
-	if len(targets) == 0 && *profile != ":memory:" {
+	if len(targets) == 0 && profile != ":memory:" {
 		targets = []string{"本机资料库=."}
 	}
 	if a.ConfigureImports(targets, []string{"本机"}) != nil {
-		log.Fatal("invalid -upload-to directory")
+		return nil, errors.New("invalid -upload-to directory")
 	}
-	if err := a.ConfigureFolders(context.Background(), trees, []string{"本机"}, *ext); err != nil {
-		log.Fatal("check -scan-tree")
+	if err := a.ConfigureFolders(context.Background(), trees, []string{"本机"}, ext); err != nil {
+		return nil, errors.New("check -scan-tree")
 	}
 	if len(providers) > 0 && a.ConfigureSources(providers, sources.New()) != nil {
-		log.Fatal("unknown or duplicate source")
+		return nil, errors.New("unknown or duplicate source")
 	}
-	if *ext != "" {
-		go a.Extensions.Watch(context.Background(), *ext, time.Second, func(error) { log.Print("extension update rejected") })
+	watch, stop := context.WithCancel(context.Background())
+	defer func() {
+		if !success {
+			stop()
+		}
+	}()
+	if ext != "" {
+		go a.Extensions.Watch(watch, ext, time.Second, func(error) { log.Print("extension update rejected") })
 	}
-	identity, err := paths.State(*dir, *profile)
+	identity, err := paths.State(dir, profile)
 	if err != nil {
-		log.Fatal("invalid local profile")
+		return nil, errors.New("invalid local profile")
 	}
-	root, err := filepath.Abs(*dir)
+	root, err := filepath.Abs(dir)
 	if err != nil {
-		log.Fatal("invalid local media directory")
+		return nil, errors.New("invalid local media directory")
 	}
 	root, err = filepath.EvalSymlinks(root)
 	if err != nil {
-		log.Fatal("unavailable local media directory")
+		return nil, errors.New("unavailable local media directory")
 	}
-	return &screen{api: local{a, rand.Text()}, instance: identity + "\x00" + root, close: func() { a.Close() }}
+	success = true
+	return &screen{api: local{a, rand.Text()}, instance: identity + "\x00" + root, close: func() { stop(); a.Close() }}, nil
 }
 
 // The platform decoder consumes a short-lived URL for exactly one version.
@@ -138,10 +153,11 @@ func (s *screen) movie(id string) (*ui.VideoPlayer, func(), error) {
 		return nil, nil, e
 	}
 	address := l.Addr().String()
-	path := "/" + rand.Text() + ".mp4"
+	remote, api := s.remote, s.api
+	path := "/" + rand.Text()
 	view := ""
-	if s.remote != nil {
-		view = s.remote.ViewID()
+	if remote != nil {
+		view = remote.ViewID()
 	}
 	srv := &http.Server{ReadHeaderTimeout: 4 * time.Second, IdleTimeout: 30 * time.Second}
 	srv.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -149,15 +165,15 @@ func (s *screen) movie(id string) (*ui.VideoPlayer, func(), error) {
 			w.WriteHeader(404)
 			return
 		}
-		if s.remote == nil {
-			transport.Stream(s.api.(local).App, id, w, r)
+		if remote == nil {
+			transport.Stream(api.(local).App, id, w, r)
 			return
 		}
-		if view == "" || s.remote.ViewID() != view {
+		if view == "" || remote.ViewID() != view {
 			w.WriteHeader(401)
 			return
 		}
-		req, err := http.NewRequestWithContext(r.Context(), r.Method, s.remote.Base+"stream/"+id+"?view="+view, nil)
+		req, err := http.NewRequestWithContext(r.Context(), r.Method, remote.Base+"stream/"+id+"?view="+view, nil)
 		if err != nil {
 			w.WriteHeader(502)
 			return
@@ -165,7 +181,7 @@ func (s *screen) movie(id string) (*ui.VideoPlayer, func(), error) {
 		if v := r.Header.Get("Range"); v != "" {
 			req.Header.Set("Range", v)
 		}
-		res, err := s.remote.HTTP.Do(req)
+		res, err := remote.HTTP.Do(req)
 		if err != nil {
 			w.WriteHeader(502)
 			return

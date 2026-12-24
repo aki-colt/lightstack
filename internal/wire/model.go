@@ -3,6 +3,13 @@ package wire
 
 import "github.com/aki-colt/lightstack/internal/extensions/settings"
 
+const Protocol = 1
+
+type ServerIdentity struct {
+	Product, ID string
+	Protocol    int
+}
+
 type Upload struct {
 	FolderRevision                                              string `json:",omitempty"`
 	Operation, Destination, Title, Author, Alias, Tags, Summary string

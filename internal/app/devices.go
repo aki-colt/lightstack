@@ -15,6 +15,9 @@ type DeviceRegistry struct {
 func (a *App) DeviceRegistry(mount string) DeviceRegistry {
 	return DeviceRegistry{app: a, scope: a.principal("devices\x00" + mount)}
 }
+func (r DeviceRegistry) Instance(ctx context.Context) (string, error) {
+	return r.app.db.InstanceID(ctx, r.scope)
+}
 func (r DeviceRegistry) Account(user string) string { return r.app.principal(user) }
 func (r DeviceRegistry) Issue(ctx context.Context, d store.Device) error {
 	return r.app.db.IssueDevice(ctx, r.scope, d)

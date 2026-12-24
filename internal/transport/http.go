@@ -58,8 +58,15 @@ func Mount(raw string, a *app.App, web string, accounts map[string]string) (http
 		name += fmt.Sprintf("_%.16x", sha256.Sum256([]byte(scope)))
 	}
 	h := &api{scope: scope, name: name, a: a, accounts: accounts, sessions: map[string]session{}}
+	var instance string
 	if a != nil {
 		h.registry = a.DeviceRegistry(scope)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		instance, err = h.registry.Instance(ctx)
+		if err != nil {
+			return nil, err
+		}
 	}
 	mux := http.NewServeMux()
 	for _, name := range []string{"index.html", "app.wasm", "wasm_exec.js", "THIRD-PARTY.txt"} {
@@ -72,6 +79,11 @@ func Mount(raw string, a *app.App, web string, accounts map[string]string) (http
 				w.Header().Set("Content-Type", "application/wasm")
 			}
 			http.ServeFile(w, r, filepath.Join(web, name))
+		})
+	}
+	if instance != "" {
+		mux.HandleFunc("GET /api/v1/identity", func(w http.ResponseWriter, r *http.Request) {
+			respond(w, wire.ServerIdentity{Product: "Lightstack", Protocol: wire.Protocol, ID: instance})
 		})
 	}
 	mux.HandleFunc("POST /api/v1/login", h.login)
@@ -87,6 +99,10 @@ func Mount(raw string, a *app.App, web string, accounts map[string]string) (http
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+		if pin := r.Header.Get("X-Lightstack-Instance"); pin != "" && pin != instance {
+			w.WriteHeader(412)
+			return
+		}
 		if r.Method == "POST" && r.Header.Get("X-Lightstack") != "1" {
 			w.WriteHeader(403)
 			return

@@ -127,6 +127,9 @@ func (r *Remote) post(ctx context.Context, path string, v any, current *identity
 		req.Header.Set("js.fetch:mode", "same-origin")
 	}
 	resp, err := r.HTTP.Do(req)
+	if errors.Is(err, ErrInstance) {
+		return out, ErrInstance
+	}
 	if err != nil {
 		return out, errors.New("连接中断，请检查服务器")
 	}

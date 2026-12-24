@@ -10,6 +10,16 @@ import (
 func testDevices(t *testing.T, first, second *Store) {
 	t.Helper()
 	ctx, scope := t.Context(), rand.Text()
+	id, err := first.InstanceID(ctx, scope)
+	if err != nil || len(id) != 26 {
+		t.Fatal("instance identity", err)
+	}
+	if got, e := second.InstanceID(ctx, scope); e != nil || got != id {
+		t.Fatal("unstable instance identity", e)
+	}
+	if got, e := second.InstanceID(ctx, scope+"x"); e != nil || got == id {
+		t.Fatal("shared mount identity", e)
+	}
 	d := Device{ID: rand.Text(), User: rand.Text(), Name: "书房 🖥", Digest: rand.Text(), ViewDigest: rand.Text(), CreatedAt: 100, LastUsedAt: 100, ExpiresAt: 200}
 	if err := first.IssueDevice(ctx, scope, d); err != nil {
 		t.Fatal(err)
