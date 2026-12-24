@@ -66,6 +66,8 @@ Place the [example palette](internal/extensions/theme.json) in the server or loc
 
 ## Discover public domain artwork
 
+Choose **本页筛选和排序** to order the current source page by title or year. When the source supplies subject labels, select an exact tag or inspect them in **详情**. Filters reset on a source or page change and issue no network requests. There is no view-count sort for catalogs without this data.
+
 Append `-source artic` to the server or standalone desktop command. Enable the Art Institute of Chicago in **设置 → 搜索来源**. Search for a work or artist such as `Water Lilies Claude Monet` in **发现**. Choose **详情 → 预览图片**. Search and preview leave the library unchanged. With upload rights, choose a destination and an optional private collection, then click **下载入库**. All library users can see imported works.
 
 Only results marked public domain by the [museum API](https://api.artic.edu/docs/) with a valid image ID are shown. The operator retrieves an 843-pixel-wide JPEG from the official IIIF service. Search again if the account's five-minute result expires or changes. **下载任务** shows your queue. Use **取消下载** for unfinished jobs, **重试** after cancellation or failure, or **清除记录** to remove a finished record without deleting the file. Check the queue before submitting a second request. Each library runs one job at a time with up to 32 records per account and 256 total. Signing out cancels pending work from that login. Restarting the process discards the queue and keeps committed imports.

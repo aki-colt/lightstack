@@ -4,4 +4,4 @@
 
 ## 2. Desktop
 - [ ] 2.1 Switch through the actual window and isolate late results and settings
-- [ ] 2.2 Verify local fallback, browser regressions, packages and headless server
+- [x] 2.2 Verify local fallback, browser regressions, packages and headless server

@@ -169,14 +169,15 @@ func (x *screen) discovery(settings func()) {
 		})
 		if len(row.Hits) == 0 {
 			note("此来源没有匹配的结果。")
+			return
 		}
-		for i, hit := range row.Hits {
+		catalogRows(row.Hits, func(i int, hit wire.Hit) {
 			x.discoveryHit(hit, func() {
 				if c, ok := current.artwork(i); ok && enabled {
 					x.artworkActions(c, hit.Title, downloads)
 				}
 			})
-		}
+		})
 	})
 }
 
@@ -220,6 +221,9 @@ func (x *screen) discoveryHit(hit wire.Hit, actions func()) {
 		ui.Dynamic(func() {
 			if !expanded.Get() {
 				return
+			}
+			if hit.Tags != "" {
+				note("标签  " + hit.Tags)
 			}
 			if hit.Publisher != "" {
 				note("出版方  " + hit.Publisher)

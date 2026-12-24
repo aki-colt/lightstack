@@ -81,24 +81,9 @@ func (f libraryControls) fields(items []wire.Item) {
 		if !f.expanded.Get() {
 			return
 		}
-		tags := libraryTags(items)
-		choices := func() []string {
-			q := strings.ToLower(strings.TrimSpace(f.tag.Get()))
-			var out []string
-			for _, t := range tags {
-				if q == "" || strings.Contains(strings.ToLower(t), q) {
-					out = append(out, t)
-					if len(out) == 20 {
-						break
-					}
-				}
-			}
-			return out
-		}
 		line(func() {
 			ui.SelectNamed(f.kind, []string{"", "video", "image", "comic", "book"}, kindLabel).Label("媒体类型").Style(s.Width(134))
-			ui.SelectNamed(f.order, []string{"", "title", "-title", "year", "-year"}, orderLabel).Label("排序方式").Style(s.Width(134))
-			ui.Autocomplete(f.tag, choices, ui.AutocompleteOptions{OpenOnClick: true}).Label("精确标签").Placeholder("选择或输入完整标签").Style(s.Grow(1), s.MinWidth(164))
+			f.sortAndTags(libraryTags(items), "精确标签")
 		})
 	})
 }
@@ -159,4 +144,24 @@ func (x *screen) libraryResults(controls libraryControls) {
 			}
 		})
 	})
+}
+
+func (f libraryControls) sortAndTags(tags []string, label string) {
+	choices := func() []string {
+		q := strings.ToLower(strings.TrimSpace(f.tag.Get()))
+		var out []string
+		for _, t := range tags {
+			if q == "" || strings.Contains(strings.ToLower(t), q) {
+				out = append(out, t)
+				if len(out) == 20 {
+					break
+				}
+			}
+		}
+		return out
+	}
+	ui.SelectNamed(f.order, []string{"", "title", "-title", "year", "-year"}, orderLabel).Label("排序方式").Style(s.Width(134))
+	if len(tags) > 0 {
+		ui.Autocomplete(f.tag, choices, ui.AutocompleteOptions{OpenOnClick: true}).Label(label).Placeholder("选择或输入完整标签").Style(s.Grow(1), s.MinWidth(164))
+	}
 }
