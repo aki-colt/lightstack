@@ -29,6 +29,12 @@ type book map[string]*zip.File
 
 // Read returns normalized UTF-8 prose in linear spine order, or no text on failure.
 func Read(r io.ReaderAt, size int64) (string, error) {
+	return ReadChapters(r, size, nil)
+}
+
+// ReadChapters also reports linear chapter boundaries for offline migration.
+// The callback must not retain the raw archive data.
+func ReadChapters(r io.ReaderAt, size int64, visit func(string, []byte, int, string)) (string, error) {
 	b, err := open(r, size)
 	if err != nil {
 		return "", errBook
@@ -50,10 +56,18 @@ func Read(r io.ReaderAt, size int64) (string, error) {
 		return "", errBook
 	}
 	var out prose
+	offset := 0
 	for _, name := range chapters {
+		start := out.text.Len()
 		data, err := b.read(name, maxChapter)
 		if err != nil || out.chapter(data) != nil {
 			return "", errBook
+		}
+		if visit != nil && start < out.text.Len() {
+			chunk := out.text.String()[start:]
+			text := strings.TrimLeft(chunk, "\n")
+			visit(name, data, offset+len(chunk)-len(text), text)
+			offset += utf8.RuneCountInString(chunk)
 		}
 	}
 	if out.text.Len() == 0 {
