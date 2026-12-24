@@ -270,6 +270,9 @@ func (a *App) library(ctx context.Context, user, account string) (r wire.Reply, 
 	}
 	r.Items = a.Media.Snapshot()
 	boundMetadata(r.Items)
+	if err := a.resumePositions(ctx, user, r.Items); err != nil {
+		return r, err
+	}
 	rows, links, err := a.db.Collection(ctx, user)
 	if err != nil {
 		return r, err
@@ -289,6 +292,24 @@ func (a *App) library(ctx context.Context, user, account string) (r wire.Reply, 
 		})
 	}
 	return r, nil
+}
+
+// Only decorate the per-request projection. Never share positions via Media.
+func (a *App) resumePositions(ctx context.Context, user string, items []wire.Item) error {
+	index := make(map[string]int, len(items))
+	for i := range items {
+		if items[i].Kind != "image" {
+			index[items[i].ID] = i
+		}
+	}
+	if len(index) == 0 {
+		return nil
+	}
+	return a.db.VisitPositions(ctx, user, func(id string, pos int64) {
+		if i, ok := index[id]; ok && validProgress(items[i], pos) {
+			items[i].Resume = pos
+		}
+	})
 }
 
 // Confirmations are short-lived and scoped to the current session and activation.

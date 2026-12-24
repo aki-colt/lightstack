@@ -74,6 +74,13 @@ func TestContract(t *testing.T) {
 					t.Fatalf("cross-scope progress: %v %v", got, err)
 				}
 			}
+			visible := map[string]int64{}
+			if err := s.VisitPositions(ctx, user, func(id string, at int64) { visible[id] = at }); err != nil || visible[item] != 6000 {
+				t.Fatal("missing confirmed rewind", visible, err)
+			}
+			if err := s.VisitPositions(ctx, user+"x", func(id string, at int64) { t.Fatal("foreign progress", id) }); err != nil {
+				t.Fatal(err)
+			}
 			a, err := s.Add(ctx, user, "周末🎞", item)
 			if err != nil || a.ID == "" {
 				t.Fatal(a, err)

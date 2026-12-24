@@ -45,6 +45,7 @@ type Command struct {
 }
 type Membership struct{ ID, Folder, Item string }
 type Item struct {
+	Resume          int64  `json:",omitempty"`
 	ExternalURL     string `json:",omitempty"`
 	Deferred        bool   `json:",omitempty"`
 	ID, Title, Kind string

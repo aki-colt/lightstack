@@ -28,6 +28,31 @@ func (s *Store) Read(ctx context.Context, user, item string) (Progress, error) {
 	return p, err
 }
 
+// VisitPositions streams one account's saved offsets without claiming a writer.
+// The visitor runs during the read and must not issue other database calls.
+func (s *Store) VisitPositions(ctx context.Context, user string, visit func(string, int64)) error {
+	if validate(user) != nil || visit == nil {
+		return ErrInvalid
+	}
+	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+	defer cancel()
+	const query = "SELECT item_id,location_value FROM ls_progress WHERE account_id=? AND location_value>0"
+	rows, err := s.db.QueryContext(ctx, s.bind(query), user)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var pos int64
+		if err := rows.Scan(&id, &pos); err != nil {
+			return err
+		}
+		visit(id, pos)
+	}
+	return rows.Err()
+}
+
 func (s *Store) Claim(ctx context.Context, user, item string) (Progress, error) {
 	return s.claim(ctx, user, item, nil)
 }
