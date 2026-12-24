@@ -67,7 +67,21 @@ Select **记住此设备 30 天** on a private device and optionally give it a n
 - **设置 → 管理登录设备** lists this account's remembered devices. Select **撤销** and confirm to stop a device's session and future renewals. Signing out online also revokes this device. If offline, confirm revocation on a connected device. The browser cannot clear HttpOnly cookies while disconnected.
 - Windows uses Credential Manager for the most recent remembered login per server address and mount. Browsers rely on HttpOnly cookies. Other native systems and Windows without the vault use memory only. Use one server process per profile, a stable account key and a persistent database. Use TLS through to the backend for remote device operations. Only loopback permits HTTP. Use a dedicated hostname since browser cookies span ports.
 
-## Preview a legacy copy
+## Scan and storage folders
+
+Use repeatable `-scan-tree name=directory` grants on a local desktop or server. Also grant a server account permission to manage folders. With the example account configured above, run
+
+```powershell
+.\server.exe -media .\Media -state .\service.db -scan-tree Archive=D:\Archive -folder-manager viewer -uploader viewer
+```
+
+Open Settings → Scan and storage → Add scan folder. Browse the logical root, enter a mount and choose the current directory. Select up to 32 non-overlapping folders. Optionally enable uploads to a folder for authorized uploaders without a separate `-upload-to` flag. All library accounts can read indexed media. Only grant dedicated media trees, separate from the primary library, state, keys and extensions.
+
+The primary `-media` folder anchors the profile. Change additional selections, stop accepting uploads or remove a folder to hide its media. Files, bookmarks, memberships and progress remain intact. Adding the same folder restores them. Restart checks directory identity and never redirects writes to a missing or substituted folder. Restart after remounting an entire drive. Explicitly remove and add a replacement drive. Avoid swapping disks during scans.
+
+## One-time transfer utilities
+
+These tools are for private transfers of existing data. New installations can skip this section.
 
 Use the offline commands below on private, isolated copies only. Never run either installation against the other's writable directories. The inventory, snapshot and media must correspond to the same frozen revision. Keep both JSON files outside the media tree. Do not copy provider credentials or sessions.
 
@@ -102,7 +116,7 @@ Choose **添加书签** in the reader or player. The editor captures the current
 
 - Text EPUB uses unencrypted linear UTF-8 XHTML in spine order. Maximum archive and declared expanded size are 64 MiB each, with up to 2,048 entries and 8 MiB of text. Complex styling, embedded audio and fixed layouts are unsupported.
 - CBZ displays JPEG or PNG pages in natural file order. Supported archives are ordinary single-volume ZIP files up to 512 MiB with at most 4,096 entries and a 512 KiB central directory. Each page is limited to 8 MiB and 12 megapixels with neither dimension above 8,192 pixels.
-- This build upgrades a portable preview database to schema 9. Take a consistent snapshot first. Creation receipts keep only identifiers after deletion to reject delayed retries.
+- This build upgrades a portable preview database to schema 10. Take a consistent snapshot first. Creation receipts keep only identifiers after deletion to reject delayed retries.
 
 ## Library and storage
 
