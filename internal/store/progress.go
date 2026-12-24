@@ -29,6 +29,15 @@ func (s *Store) Read(ctx context.Context, user, item string) (Progress, error) {
 }
 
 func (s *Store) Claim(ctx context.Context, user, item string) (Progress, error) {
+	return s.claim(ctx, user, item, nil)
+}
+
+// ClaimAt rolls back the takeover if a page changed while it was loading.
+func (s *Store) ClaimAt(ctx context.Context, user, item string, expected int64) (Progress, error) {
+	return s.claim(ctx, user, item, &expected)
+}
+
+func (s *Store) claim(ctx context.Context, user, item string, expected *int64) (Progress, error) {
 	if err := validate(user, item); err != nil {
 		return Progress{}, err
 	}
@@ -45,7 +54,13 @@ func (s *Store) Claim(ctx context.Context, user, item string) (Progress, error) 
 		if _, err := tx.ExecContext(ctx, s.bind(stmt), user, item); err != nil {
 			return err
 		}
-		return tx.QueryRowContext(ctx, s.bind(readProgress), user, item).Scan(&p.Epoch, &p.Seq, &p.Position)
+		if err := tx.QueryRowContext(ctx, s.bind(readProgress), user, item).Scan(&p.Epoch, &p.Seq, &p.Position); err != nil {
+			return err
+		}
+		if expected != nil && p.Position != *expected {
+			return ErrConflict
+		}
+		return nil
 	})
 	if err != nil {
 		return Progress{}, err

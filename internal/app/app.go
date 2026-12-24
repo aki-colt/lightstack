@@ -124,14 +124,18 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	case "bookmarks", "bookmark.put", "bookmark.resolve", "bookmark.delete":
 		return a.bookmarks(ctx, user, item, c)
 	case "claim":
-		// Read and validate before taking over another client's writer.
-		// Only the atomic claim knows the most recently confirmed position.
-		prepared, err := a.Media.Prepare(item.ID)
+		// A broken page must not displace a working reader. The transaction
+		// rechecks the prepared position after media I/O.
+		previous, err := a.db.Read(ctx, user, c.Item)
+		if err != nil {
+			return r, err
+		}
+		r.Detail, err = a.Media.Detail(item.ID, previous.Position)
 		if err != nil {
 			return r, err
 		}
 		a.claimMu.Lock()
-		p, err := a.db.Claim(ctx, user, c.Item)
+		p, err := a.db.ClaimAt(ctx, user, c.Item, previous.Position)
 		if err == nil {
 			a.writers[key] = activeClaim{peer, p.Epoch}
 		}
@@ -140,9 +144,9 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 			return r, err
 		}
 		r.Epoch, r.Position = p.Epoch, p.Position
-		r.Detail, e = prepared.Detail(p.Position)
+
 	case "page":
-		if item.Kind != "book" || c.Position < 0 || c.Position >= item.Pages {
+		if item.Kind == "video" || c.Position < 0 || c.Position >= item.Pages {
 			return r, store.ErrInvalid
 		}
 		r.Detail, e = a.Media.Detail(item.ID, c.Position)
@@ -154,7 +158,7 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 		if claim.session != peer || claim.epoch != c.Epoch {
 			return r, store.ErrConflict
 		}
-		if c.Position < 0 || item.Kind == "book" && c.Position >= item.Pages || item.Kind == "video" && c.Position > 7*24*3600*1000 {
+		if c.Position < 0 || item.Kind != "video" && c.Position >= item.Pages || item.Kind == "video" && c.Position > 7*24*3600*1000 {
 			return r, store.ErrInvalid
 		}
 		_, e = a.db.Save(ctx, user, item.ID, c.Epoch, c.Seq, c.Position)

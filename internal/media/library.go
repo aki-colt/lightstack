@@ -13,6 +13,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/aki-colt/lightstack/internal/media/epub"
 	"github.com/aki-colt/lightstack/internal/metadata"
 	"github.com/aki-colt/lightstack/internal/paths"
 	"github.com/aki-colt/lightstack/internal/wire"
@@ -60,7 +61,7 @@ func Open(dir string, private ...os.FileInfo) (*Library, error) {
 			return nil
 		}
 		ext := strings.ToLower(filepath.Ext(path))
-		if ext != ".mp4" && ext != ".txt" && ext != ".cbz" {
+		if ext != ".mp4" && ext != ".txt" && ext != ".cbz" && ext != ".epub" {
 			return nil
 		}
 		return l.index(filepath.FromSlash(path), ext)
@@ -95,12 +96,19 @@ func (l *Library) index(name, ext string) error {
 	if !info.Mode().IsRegular() || info.Size() == 0 {
 		return nil
 	}
-	if ext == ".txt" && info.Size() > maxText || ext == ".cbz" && info.Size() > maxComic {
+	if ext == ".txt" && info.Size() > maxText || ext == ".cbz" && info.Size() > maxComic || ext == ".epub" && info.Size() > epub.MaxArchiveSize {
 		return nil
 	}
 	changed := changeTime(f, info)
 	h := sha256.New()
 	var pages int64
+	if ext == ".epub" {
+		text, e := epub.Read(f, info.Size())
+		if e != nil {
+			return nil
+		}
+		pages = int64((utf8.RuneCountInString(text) + pageRunes - 1) / pageRunes)
+	}
 	if ext == ".cbz" {
 		members, err := comicFiles(f, info.Size())
 		if err != nil {
@@ -128,7 +136,7 @@ func (l *Library) index(name, ext string) error {
 	if item.Title == "" {
 		item.Title = strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
 	}
-	if ext == ".txt" {
+	if ext == ".epub" || ext == ".txt" {
 		item.Kind = "book"
 	} else if ext == ".cbz" {
 		item.Kind = "comic"
@@ -202,48 +210,38 @@ func (l *Library) Detail(id string, page int64) (Detail, error) {
 	if x, ok := l.files[id]; ok && x.item.Kind == "comic" {
 		return l.comicPage(x, page)
 	}
-	p, e := l.Prepare(id)
+	f, e := l.File(id)
 	if e != nil {
 		return Detail{}, e
 	}
-	return p.Detail(page)
-}
-
-// Prepared holds a validated snapshot until the owner assigns a writer.
-type Prepared struct {
-	text   []rune
-	tracks Detail
-}
-
-func (l *Library) Prepare(id string) (Prepared, error) {
-	f, e := l.File(id)
-	if e != nil {
-		return Prepared{}, e
-	}
 	defer f.Close()
 	x := l.files[id]
+	if strings.EqualFold(filepath.Ext(x.name), ".epub") {
+		text, err := epub.Read(f, x.info.Size())
+		if err != nil {
+			return Detail{}, err
+		}
+		return textPage([]rune(text), page)
+	}
 	if x.item.Kind == "book" {
 		data, e := io.ReadAll(io.LimitReader(f, maxText+1))
 		if e != nil {
-			return Prepared{}, e
+			return Detail{}, e
 		}
 		if fmt.Sprintf("%x", sha256.Sum256(data)) != x.digest {
-			return Prepared{}, fs.ErrInvalid
+			return Detail{}, fs.ErrInvalid
 		}
-		return Prepared{text: []rune(string(data))}, nil
+		return textPage([]rune(string(data)), page)
 	}
 	vtt := strings.TrimSuffix(x.name, filepath.Ext(x.name)) + ".vtt"
-	return Prepared{tracks: Detail{Comments: comments(l.aux(x.name+".danmaku.json"), x.digest), Captions: captions(l.aux(vtt))}}, nil
+	return Detail{Comments: comments(l.aux(x.name+".danmaku.json"), x.digest), Captions: captions(l.aux(vtt))}, nil
 }
 
-func (p Prepared) Detail(page int64) (Detail, error) {
-	if p.text == nil {
-		return p.tracks, nil
-	}
-	size := int64(len(p.text))
+func textPage(text []rune, page int64) (Detail, error) {
+	size := int64(len(text))
 	if page < 0 || page >= (size+pageRunes-1)/pageRunes {
 		return Detail{}, fs.ErrInvalid
 	}
 	start := page * pageRunes
-	return Detail{Text: string(p.text[start:min(size, start+pageRunes)])}, nil
+	return Detail{Text: string(text[start:min(size, start+pageRunes)])}, nil
 }
