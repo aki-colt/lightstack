@@ -71,6 +71,7 @@ func Mount(raw string, a *app.App, web string, accounts map[string]string) (http
 	mux.HandleFunc("POST /api/v1/login", h.login)
 	mux.HandleFunc("POST /api/v1/logout", h.authorized)
 	mux.HandleFunc("POST /api/v1/action", h.authorized)
+	mux.HandleFunc("POST /api/v1/upload", h.authorized)
 	mux.HandleFunc("GET /api/v1/stream/{id}", h.authorized)
 	inner := http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "private, no-store")
@@ -183,6 +184,14 @@ func (h *api) authorized(w http.ResponseWriter, r *http.Request) {
 	}
 	if id := r.PathValue("id"); id != "" {
 		serveStream(h.a, id, w, r, s.ctx)
+		return
+	}
+	if r.URL.Path == "/api/v1/upload" {
+		if view == "" {
+			w.WriteHeader(401)
+			return
+		}
+		h.upload(s, w, r)
 		return
 	}
 	var cmd wire.Command

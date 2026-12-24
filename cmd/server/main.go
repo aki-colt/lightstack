@@ -24,7 +24,10 @@ func main() {
 	if len(os.Args) == 2 && os.Args[1] == "-extension-worker" {
 		os.Exit(extensions.Worker(os.Stdin, os.Stdout))
 	}
-	dir := flag.String("media", "", "read-only media directory")
+	var targets, users []string
+	flag.Func("upload-to", "repeatable label=existing/relative/directory", func(v string) error { targets = append(targets, v); return nil })
+	flag.Func("uploader", "repeatable account allowed to upload", func(v string) error { users = append(users, v); return nil })
+	dir := flag.String("media", "", "media directory")
 	base := flag.String("base-path", "/", "public mount path, preserved by any reverse proxy")
 	bind := flag.String("listen", "127.0.0.1:8174", "listen address")
 	driver := flag.String("db", "sqlite", "sqlite, postgres or mariadb")
@@ -68,6 +71,14 @@ func main() {
 			private = append(private, *name)
 		}
 	}
+	for _, u := range users {
+		if _, ok := accounts[u]; !ok {
+			log.Fatal("unknown uploader")
+		}
+	}
+	if (len(users) == 0) != (len(targets) == 0) || len(targets) > 0 && *driver == "sqlite" && dsn == ":memory:" {
+		log.Fatal("uploads require persistent state, a target and an uploader")
+	}
 	ctx := context.Background()
 	a, err := app.Open(ctx, *dir, *driver, dsn, private...)
 	if errors.Is(err, paths.ErrPrivate) {
@@ -77,6 +88,9 @@ func main() {
 		log.Fatal("cannot open library or configured database")
 	}
 	defer a.Close()
+	if a.ConfigureImports(targets, users) != nil {
+		log.Fatal("check -uploader and -upload-to")
+	}
 	if *ext != "" {
 		go func() {
 			if a.Extensions.Watch(ctx, *ext, time.Second, func(error) { log.Print("extension update rejected") }) != nil {
