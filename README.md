@@ -4,7 +4,7 @@
 
 Lightstack is a personal media library. Play a video, read a book and keep your place across devices. A single MyGo interface runs in native windows and in the browser. The Go server works without a desktop environment.
 
-**Developer preview.** This first increment covers MP4, UTF-8 TXT, collections and progress. The interface is currently in Chinese. Use a separate test directory and a fresh database. The previous application remains the reference for features awaiting migration. This build cannot import its database or replace its installation.
+**Developer preview.** This build supports MP4, UTF-8 TXT, text EPUB, CBZ, named bookmarks, collections and progress. The interface is currently in Chinese. Use a separate test directory and a fresh database. The previous application remains the reference for features awaiting migration. This build cannot import its database or replace its installation.
 
 ## Build
 
@@ -49,6 +49,14 @@ Open [the Web client](http://127.0.0.1:8174/) or run `.\desktop.exe -server http
 The default listener is loopback only. For a trusted private network, supply `-listen host:port -cert certificate.pem -key private.pem` and connect over HTTPS with a trusted certificate. Keep keys, state and operator files outside the media tree. Do not expose this preview to the public Internet.
 
 For a path such as `/apps/library/`, start the server with `-base-path /apps/library/`. Open [the mounted client](http://127.0.0.1:8174/apps/library/) or pass the same URL with `desktop -server`. A reverse proxy must preserve the prefix and original host. Use TLS to the backend or configure the trusted proxy to set Secure on the session cookie. Use a dedicated origin if neighboring applications are untrusted. A cookie path does not isolate scripts on the same origin.
+
+## Reading and bookmarks
+
+Choose **添加书签** in the reader or player. The editor captures the current page or pauses at the current video time. Choose **书签** to jump, edit the annotation or confirm deletion. Editing preserves the location. Marks are scoped to one account and edition, independently of automatic resume. You can save 200 per work, with 80 characters for a name and 500 for a description. Named video locations require a readable MP4 movie duration.
+
+- Text EPUB uses unencrypted linear UTF-8 XHTML in spine order. Maximum archive and declared expanded size are 64 MiB each, with up to 2,048 entries and 8 MiB of text. Complex styling, embedded audio and fixed layouts are unsupported.
+- CBZ displays JPEG or PNG pages in natural file order. Supported archives are ordinary single-volume ZIP files up to 512 MiB with at most 4,096 entries and a 512 KiB central directory. Each page is limited to 8 MiB and 12 megapixels with neither dimension above 8,192 pixels.
+- This build upgrades a portable preview database to schema 5. Take a consistent snapshot first. Creation receipts keep only identifiers after deletion to reject delayed retries. The old React application's data format still requires a separate import.
 
 ## Library and storage
 
