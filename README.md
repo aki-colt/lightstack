@@ -50,9 +50,15 @@ The default listener is loopback only. For a trusted private network, supply `-l
 
 For a path such as `/apps/library/`, start the server with `-base-path /apps/library/`. Open [the mounted client](http://127.0.0.1:8174/apps/library/) or pass the same URL with `desktop -server`. A reverse proxy must preserve the prefix and original host. Use TLS to the backend or configure the trusted proxy to set Secure on the session cookie. Use a dedicated origin if neighboring applications are untrusted. A cookie path does not isolate scripts on the same origin.
 
+## Filter the library
+
+Search across titles, aliases, authors and tags. Open **筛选和排序** for media types, complete tags and ascending or descending title or year order. Each page renders up to 24 results. Filters use the loaded library and leave collections unchanged. The client warns if some fields are unavailable because metadata is deferred.
+
 ## Appearance
 
 Choose system, light or dark under **设置 → 当前设备的外观**. The device saves appearance independently from density by account and instance. Captions and timed comments keep white text on a dark backing.
+
+Place the [example palette](internal/extensions/theme.json) in the server or local desktop `-extensions` directory. Refresh and choose **使用资料库配色** in settings. See the [extension guide](internal/extensions/README.md) for supported fields, hot updates and rollback.
 
 ## Discover public domain artwork
 

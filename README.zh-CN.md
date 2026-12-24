@@ -50,9 +50,15 @@ try {
 
 在二级路径运行时，可给服务加上 `-base-path /apps/library/`，打开[子路径客户端](http://127.0.0.1:8174/apps/library/)，或用 `desktop -server` 连接同一地址。反向代理需保留路径前缀和原始主机名。请使用 TLS 回源，或由可信代理强制为会话 Cookie 添加 Secure 标记。Cookie 路径无法隔离同源脚本，若其他应用不受信任，请分配独立域名。
 
+## 筛选资源库
+
+输入关键词可同时匹配标题、别名、作者和标签。展开「筛选和排序」可组合媒体类型、完整标签、标题或年份升降序。每页显示 24 项。筛选仅作用于已加载的资源库，不改变收藏夹。大型库中部分详细资料可能延迟载入，界面会提示搜索范围受限。
+
 ## 外观
 
 在「设置 → 当前设备的外观」选择跟随系统、浅色或深色。选择和列表密度分别保存在本机或当前浏览器，按账号和资料库隔离。视频上的字幕和弹幕保持白字深底。
+
+本机或服务端可指定 `-extensions` 目录，放入[示例配色](internal/extensions/theme.json)，刷新后在设置里点击「使用资料库配色」。管理员可升版本更新，或通过 `rollback` 文件恢复内置配色。[扩展说明](internal/extensions/README.md)列出了可用字段和限制。
 
 ## 发现公版图像
 
@@ -68,7 +74,7 @@ try {
 2. 打开「发现」，输入书名、文章标题或关键词。默认勾选所有已启用的来源，取消勾选即可缩小本次搜索范围。切换来源不会重复搜索。翻页和手动重试只请求当前来源。
 3. 点「详情」查看出版信息。有可核验的原始地址时会显示「打开原站详情」。原站可能继续跳转到出版社。两个来源均只提供元数据，不提供文件下载。
 
-检索时关键词会发送到选定的 [Open Library 搜索接口](https://openlibrary.org/dev/docs/api/search) 或 [Crossref REST API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)。每个来源一次只处理一个请求，每秒最多发起一次，HTTPS 直连，8 秒超时，不自动重试。每页最多 10 项，最多 10 页。成功结果按账号在内存缓存最多 5 分钟。内置的Lua 适配器无法访问文件、直接联网或调用界面。
+检索时关键词会发送到选定的 [Open Library 搜索接口](https://openlibrary.org/dev/docs/api/search) 或 [Crossref REST API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)。每个来源一次只处理一个请求，每秒最多发起一次，HTTPS 直连，8 秒超时，不自动重试。每页最多 10 项，最多 10 页。成功结果按账号在内存缓存最多 5 分钟。内置的 Lua 适配器无法访问文件、直接联网或调用界面。
 
 ## 记住设备
 

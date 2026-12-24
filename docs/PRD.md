@@ -18,4 +18,7 @@ The existing React application remains the production reference until parity tes
 12. Upload a still GIF, a still WebP and a mixed comic. Check page order, invalid inputs, restart recovery and bookmarks.
 13. With the museum catalog enabled, search for a public domain work, preview it without adding it, then explicitly save it to an authorized destination and a private collection. Reject stale images, unknown destinations, cross-account requests and disabled catalogs.
 
+14. Search multiple fields, filter by tag and media type, change sort order and page through the results. Collections must keep their original order.
+15. Opt into the library palette, refresh after a version upgrade, reject unreadable colors and restore the built-in theme with the rollback marker. A denied browser storage getter must not block startup.
+
 See the [approved architecture](../openspec/changes/native-desktop-server/proposal.md) for the full product target. Acceptance requires observed results.
