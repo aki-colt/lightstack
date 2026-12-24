@@ -159,6 +159,10 @@ func TestMovieImport(t *testing.T) {
 
 // Only the container structure and sample locations are tested. No decoder runs.
 func fixtureMovie() []byte {
+	return fixtureTables(false, nil, nil)
+}
+
+func fixtureTables(wide bool, extraHeader, extraTable []byte) []byte {
 	ftyp := box("ftyp", []byte("isom\x00\x00\x00\x01isom"))
 	mdat := box("mdat", []byte("sample"))
 	header := make([]byte, 100)
@@ -174,12 +178,73 @@ func fixtureMovie() []byte {
 		return box(name, b)
 	}
 	stsd := box("stsd", append([]byte{0, 0, 0, 0, 0, 0, 0, 1}, box("avc1", desc)...))
-	stbl := bytes.Join([][]byte{stsd, tbl("stts", 1, 1, 1000), tbl("stsc", 1, 1, 1, 1), tbl("stsz", 6, 1), tbl("stco", 1, uint32(len(ftyp)+8))}, nil)
+	offset := uint32(len(ftyp) + 8)
+	chunks := tbl("stco", 1, offset)
+	if wide {
+		chunks = tbl("co64", 1, 0, offset)
+	}
+	stbl := bytes.Join([][]byte{stsd, tbl("stts", 1, 1, 1000), tbl("stsc", 1, 1, 1, 1), tbl("stsz", 6, 1), chunks, extraTable}, nil)
 	handler := box("hdlr", append(make([]byte, 8), []byte("vide")...))
 	ref := box("dinf", tbl("dref", 1, 12, 0x75726c20, 1))
 	mdia := box("mdia", append(handler, box("minf", append(ref, box("stbl", stbl)...))...))
-	moov := box("moov", append(box("mvhd", header), box("trak", mdia)...))
+	moov := box("moov", bytes.Join([][]byte{box("mvhd", header), extraHeader, box("trak", mdia)}, nil))
 	return bytes.Join([][]byte{ftyp, mdat, moov}, nil)
+}
+
+func TestMovieConflictingTables(t *testing.T) {
+	header := make([]byte, 100)
+	binary.BigEndian.PutUint32(header[12:], 1000)
+	binary.BigEndian.PutUint32(header[16:], 5000)
+	second := func(name string, values ...uint32) []byte {
+		b := make([]byte, 4)
+		for _, v := range values {
+			b = binary.BigEndian.AppendUint32(b, v)
+		}
+		return box(name, b)
+	}
+	stco, co64 := second("stco", 1, 0), second("co64", 1, 0, 0)
+	for _, tc := range []struct {
+		name          string
+		wide          bool
+		header, table []byte
+		valid         bool
+	}{
+		{"single stco", false, nil, nil, true},
+		{"single co64", true, nil, nil, true},
+		{"duplicate mvhd", false, box("mvhd", header), nil, false},
+		{"duplicate stts", false, nil, second("stts", 1, 1, 5000), false},
+		{"duplicate stsc", false, nil, second("stsc", 1, 1, 2, 1), false},
+		{"duplicate stco", false, nil, stco, false},
+		{"duplicate co64", true, nil, co64, false},
+		{"stco and co64", false, nil, co64, false},
+		{"co64 and stco", true, nil, stco, false},
+		{"multiple competing offsets", false, nil, bytes.Repeat(co64, 2), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data := fixtureTables(tc.wide, tc.header, tc.table)
+			if validMovie(bytes.NewReader(data), int64(len(data))) != tc.valid {
+				t.Error("wrong container verdict")
+			}
+			if tc.header != nil && durationMS(bytes.NewReader(data), int64(len(data))) != 0 {
+				t.Error("trusted competing durations")
+			}
+			want := int64(0)
+			if tc.valid {
+				want = 1000
+			}
+			for _, ext := range []string{".m4v", ".mov"} {
+				if ext == ".mov" {
+					data = bytes.ReplaceAll(data, []byte("isom"), []byte("qt  "))
+				}
+				for _, strict := range []bool{false, true} {
+					got := movieDuration(bytes.NewReader(data), int64(len(data)), ext, strict)
+					if got != want {
+						t.Errorf("%s strict=%v: got %dms want %dms", ext, strict, got, want)
+					}
+				}
+			}
+		})
+	}
 }
 
 func TestRegisterImport(t *testing.T) {

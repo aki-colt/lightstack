@@ -24,7 +24,7 @@ type chosenFile struct {
 
 func (x *screen) chooseFiles(done func([]chosenFile, error)) {
 	go func() {
-		paths, e := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: "选择一部作品或多张漫画页", Multiple: true, Filters: []mygo.FileFilter{{Name: "媒体文件", Extensions: []string{"mp4", "txt", "epub", "cbz", "jpg", "jpeg", "png", "gif", "webp"}}}})
+		paths, e := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: "选择一部作品或多张漫画页", Multiple: true, Filters: []mygo.FileFilter{{Name: "媒体文件", Extensions: []string{"mp4", "webm", "mkv", "mov", "m4v", "txt", "epub", "cbz", "jpg", "jpeg", "png", "gif", "webp"}}}})
 		var files []chosenFile
 		for _, p := range paths {
 			info, err := os.Lstat(p)

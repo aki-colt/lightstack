@@ -258,7 +258,7 @@ func serveStream(a *app.App, id string, w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	defer f.Close()
-	w.Header().Set("Content-Type", "video/mp4")
+	w.Header().Set("Content-Type", a.Media.VideoContentType(id))
 	w.Header().Set("ETag", `"`+id+`"`)
 	http.ServeContent(w, r, "video.mp4", time.Time{}, guardedFile{f, ctx})
 }

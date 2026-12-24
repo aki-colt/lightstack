@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/aki-colt/lightstack/internal/media"
 	"github.com/aki-colt/lightstack/internal/picture"
 	"github.com/aki-colt/lightstack/internal/store"
 )
@@ -37,7 +38,8 @@ func uploadFormat(name string, count int) (string, int64) {
 		return ext, 64 << 20
 	case ".cbz":
 		return ext, maxComicBytes
-	case ".mp4":
+	}
+	if media.VideoMIME(ext) != "" {
 		return ext, 4 << 30
 	}
 	return "", 0

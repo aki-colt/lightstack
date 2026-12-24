@@ -19,7 +19,7 @@ func (x *screen) chooseFiles(done func([]chosenFile, error)) {
 	input := doc.Call("createElement", "input")
 	input.Set("type", "file")
 	input.Set("multiple", true)
-	input.Set("accept", ".mp4,.txt,.epub,.cbz,.jpeg,.jpg,.png,.gif,.webp")
+	input.Set("accept", ".mp4,.webm,.mkv,.mov,.m4v,.txt,.epub,.cbz,.jpeg,.jpg,.png,.gif,.webp")
 	input.Set("hidden", true)
 	doc.Get("body").Call("appendChild", input)
 	var finish js.Func

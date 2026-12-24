@@ -13,10 +13,10 @@ import (
 
 func supported(ext string) bool {
 	switch ext {
-	case ".txt", ".epub", ".cbz", ".mp4":
+	case ".txt", ".epub", ".cbz":
 		return true
 	}
-	return picture.Supported(ext)
+	return picture.Supported(ext) || VideoMIME(ext) != ""
 }
 
 type checkedReader struct {

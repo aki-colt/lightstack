@@ -37,27 +37,10 @@ func scanBoxes(r *io.SectionReader, visit func(string, *io.SectionReader) bool) 
 	return offset == r.Size()
 }
 
-func child(r *io.SectionReader, name string) (out *io.SectionReader) {
-	if r == nil {
-		return nil
-	}
-	scanBoxes(r, func(kind string, body *io.SectionReader) bool {
-		if kind == name {
-			out = body
-			return false
-		}
-		return true
-	})
-	return out
-}
-
 // Unknown or unbounded durations do not authorize a named video location.
 func durationMS(r io.ReaderAt, size int64) int64 {
-	movie := child(io.NewSectionReader(r, 0, size), "moov")
-	if movie == nil {
-		return 0
-	}
-	h := child(movie, "mvhd")
+	movie := uniqueChild(io.NewSectionReader(r, 0, size), "moov")
+	h := uniqueChild(movie, "mvhd")
 	if h == nil {
 		return 0
 	}

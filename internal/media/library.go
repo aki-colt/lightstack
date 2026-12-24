@@ -170,10 +170,10 @@ func (l *Library) inspect(ctx context.Context, name, ext string, expected os.Fil
 		}
 		item.Kind, item.Pages = "image", 1
 		h.Write(data)
-	case ".mp4":
+	default:
 		item.Kind = "video"
-		item.DurationMS = durationMS(source, info.Size())
-		if strict && (item.DurationMS <= 0 || !validMovie(source, info.Size())) {
+		item.DurationMS = movieDuration(source, info.Size(), ext, strict)
+		if item.DurationMS <= 0 && (strict || ext != ".mp4") {
 			return file{}, nil
 		}
 	}
