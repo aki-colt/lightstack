@@ -23,8 +23,8 @@ func (s *Store) SourceSelection(ctx context.Context, user string) ([]string, str
 		return nil, "", err
 	}
 	var ids []string
-	if json.Unmarshal([]byte(data), &ids) != nil {
-		return nil, "", ErrInvalid
+	if json.Unmarshal([]byte(data), &ids) != nil || len(ids) > 128 || validate(ids...) != nil {
+		return nil, rev, ErrInvalid
 	}
 	return ids, rev, nil
 }

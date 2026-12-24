@@ -20,6 +20,7 @@ import (
 	"github.com/aki-colt/lightstack/internal/client"
 	"github.com/aki-colt/lightstack/internal/extensions"
 	"github.com/aki-colt/lightstack/internal/paths"
+	"github.com/aki-colt/lightstack/internal/sources"
 	"github.com/aki-colt/lightstack/internal/store"
 	"github.com/aki-colt/lightstack/internal/transport"
 	"github.com/aki-colt/lightstack/internal/wire"
@@ -52,6 +53,8 @@ func setup() *screen {
 		os.Exit(extensions.Worker(os.Stdin, os.Stdout))
 	}
 	var targets []string
+	var providers []string
+	flag.Func("source", "repeatable approved catalog (openlibrary or crossref)", func(id string) error { providers = append(providers, id); return nil })
 	flag.Func("upload-to", "repeatable label=existing/relative/directory", func(v string) error { targets = append(targets, v); return nil })
 	dir := flag.String("media", "", "local media folder")
 	remote := flag.String("server", "", "remote Lightstack address")
@@ -59,7 +62,7 @@ func setup() *screen {
 	ext := flag.String("extensions", "", "local extension directory")
 	flag.Parse()
 	if *remote != "" {
-		if len(targets) > 0 || *dir != "" || *profile != "" || *ext != "" {
+		if len(providers) > 0 || len(targets) > 0 || *dir != "" || *profile != "" || *ext != "" {
 			log.Fatal("choose local or remote mode")
 		}
 		r, e := client.Connect(*remote)
@@ -101,6 +104,9 @@ func setup() *screen {
 	}
 	if a.ConfigureImports(targets, []string{"本机"}) != nil {
 		log.Fatal("invalid -upload-to directory")
+	}
+	if len(providers) > 0 && a.ConfigureSources(providers, sources.New()) != nil {
+		log.Fatal("unknown or duplicate source")
 	}
 	if *ext != "" {
 		go a.Extensions.Watch(context.Background(), *ext, time.Second, func(error) { log.Print("extension update rejected") })

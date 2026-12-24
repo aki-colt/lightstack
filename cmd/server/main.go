@@ -17,6 +17,7 @@ import (
 	"github.com/aki-colt/lightstack/internal/extensions"
 	"github.com/aki-colt/lightstack/internal/mount"
 	"github.com/aki-colt/lightstack/internal/paths"
+	"github.com/aki-colt/lightstack/internal/sources"
 	"github.com/aki-colt/lightstack/internal/transport"
 )
 
@@ -28,6 +29,8 @@ func main() {
 		os.Exit(extensions.Worker(os.Stdin, os.Stdout))
 	}
 	var targets, users []string
+	var providers []string
+	flag.Func("source", "repeatable approved catalog (openlibrary or crossref)", func(id string) error { providers = append(providers, id); return nil })
 	flag.Func("upload-to", "repeatable label=existing/relative/directory", func(v string) error { targets = append(targets, v); return nil })
 	flag.Func("uploader", "repeatable account allowed to upload", func(v string) error { users = append(users, v); return nil })
 	dir := flag.String("media", "", "media directory")
@@ -93,6 +96,9 @@ func main() {
 	defer a.Close()
 	if a.ConfigureImports(targets, users) != nil {
 		log.Fatal("check -uploader and -upload-to")
+	}
+	if len(providers) > 0 && a.ConfigureSources(providers, sources.New()) != nil {
+		log.Fatal("unknown or duplicate source")
 	}
 	if *ext != "" {
 		go func() {

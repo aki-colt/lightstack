@@ -52,6 +52,7 @@ type activeClaim struct {
 	epoch   int64
 }
 type App struct {
+	catalog    *catalog
 	uploadMu   sync.Mutex
 	publishMu  sync.RWMutex
 	imports    importPolicy
@@ -127,10 +128,17 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	defer func() { r.Account = account }()
 	user = a.principal(user)
 	switch c.Op {
+	case "sources.set", "sources.search":
+		return a.catalogCommand(ctx, user, c)
 	case "library":
 		r, e = a.library(ctx, user)
 		r.Destinations = a.destinations(account)
 		r.Unavailable = a.imports.unavailable
+		if e == nil {
+			if err := a.providers(ctx, user, &r); err != nil {
+				r.SourceWarning = true
+			}
+		}
 		return r, e
 	case "preferences":
 		a.mu.Lock()

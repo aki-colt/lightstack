@@ -378,4 +378,15 @@ func testSourceSelection(t *testing.T, a, b *Store, user string) {
 	if selected, next, e := a.SourceSelection(ctx, user); e != nil || len(selected) != 0 || next == rev {
 		t.Fatal("unexpected grants", e)
 	}
+
+	if _, e := a.db.ExecContext(ctx, a.bind("UPDATE ls_source_grants SET selection_json='bad' WHERE account_id=?"), user); e != nil {
+		t.Fatal(e)
+	}
+	ids, rev, e := a.SourceSelection(ctx, user)
+	if !errors.Is(e, ErrInvalid) || len(ids) != 0 || rev == "" {
+		t.Fatal("corrupt grants should be off and resettable", e)
+	}
+	if e = a.SetSourceSelection(ctx, user, rev, nil); e != nil {
+		t.Fatal(e)
+	}
 }
