@@ -3,9 +3,7 @@ package transport
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,12 +24,17 @@ import (
 const cookieName = "lightstack_session"
 
 type session struct {
-	user   string
-	view   string
-	ctx    context.Context
-	cancel context.CancelFunc
+	device     string
+	expires    int64
+	credential [32]byte
+	user       string
+	view       string
+	ctx        context.Context
+	cancel     context.CancelFunc
 }
 type api struct {
+	authMu      sync.Mutex
+	registry    app.DeviceRegistry
 	scope, name string
 	a           *app.App
 	accounts    map[string]string
@@ -55,6 +58,9 @@ func Mount(raw string, a *app.App, web string, accounts map[string]string) (http
 		name += fmt.Sprintf("_%.16x", sha256.Sum256([]byte(scope)))
 	}
 	h := &api{scope: scope, name: name, a: a, accounts: accounts, sessions: map[string]session{}}
+	if a != nil {
+		h.registry = a.DeviceRegistry(scope)
+	}
 	mux := http.NewServeMux()
 	for _, name := range []string{"index.html", "app.wasm", "wasm_exec.js", "THIRD-PARTY.txt"} {
 		path := "/" + name
@@ -69,7 +75,10 @@ func Mount(raw string, a *app.App, web string, accounts map[string]string) (http
 		})
 	}
 	mux.HandleFunc("POST /api/v1/login", h.login)
-	mux.HandleFunc("POST /api/v1/logout", h.authorized)
+	mux.HandleFunc("POST /api/v1/refresh", h.refresh)
+	mux.HandleFunc("POST /api/v1/logout", h.logout)
+	mux.HandleFunc("POST /api/v1/devices", h.authorized)
+	mux.HandleFunc("POST /api/v1/devices/revoke", h.authorized)
 	mux.HandleFunc("POST /api/v1/action", h.authorized)
 	mux.HandleFunc("POST /api/v1/upload", h.authorized)
 	mux.HandleFunc("GET /api/v1/stream/{id}", h.authorized)
@@ -119,70 +128,39 @@ func respond(w http.ResponseWriter, v any) {
 func (h *api) cookie(w http.ResponseWriter, r *http.Request, key string, age int) {
 	http.SetCookie(w, &http.Cookie{Name: h.name, Value: key, Path: h.scope, MaxAge: age, HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode})
 }
-func (h *api) login(w http.ResponseWriter, r *http.Request) {
-	var l wire.Login
-	if !parse(w, r, &l) {
-		return
-	}
-	expected, ok := h.accounts[l.Account]
-	if !ok || len(expected) < 16 || subtle.ConstantTimeCompare([]byte(l.Key), []byte(expected)) != 1 {
-		w.WriteHeader(401)
-		return
-	}
-	token := rand.Text()
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	for k, s := range h.sessions {
-		if s.ctx.Err() != nil {
-			delete(h.sessions, k)
-		}
-	}
-	if len(h.sessions) >= 512 {
-		w.WriteHeader(429)
-		return
-	}
-	if old, e := r.Cookie(h.name); e == nil {
-		if prev, ok := h.sessions[old.Value]; ok {
-			prev.cancel()
-			delete(h.sessions, old.Value)
-		}
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Hour)
-	view := rand.Text()
-	h.sessions[token] = session{l.Account, view, ctx, cancel}
-	h.cookie(w, r, token, 43200)
-	respond(w, wire.Reply{Account: l.Account, ViewID: view})
-}
 func (h *api) authorized(w http.ResponseWriter, r *http.Request) {
 	c, e := r.Cookie(h.name)
 	if e != nil {
 		w.WriteHeader(401)
 		return
 	}
-	h.mu.Lock()
-	s, ok := h.sessions[c.Value]
-	logout := r.URL.Path == "/api/v1/logout"
+	s, ok := h.current(c.Value)
 	view := r.Header.Get("X-Lightstack-View")
 	if r.Method != "POST" {
 		view = r.URL.Query().Get("view")
 	}
 	browser := r.Header.Get("Sec-Fetch-Site") != "" || r.Header.Get("Origin") != ""
-	if !ok || s.ctx.Err() != nil || (view != "" && view != s.view) || (browser && logout && view == "") {
-		h.mu.Unlock()
+	if !ok || view != "" && view != s.view {
 		w.WriteHeader(401)
 		return
 	}
-	if logout {
-		delete(h.sessions, c.Value)
-		s.cancel()
+	if s.device != "" && !secureChannel(r) {
+		w.WriteHeader(403)
+		return
 	}
-	h.mu.Unlock()
-	if logout {
-		h.cookie(w, r, "", -1)
-		respond(w, wire.Reply{})
+	if r.URL.Path == "/api/v1/devices" || r.URL.Path == "/api/v1/devices/revoke" {
+		if view == "" {
+			w.WriteHeader(401)
+			return
+		}
+		h.manage(w, r, s)
 		return
 	}
 	if id := r.PathValue("id"); id != "" {
+		if browser && view == "" {
+			w.WriteHeader(401)
+			return
+		}
 		serveStream(h.a, id, w, r, s.ctx)
 		return
 	}
@@ -205,7 +183,11 @@ func (h *api) authorized(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 	defer context.AfterFunc(s.ctx, cancel)()
-	out, err := h.a.Run(ctx, s.user, c.Value, cmd)
+	out, err := h.a.Run(ctx, s.user, digest(c.Value), cmd)
+	if cmd.Op == "library" {
+		out.DeviceID = s.device
+		out.ExpiresAt = s.expires
+	}
 	out.ViewID = s.view
 	switch {
 	case err == nil:

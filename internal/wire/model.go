@@ -48,6 +48,9 @@ type Cue struct {
 	Text       string
 }
 type Reply struct {
+	DeviceID     string     `json:",omitempty"`
+	ExpiresAt    int64      `json:",omitempty"`
+	Devices      []Device   `json:",omitempty"`
 	Metadata     *Item      `json:",omitempty"`
 	Unavailable  int        `json:",omitempty"`
 	Destinations []string   `json:",omitempty"`
@@ -65,4 +68,8 @@ type Reply struct {
 	Position, Epoch, Seq int64
 	Preview              string
 }
-type Login struct{ Account, Key string }
+type Login struct {
+	Account, Key string
+	Remember     bool   `json:",omitempty"`
+	DeviceName   string `json:",omitempty"`
+}

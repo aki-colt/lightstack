@@ -138,6 +138,20 @@ func TestContract(t *testing.T) {
 			testBookmarkReceipts(t, s, peer)
 			testImports(t, s, peer)
 			testConcurrentImports(t, s, peer)
+			testDevices(t, s, peer)
+			const record = `{"Title":"秋日 🍁","Year":2026}`
+			if err := s.PutEditorial(ctx, user, item, record); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.PutEditorial(ctx, user, item, "{}"); err == nil {
+				t.Fatal("overwritten editorial record")
+			}
+			if rows, err := peer.Editorial(ctx, user); err != nil || rows[item] != record {
+				t.Fatal("metadata mismatch", err)
+			}
+			if rows, err := peer.Editorial(ctx, user+"-other"); err != nil || len(rows) != 0 {
+				t.Fatal("library scope mismatch", err)
+			}
 		})
 	}
 }
