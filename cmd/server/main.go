@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -41,9 +42,30 @@ func main() {
 	driver := flag.String("db", "sqlite", "sqlite, postgres or mariadb")
 	path := flag.String("state", "lightstack.db", "SQLite file outside media")
 	ext := flag.String("extensions", "", "administrator-managed collection package")
+	var check string
+	flag.Func("check-extensions", "validate an extension directory offline and exit", func(dir string) error {
+		if dir == "" || check != "" {
+			return errors.New("provide exactly one extension directory")
+		}
+		check = dir
+		return nil
+	})
 	cert := flag.String("cert", "", "TLS certificate")
 	key := flag.String("key", "", "TLS private key")
 	flag.Parse()
+	if check != "" {
+		if flag.NFlag() != 1 || flag.NArg() != 0 {
+			fmt.Fprintln(os.Stderr, "usage: server -check-extensions <dir>")
+			os.Exit(2)
+		}
+		report, err := extensions.ValidateDirectory(check)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "Extension validation failed:", err)
+			os.Exit(1)
+		}
+		fmt.Print(report)
+		return
+	}
 	if _, err := mount.Path(*base); err != nil {
 		log.Fatal(err)
 	}

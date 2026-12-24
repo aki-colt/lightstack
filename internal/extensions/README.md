@@ -1,6 +1,29 @@
-# Collection extension host
+# Lightstack extensions
 
-This increment implements one constrained profile for the bundled collection page and its single-work membership menu. The host projects labels and an activation revision. Library and session authorization, selection and confirmation remain host-owned. A package cannot add deletion, arbitrary commands, credentials, scripts or paths.
+The host supports a collection page with a single-work membership menu, a discovery page and a library palette. The host owns authentication, selection and confirmation. A package cannot add deletion, arbitrary commands, credentials, scripts or paths.
+
+## Check a package offline
+
+From the extracted Windows bundle, check the shipped examples with the following command.
+
+```powershell
+.\server.exe -check-extensions .\internal\extensions
+```
+
+For your own release, point the command at a separate local staging directory. On Linux and macOS use `./server -check-extensions ./staging`. Run the check on its own, without service flags. It needs no account, media directory, database or listening port.
+
+| File | Static checks |
+| --- | --- |
+| `manifest.json` | Collection version, permissions, account and device settings, page, menu, action and event references |
+| `logic.wasm` | Optional collection module, paired by ABI and SHA-256, with restricted sections and type-checked instructions |
+| `discovery.json` | Catalog version, permission, navigation title and widget |
+| `theme.json` | Palette version, permissions and readable light and dark colors |
+
+Include at least one JSON contribution. Each recognized file must be a nonempty regular file of at most 16 KiB. Avoid symbolic links. Keep the directory unchanged during the check. The command ignores unrelated files and reports the presence of a `rollback` marker while still checking the staged release.
+
+Exit code `0` prints versions and capabilities. Code `1` identifies an invalid input. Code `2` indicates a command-line error. If you see `logic.wasm: missing module declared by manifest.json`, supply the matching module or remove both logic fields for a declaration-only release.
+
+The check compares collection and discovery releases with this binary's embedded versions. A running host may already have a newer release. Static checking never installs a package, starts a worker or calls guest code. A module that passes can still trap during activation. Review the publisher and contents before copying a release to the watched directory.
 
 ## Hot updates
 
