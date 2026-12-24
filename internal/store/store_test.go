@@ -136,6 +136,8 @@ func TestContract(t *testing.T) {
 			testBookmarks(t, s, peer)
 			testBookmarkRace(t, s, peer)
 			testBookmarkReceipts(t, s, peer)
+			testImports(t, s, peer)
+			testConcurrentImports(t, s, peer)
 		})
 	}
 }

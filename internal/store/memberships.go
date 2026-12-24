@@ -39,6 +39,21 @@ func (s *Store) Add(ctx context.Context, user, folder, item string) (Membership,
 	}
 	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
 	defer cancel()
+	const read = `SELECT edge_id FROM ls_memberships WHERE account_id=? AND folder_id=? AND item_id=?`
+	m := Membership{Folder: folder, Item: item}
+	err := s.atomic(ctx, func(tx *sql.Tx) error {
+		if err := s.addMembership(ctx, tx, user, folder, item); err != nil {
+			return err
+		}
+		return tx.QueryRowContext(ctx, s.bind(read), user, folder, item).Scan(&m.ID)
+	})
+	if err != nil {
+		return Membership{}, err
+	}
+	return m, nil
+}
+
+func (s *Store) addMembership(ctx context.Context, tx *sql.Tx, user, folder, item string) error {
 	// Updating a per-account clock first serializes assignments without
 	// depending on wall time. Duplicate Adds keep the original edge order.
 	clock := "INSERT INTO ls_membership_clock(account_id,ticks) VALUES(?,1) "
@@ -51,21 +66,12 @@ func (s *Store) Add(ctx context.Context, user, folder, item string) (Membership,
 		clock += "ON CONFLICT(account_id) DO UPDATE SET ticks=ls_membership_clock.ticks+1"
 		stmt += "ON CONFLICT(account_id,folder_id,item_id) DO NOTHING"
 	}
-	const read = `SELECT edge_id FROM ls_memberships WHERE account_id=? AND folder_id=? AND item_id=?`
-	m := Membership{Folder: folder, Item: item}
-	err := s.atomic(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, s.bind(clock), user); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, s.bind(stmt), rand.Text(), user, folder, item, user); err != nil {
-			return err
-		}
-		return tx.QueryRowContext(ctx, s.bind(read), user, folder, item).Scan(&m.ID)
-	})
-	if err != nil {
-		return Membership{}, err
+
+	if _, err := tx.ExecContext(ctx, s.bind(clock), user); err != nil {
+		return err
 	}
-	return m, nil
+	_, err := tx.ExecContext(ctx, s.bind(stmt), rand.Text(), user, folder, item, user)
+	return err
 }
 
 // Unlink targets the exact edge. Re-adding an item generates a new ID, so a

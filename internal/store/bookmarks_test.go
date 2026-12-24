@@ -223,7 +223,7 @@ func TestBookmarksUpgradeAndSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer old.Close()
-	for db, version := range map[*sql.DB]int{old: 3, after.db: 5} {
+	for db, version := range map[*sql.DB]int{old: 3, after.db: schemaVersion} {
 		var actual int
 		err := db.QueryRowContext(ctx, `SELECT version_num FROM ls_schema,ls_progress,ls_settings,ls_membership_clock,ls_memberships
  WHERE epoch=2 AND write_seq=5 AND location_value=901 AND sort_order='title' AND enabled=false AND ticks=9 AND edge_id='edge' AND created_order=9`).Scan(&actual)
