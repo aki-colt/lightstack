@@ -4,7 +4,7 @@
 
 Lightstack is a personal media library. Play a video, read a book and keep your place across devices. A single MyGo interface runs in native windows and in the browser. The Go server works without a desktop environment.
 
-**Developer preview.** This build supports uploads, JPEG, PNG, MP4, UTF-8 TXT, text EPUB, CBZ, named bookmarks, collections and progress. The interface is currently in Chinese. Use a separate test directory and a fresh database. The previous application remains the reference for features awaiting migration. This build cannot import its database or replace its installation.
+**Developer preview.** This build supports uploads, JPEG, PNG, MP4, UTF-8 TXT, text EPUB, CBZ, named bookmarks, collections and progress. The interface is currently in Chinese. Use a separate test directory and a fresh database. The previous application remains the reference for features awaiting migration. An offline importer can preview a supported subset of a legacy snapshot. Keep the previous installation intact.
 
 ## Build
 
@@ -44,11 +44,34 @@ try {
 }
 ```
 
-Open [the Web client](http://127.0.0.1:8174/) or run `.\desktop.exe -server http://127.0.0.1:8174`. Enter `viewer` and the generated key. Sessions expire after 12 hours or a server restart. Each configured account can read the entire configured directory. Progress, collections and sort order belong to the server account. Density belongs to each device. Opening the same item elsewhere takes over progress updates.
+Open [the Web client](http://127.0.0.1:8174/) or run `.\desktop.exe -server http://127.0.0.1:8174`. Enter `viewer` and the generated key. Ordinary sessions expire after 12 hours or a server restart. Each configured account can read the entire configured directory. Progress, collections and sort order belong to the server account. Density belongs to each device. Opening the same item elsewhere takes over progress updates.
 
 The default listener is loopback only. For a trusted private network, supply `-listen host:port -cert certificate.pem -key private.pem` and connect over HTTPS with a trusted certificate. Keep keys, state and operator files outside the media tree. Do not expose this preview to the public Internet.
 
 For a path such as `/apps/library/`, start the server with `-base-path /apps/library/`. Open [the mounted client](http://127.0.0.1:8174/apps/library/) or pass the same URL with `desktop -server`. A reverse proxy must preserve the prefix and original host. Use TLS to the backend or configure the trusted proxy to set Secure on the session cookie. Use a dedicated origin if neighboring applications are untrusted. A cookie path does not isolate scripts on the same origin.
+
+## Remember a device
+
+Select **记住此设备 30 天** on a private device and optionally give it a name. On startup the client tries the current session, then a remembered login. If the session expires while working, select **使用已记住的设备**. A successful renewal rotates the credential and keeps the original 30-day deadline. Sign in again after that deadline.
+
+- **设置 → 管理登录设备** lists this account's remembered devices. Select **撤销** and confirm to stop a device's session and future renewals. Signing out online also revokes this device. If offline, confirm revocation on a connected device. The browser cannot clear HttpOnly cookies while disconnected.
+- Windows uses Credential Manager for the most recent remembered login per server address and mount. Browsers rely on HttpOnly cookies. Other native systems and Windows without the vault use memory only. Use one server process per profile, a stable account key and a persistent database. Use TLS through to the backend for remote device operations. Only loopback permits HTTP. Use a dedicated hostname since browser cookies span ports.
+
+## Preview a legacy copy
+
+Use the offline commands below on private, isolated copies only. Never run either installation against the other's writable directories. The inventory, snapshot and media must correspond to the same frozen revision. Keep both JSON files outside the media tree. Do not copy provider credentials or sessions.
+
+```sh
+./server inventory -media ./frozen -out ./index.json
+./server migrate -media ./copy -legacy ./record.json -inventory ./index.json -account viewer -state ./new.db
+```
+
+1. Generate the inventory on a read-only Linux snapshot preserving the original inodes and timestamps. For a secondary root, pass the old namespace, e.g. `-prefix @NAS/mount/books`. A regular file copy alone cannot recover lost inode identities. The inventory includes supported indexed files only.
+2. Use a separate media copy with identical relative paths for the second command. For offline desktop use `-account 本机`. Each JSON input is limited to 64 MiB. The preview creates no profile. Review `Skipped` and the grouped `Omitted` counters. `Items` counts verified editions and `Folders` counts folder links. Metadata is shared. Marks and links belong to the specified account.
+3. Repeat the migration command with `-apply <Fingerprint>` using the exact preview value. Only add `-allow-partial` if you accept every omission. Existing databases and journal files block publication. This importer targets a new SQLite profile only. On Unix the target filesystem must support hard links.
+4. Start the new binary with the same `-media ./copy -state ./new.db`. Compare metadata, folders, named bookmarks and resume positions. To roll back, stop the preview and restart the previous installation against its untouched data. Retain the new database and copy for later use. Changes do not sync across profiles.
+
+This stage handles one root per profile. Nested folders become slash-separated paths and direct favorites go to ★. Video seconds become milliseconds. TXT and compatible EPUB anchors select the containing reader page. CBZ marks follow the archive member. Unmatched records, prior history, completion flags, external links, jobs, cover files and multi-file albums have no full equivalent yet. Keep the original snapshot.
 
 ## Upload a work
 
@@ -69,7 +92,7 @@ Choose **添加书签** in the reader or player. The editor captures the current
 
 - Text EPUB uses unencrypted linear UTF-8 XHTML in spine order. Maximum archive and declared expanded size are 64 MiB each, with up to 2,048 entries and 8 MiB of text. Complex styling, embedded audio and fixed layouts are unsupported.
 - CBZ displays JPEG or PNG pages in natural file order. Supported archives are ordinary single-volume ZIP files up to 512 MiB with at most 4,096 entries and a 512 KiB central directory. Each page is limited to 8 MiB and 12 megapixels with neither dimension above 8,192 pixels.
-- This build upgrades a portable preview database to schema 6. Take a consistent snapshot first. Creation receipts keep only identifiers after deletion to reject delayed retries. The old React application's data format still requires a separate import.
+- This build upgrades a portable preview database to schema 8. Take a consistent snapshot first. Creation receipts keep only identifiers after deletion to reject delayed retries.
 
 ## Library and storage
 

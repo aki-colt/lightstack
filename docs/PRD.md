@@ -8,5 +8,7 @@ The existing React application remains the production reference until parity tes
 4. Save the same item to two collections. Confirm removal from just one, verify the other, progress and original bytes. A stale selection must not remove a recreated relationship. UI density belongs to the device.
 5. Import a work through the native and Web file pickers. Verify its destination, metadata, private folder links and content after restart. Reject stale or read-only sessions. Revoke a session mid-transfer, retry an identical submission and reject content changes under the same operation ID.
 6. Reject incompatible upgrades and recover without losing user data. Verify all storage engines in disposable databases, then independently verify a minimal Linux system without a display or GUI libraries.
+7. Verify an isolated legacy snapshot without modifying any prior records. Prevent overwrite and changed-input apply. Map verified text, comic and video positions plus collections and metadata. Surface omissions for review. Switch between intact profiles.
+8. Opt in on a private device. Recover after restart, rotate without extending absolute expiry, reject stale views and revoke only the selected device. Verify Windows credential storage, Web recovery and short sessions separately.
 
 See the [approved architecture](../openspec/changes/native-desktop-server/proposal.md) for the full product target. Acceptance requires observed results.
