@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
-	"slices"
 	"strings"
 
 	"github.com/aki-colt/lightstack/internal/wire"
@@ -22,12 +21,13 @@ func (d *discoveryState) artwork(i int) (wire.Command, bool) {
 	cmd := d.request(row.Page)
 	cmd.Op = "artwork.preview"
 	cmd.HitIndex, cmd.ImageID = i, row.Hits[i].ImageID
+	cmd.JobTitle = row.Hits[i].Title
 	return cmd, true
 }
 
 type artworkAttempt struct {
-	operation, destination, folder, revision string
-	saved                                    bool
+	request *wire.Command
+	jobID   string
 }
 
 // Keep receipts across result tabs, pagination, and detail collapse. No
@@ -43,25 +43,29 @@ func (m artworkDownloads) prepare(c wire.Command, target, folder string) (wire.C
 		return wire.Command{}, errors.New("收藏夹名称过长，最多 96 字节")
 	}
 	rec := m[c.ImageID]
-	if rec.saved {
-		return wire.Command{}, errors.New("此图已入库")
+	if rec.jobID != "" {
+		return wire.Command{}, errors.New("此图已提交，请查看下载任务。")
 	}
-	if rec.operation == "" {
-		rec = artworkAttempt{revision: c.FolderRevision, operation: rand.Text(), destination: target, folder: folder}
-		m[c.ImageID] = rec
-	} else if rec.revision != c.FolderRevision {
-		return wire.Command{}, errors.New("存储位置已变更，请先核对资源库，再刷新并重新选择。")
-	} else if rec.destination != target || rec.folder != folder {
-		return wire.Command{}, errors.New("此图有待确认的入库操作，请收起详情后重新打开。")
+	if prior := rec.request; prior != nil {
+		if prior.FolderRevision != c.FolderRevision {
+			return wire.Command{}, errors.New("存储位置已变更，请先核对资源库，再刷新并重新选择。")
+		}
+		if prior.Destination != target || prior.Folder != folder {
+			return wire.Command{}, errors.New("此图有待确认的入库操作，请收起详情后重新打开。")
+		}
+		// The same image may also appear on a different search page.
+		// Retrying must reproduce the original selection exactly.
+		return *prior, nil
 	}
-	c.Op = "artwork.import"
-	c.Operation, c.Destination, c.Folder = rec.operation, rec.destination, rec.folder
+	c.Op = "downloads.add"
+	c.Operation, c.Destination, c.Folder = rand.Text(), target, folder
+	m[c.ImageID] = artworkAttempt{request: &c}
 	return c, nil
 }
 
-func (m artworkDownloads) complete(c wire.Command) {
+func (m artworkDownloads) accept(c wire.Command, job wire.Download) {
 	rec := m[c.ImageID]
-	rec.saved = true
+	rec.jobID = job.ID
 	m[c.ImageID] = rec
 }
 
@@ -120,7 +124,7 @@ func (x *screen) artworkActions(c wire.Command, title string, downloads artworkD
 func (x *screen) artworkImport(c wire.Command, downloads artworkDownloads) {
 	targets := x.data.Destinations
 	c.FolderRevision = x.data.FolderRevision
-	if len(targets) == 0 {
+	if !x.data.DownloadsEnabled || len(targets) == 0 {
 		return
 	}
 	closed := false
@@ -135,8 +139,8 @@ func (x *screen) artworkImport(c wire.Command, downloads artworkDownloads) {
 			return
 		}
 		destination, name := target.Peek(), folder.Peek()
-		if rec := state.Peek(); rec.operation != "" {
-			destination, name = rec.destination, rec.folder
+		if prior := state.Peek().request; prior != nil {
+			destination, name = prior.Destination, prior.Folder
 		}
 		cmd, err := downloads.prepare(c, destination, name)
 		if err != nil {
@@ -147,27 +151,21 @@ func (x *screen) artworkImport(c wire.Command, downloads artworkDownloads) {
 		pending.Set(true)
 		x.withFeedback(func() (wire.Reply, error) {
 			r, err := x.api.Run(context.Background(), cmd)
-			if err == nil && (r.Imported == nil || r.Imported.ID == "") {
-				err = errors.New("missing import receipt")
+			if err == nil && (r.Job == nil || r.Job.ID == "") {
+				err = errors.New("missing download receipt")
 			}
 			return r, err
 		}, func(r wire.Reply) {
-			downloads.complete(cmd)
+			downloads.accept(cmd, *r.Job)
 			if !closed {
 				state.Set(downloads[c.ImageID])
 				pending.Set(false)
+			} else {
+				x.notice.Set("已提交，请在下载任务中查看进度。")
 			}
-			x.send(wire.Command{Op: "library"}, func(data wire.Reply) {
-				if x.tab != discoveryTab || !hasDiscovery(data) || data.SourceRevision != x.data.SourceRevision || !slices.Equal(data.Destinations, x.data.Destinations) {
-					x.showLibrary(data)
-					x.notice.Set("已入库  " + r.Imported.Title)
-					return
-				}
-				x.syncLibrary(data)
-			})
 		}, func(error) {
 			if closed {
-				x.notice.Set("入库未确认，请先检查资源库。")
+				x.notice.Set("提交未确认，请先检查下载任务。")
 				return
 			}
 			state.Set(downloads[c.ImageID])
@@ -176,23 +174,31 @@ func (x *screen) artworkImport(c wire.Command, downloads artworkDownloads) {
 	}
 	ui.Dynamic(func() {
 		if pending.Get() {
-			note("正在下载并校验图像…")
+			note("正在提交下载任务…")
 			return
 		}
 		if text := message.Get(); text != "" {
 			note(text)
 		}
 		rec := state.Get()
-		if rec.saved {
-			note("已入库  ·  " + rec.destination)
+		if rec.jobID != "" {
+			line(func() {
+				note("已提交  ·  " + rec.request.Destination)
+				button("查看下载任务", func() {
+					if !x.busy && !closed {
+						x.notice.Set("")
+						x.page.Set("downloads")
+					}
+				})
+			})
 			return
 		}
-		if rec.operation != "" {
-			note("入库未确认。重试将沿用原请求，保存到 " + rec.destination + "。")
-			if rec.folder != "" {
-				note("收藏夹  ·  " + rec.folder)
+		if prior := rec.request; prior != nil {
+			note("提交未确认。请检查下载任务，重试将沿用原请求，保存到 " + prior.Destination + "。")
+			if prior.Folder != "" {
+				note("收藏夹  ·  " + prior.Folder)
 			}
-			button("重试入库", submit)
+			button("重试提交", submit)
 			return
 		}
 		current := target.Get()

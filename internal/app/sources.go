@@ -23,8 +23,9 @@ type catalog struct {
 	active  map[*search]struct{}
 }
 type search struct {
-	user   string
-	cancel context.CancelFunc
+	importing bool
+	user      string
+	cancel    context.CancelFunc
 }
 
 // ConfigureSources is startup-only. A missing operator grant disables the catalog.
@@ -69,6 +70,11 @@ func (a *App) providers(ctx context.Context, user string, r *wire.Reply) error {
 	return nil
 }
 
+func validSearch(query string, page int) bool {
+	return query != "" && utf8.ValidString(query) && utf8.RuneCountInString(query) <= 120 &&
+		strings.IndexFunc(query, unicode.IsControl) < 0 && page >= 1 && page <= 10
+}
+
 func (a *App) catalogCommand(ctx context.Context, account, user string, c wire.Command) (wire.Reply, error) {
 	var r wire.Reply
 	host := a.catalog
@@ -85,14 +91,14 @@ func (a *App) catalogCommand(ctx context.Context, account, user string, c wire.C
 	}
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	work := &search{user: user, cancel: stop}
+	work := &search{user: user, cancel: stop, importing: c.Op == "artwork.import"}
 	ids, e := a.selectProviders(ctx, work, c, requested)
 	if e != nil || set {
 		return r, e
 	}
 	defer func() { host.mu.Lock(); delete(host.active, work); host.mu.Unlock() }()
 	query := strings.TrimSpace(c.Query)
-	if query == "" || !utf8.ValidString(query) || utf8.RuneCountInString(query) > 120 || strings.IndexFunc(query, unicode.IsControl) >= 0 || c.Page < 1 || c.Page > 10 {
+	if !validSearch(query, c.Page) {
 		return r, store.ErrInvalid
 	}
 	if c.Op == "artwork.preview" || c.Op == "artwork.import" {
@@ -139,8 +145,12 @@ func (a *App) selectProviders(ctx context.Context, work *search, c wire.Command,
 		if e := a.db.SetSourceSelection(ctx, work.user, c.Revision, ids); e != nil {
 			return nil, e
 		}
+		keepImports := slices.Contains(ids, "artic")
+		if !keepImports {
+			a.downloads.cancel(work.user, "")
+		}
 		for job := range host.active {
-			if job.user == work.user {
+			if job.user == work.user && !(job.importing && keepImports) {
 				job.cancel()
 			}
 		}

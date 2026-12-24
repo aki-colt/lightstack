@@ -39,7 +39,7 @@ func TestArtworkSelectionAndRetry(t *testing.T) {
 	}
 	c.FolderRevision = "one"
 	first, err := downloads.prepare(c, "Gallery", "  参考 ")
-	if err != nil || first.Operation == "" || first.Op != "artwork.import" || first.Destination != "Gallery" || first.Folder != "参考" || first.ImageID != c.ImageID || first.Page != 2 || first.HitIndex != 1 {
+	if err != nil || first.Operation == "" || first.Op != "downloads.add" || first.Destination != "Gallery" || first.Folder != "参考" || first.ImageID != c.ImageID || first.Page != 2 || first.HitIndex != 1 || first.JobTitle != art.Title {
 		t.Fatal(first, err)
 	}
 	stale := c
@@ -47,24 +47,28 @@ func TestArtworkSelectionAndRetry(t *testing.T) {
 	if _, err := downloads.prepare(stale, "Gallery", "参考"); err == nil {
 		t.Fatal("rebound pending import to another disk")
 	}
-	retry, err := downloads.prepare(c, "Gallery", "参考")
-	if err != nil || first.Operation != retry.Operation {
+	another := c
+	another.Query = "different"
+	another.Page = 1
+	another.HitIndex = 0
+	retry, err := downloads.prepare(another, "Gallery", "参考")
+	if err != nil || first.Operation != retry.Operation || first.Page != retry.Page || first.Query != retry.Query || first.HitIndex != retry.HitIndex {
 		t.Fatal(retry, err)
 	}
 	if _, err := downloads.prepare(c, "Other", "参考"); err == nil {
 		t.Fatal("a pending receipt should not silently override a different destination")
 	}
-	downloads.complete(first)
+	downloads.accept(first, wire.Download{ID: "first", Status: "queued"})
 	if _, err := downloads.prepare(c, "Gallery", "参考"); err == nil {
 		t.Fatal("duplicate import")
 	}
 }
 
 type artworkAPI struct {
-	image  []byte
-	calls  []wire.Command
-	saved  bool
-	target string
+	image   []byte
+	calls   []wire.Command
+	enabled bool
+	target  string
 }
 
 func (a *artworkAPI) Run(_ context.Context, c wire.Command) (wire.Reply, error) {
@@ -74,22 +78,21 @@ func (a *artworkAPI) Run(_ context.Context, c wire.Command) (wire.Reply, error) 
 		if a.target != "" {
 			r.Destinations = []string{"Books", a.target}
 		}
-		if a.saved {
-			r.Items = []wire.Item{{ID: "new", Kind: "image", Title: "画作"}}
-		}
+		r.DownloadsEnabled = a.enabled
 		return r, nil
 	case "sources.search":
 		return wire.Reply{Results: []wire.SourceResult{{ID: "artic", Page: 1, Status: "ok", Hits: []wire.Hit{{Title: "画作", ImageID: "img"}}}}}, nil
 	case "artwork.preview":
 		a.calls = append(a.calls, c)
 		return wire.Reply{Detail: wire.Detail{Picture: a.image}}, nil
-	case "artwork.import":
+	case "downloads.add":
 		a.calls = append(a.calls, c)
 		if len(a.calls) == 2 {
 			return wire.Reply{}, errors.New("connection failed")
 		}
-		a.saved = true
-		return wire.Reply{Imported: &wire.Item{ID: "new", Kind: "image", Title: "画作"}}, nil
+		return wire.Reply{Job: &wire.Download{ID: "added", Status: "queued", Title: c.JobTitle}}, nil
+	case "downloads.list":
+		return wire.Reply{Downloads: []wire.Download{{ID: "added", Status: "queued", Title: "画作", Destination: a.target}}}, nil
 	}
 	return wire.Reply{}, errors.New("unsupported command")
 }
@@ -147,6 +150,13 @@ func TestArtworkExplicitInteraction(t *testing.T) {
 	click("资源库")
 	click("刷新")
 	search()
+	if win.HasText("下载入库") {
+		t.Fatal("disabled queue offered an action")
+	}
+	api.enabled = true
+	click("资源库")
+	click("刷新")
+	search()
 	click("Gallery")
 	win.Frame()
 	if e := win.Focus("入库收藏夹"); e != nil {
@@ -154,14 +164,23 @@ func TestArtworkExplicitInteraction(t *testing.T) {
 	}
 	win.Type("Clouds")
 	click("下载入库")
-	wait("重试入库")
+	wait("重试提交")
 	click("收起")
 	click("详情")
-	click("重试入库")
-	wait("已入库")
-	if len(api.calls) != 3 || api.calls[1].Operation == "" || api.calls[1].Operation != api.calls[2].Operation || api.calls[1].Destination != "Gallery" || api.calls[2].Destination != "Gallery" || api.calls[2].Folder != "Clouds" || win.HasText("下载入库") {
+	click("重试提交")
+	wait("查看下载任务")
+	if len(api.calls) != 3 || api.calls[1].Operation == "" || api.calls[1].Operation != api.calls[2].Operation || api.calls[1].Destination != "Gallery" || api.calls[2].Destination != "Gallery" || api.calls[2].Folder != "Clouds" || api.calls[2].JobTitle != "画作" || win.HasText("下载入库") || win.HasText("已入库") {
 		t.Fatal(api.calls)
 	}
-	click("资源库")
-	wait("画作")
+	click("收起")
+	click("详情")
+	wait("查看下载任务")
+	if win.HasText("下载入库") {
+		t.Fatal("lost queue receipt after collapsing")
+	}
+	click("查看下载任务")
+	wait("排队中")
+	if !win.HasText("画作") {
+		t.Fatal("missing submitted title")
+	}
 }

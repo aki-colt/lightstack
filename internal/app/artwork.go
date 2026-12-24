@@ -16,26 +16,37 @@ type artworkSource interface {
 	Artwork(context.Context, string, string, int, int, string) (wire.Hit, []byte, error)
 }
 
-func (a *App) artwork(ctx context.Context, account, user, query string, c wire.Command) (wire.Reply, error) {
-	var r wire.Reply
+func (a *App) prepareArtwork(account string, c wire.Command) (artworkSource, wire.Upload, error) {
 	provider, ok := a.catalog.service.(artworkSource)
 	if !ok || c.HitIndex < 0 || c.HitIndex >= 10 || c.ImageID == "" || len(c.ImageID) > 64 {
-		return r, store.ErrInvalid
+		return nil, wire.Upload{}, store.ErrInvalid
 	}
 	m := wire.Upload{FolderRevision: c.FolderRevision, Operation: c.Operation, Destination: c.Destination, Count: 1}
 	if c.Op == "artwork.import" {
 		a.publishMu.RLock()
+		defer a.publishMu.RUnlock()
 		allowed := a.destinations(account)
-		a.publishMu.RUnlock()
 		if len(allowed) == 0 {
-			return r, ErrForbidden
+			return nil, m, ErrForbidden
 		}
 		if strings.TrimSpace(c.Folder) != "" {
 			m.Folders = []string{c.Folder}
 		}
 		if !slices.Contains(allowed, c.Destination) || !cleanUpload(&m) {
-			return r, store.ErrInvalid
+			return nil, m, store.ErrInvalid
 		}
+		if _, fixed := a.imports.targets[c.Destination]; !fixed && m.FolderRevision != a.scan.revision {
+			return nil, m, store.ErrConflict
+		}
+	}
+	return provider, m, nil
+}
+
+func (a *App) artwork(ctx context.Context, account, user, query string, c wire.Command) (wire.Reply, error) {
+	var r wire.Reply
+	provider, m, err := a.prepareArtwork(account, c)
+	if err != nil {
+		return r, err
 	}
 	hit, b, err := provider.Artwork(ctx, user, query, c.Page, c.HitIndex, c.ImageID)
 	if err != nil {

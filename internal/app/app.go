@@ -52,6 +52,7 @@ type activeClaim struct {
 	epoch   int64
 }
 type App struct {
+	downloads    downloadQueue
 	scan         folderPolicy
 	private      []os.FileInfo
 	blockedPaths []string
@@ -126,7 +127,10 @@ func Open(ctx context.Context, dir, driver, dsn string, privateFiles ...string) 
 	}
 	return a, nil
 }
-func (a *App) Close() error { return errors.Join(a.db.Close(), a.Media.Close()) }
+func (a *App) Close() error {
+	a.downloads.close()
+	return errors.Join(a.db.Close(), a.Media.Close())
+}
 
 func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r wire.Reply, e error) {
 	if session == "" || user == "" {
@@ -136,6 +140,8 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	defer func() { r.Account = account }()
 	user = a.principal(user)
 	switch c.Op {
+	case "downloads.add", "downloads.list", "downloads.cancel", "downloads.retry", "downloads.clear":
+		return a.downloadCommand(ctx, account, user, session, c)
 	case "folders.list", "folders.set":
 		return a.folderCommand(ctx, account, c)
 	case "sources.set", "sources.search", "artwork.preview", "artwork.import":
@@ -146,6 +152,7 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 			if err := a.providers(ctx, user, &r); err != nil {
 				r.SourceWarning = true
 			}
+			r.DownloadsEnabled = a.downloadsVisible(user, r)
 		}
 		return r, e
 	case "preferences":

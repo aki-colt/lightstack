@@ -107,6 +107,8 @@ func (x *screen) view() {
 						x.devices()
 					case "folders":
 						x.folders()
+					case "downloads":
+						x.downloads()
 					case "upload":
 						x.upload()
 					case "reader":
@@ -262,6 +264,14 @@ func (x *screen) library() {
 			button(discoveryLabel(x.data.DiscoveryTitle), func() { choose(discoveryTab) })
 		}
 		ui.Box().Style(s.Grow(1))
+		if x.data.DownloadsEnabled {
+			button("下载任务", func() {
+				if !x.busy {
+					x.notice.Set("")
+					x.page.Set("downloads")
+				}
+			})
+		}
 		if len(x.data.Destinations) > 0 {
 			button("上传", func() {
 				if !x.busy {

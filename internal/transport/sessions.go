@@ -62,6 +62,9 @@ func (h *api) cancelSessions(device, view string) {
 	for id, s := range h.sessions {
 		if s.ctx.Err() != nil || device != "" && s.device == device || view != "" && s.view == view {
 			s.cancel()
+			if h.a != nil {
+				h.a.CancelDownloads(s.user, id)
+			}
 			delete(h.sessions, id)
 		}
 	}
@@ -98,7 +101,11 @@ func (h *api) issue(w http.ResponseWriter, r *http.Request, user, view string, d
 	ctx, cancel := context.WithDeadline(context.Background(), deadline)
 	token := rand.Text() + rand.Text()
 	h.mu.Lock()
-	h.sessions[digest(token)] = session{user: user, view: view, ctx: ctx, cancel: cancel, device: d.ID, expires: d.ExpiresAt, credential: sha256.Sum256([]byte(h.accounts[user]))}
+	sid := digest(token)
+	if h.a != nil {
+		context.AfterFunc(ctx, func() { h.a.CancelDownloads(user, sid) })
+	}
+	h.sessions[sid] = session{user: user, view: view, ctx: ctx, cancel: cancel, device: d.ID, expires: d.ExpiresAt, credential: sha256.Sum256([]byte(h.accounts[user]))}
 	h.mu.Unlock()
 	h.cookie(w, r, token, int(deadline.Unix()-now.Unix()))
 	if d.ID != "" {

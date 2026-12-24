@@ -180,15 +180,20 @@ func (h *api) authorized(w http.ResponseWriter, r *http.Request) {
 	if !parse(w, r, &cmd) {
 		return
 	}
-	requiresView := browser && cmd.Op != "library" || strings.HasPrefix(cmd.Op, "artwork.") || strings.HasPrefix(cmd.Op, "folders.")
+	requiresView := browser && cmd.Op != "library" || strings.HasPrefix(cmd.Op, "downloads.") || strings.HasPrefix(cmd.Op, "artwork.") || strings.HasPrefix(cmd.Op, "folders.")
 	if s.ctx.Err() != nil || view == "" && requiresView {
 		w.WriteHeader(401)
 		return
 	}
-	ctx, cancel := context.WithCancel(r.Context())
+	ctx, cancel := context.WithCancel(s.ctx)
 	defer cancel()
-	defer context.AfterFunc(s.ctx, cancel)()
+	defer context.AfterFunc(r.Context(), cancel)()
 	out, err := h.a.Run(ctx, s.user, digest(c.Value), cmd)
+	if strings.HasPrefix(cmd.Op, "downloads.") && s.ctx.Err() != nil {
+		h.a.CancelDownloads(s.user, digest(c.Value))
+		w.WriteHeader(401)
+		return
+	}
 	if cmd.Op == "library" {
 		out.DeviceID = s.device
 		out.ExpiresAt = s.expires

@@ -14,7 +14,12 @@ type Bookmark struct {
 	ID, Name, Description string
 	Position, Revision    int64
 }
+type Download struct {
+	ID, Title, Status, Destination, Message, Item string
+	Created                                       int64
+}
 type Command struct {
+	JobTitle                                  string     `json:",omitempty"`
 	FolderRevision                            string     `json:",omitempty"`
 	HitIndex                                  int        `json:",omitempty"`
 	ImageID                                   string     `json:",omitempty"`
@@ -58,6 +63,9 @@ type Cue struct {
 	Text       string
 }
 type Reply struct {
+	DownloadsEnabled bool              `json:",omitempty"`
+	Job              *Download         `json:",omitempty"`
+	Downloads        []Download        `json:",omitempty"`
 	Palette          *settings.Palette `json:",omitempty"`
 	FolderRevision   string            `json:",omitempty"`
 	CanManageFolders bool              `json:",omitempty"`
