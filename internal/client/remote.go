@@ -1,0 +1,81 @@
+// Package client adapts the portable application commands to HTTP.
+package client
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"net/http/cookiejar"
+	"net/url"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/aki-colt/lightstack/internal/wire"
+)
+
+var ErrLogin = errors.New("请登录资料库")
+var ErrConflict = errors.New("位置或收藏已在别处更新，请返回后重新打开")
+
+type Remote struct {
+	Base string
+	HTTP *http.Client
+}
+
+func Connect(address string) (*Remote, error) {
+	u, e := url.Parse(address)
+	if e != nil || u.User != nil || u.Hostname() == "" || u.RawQuery != "" || u.Fragment != "" || u.Scheme != "https" && !(u.Scheme == "http" && (net.ParseIP(u.Hostname()).IsLoopback() || u.Hostname() == "localhost")) {
+		return nil, errors.New("use HTTPS or a loopback server address")
+	}
+	h := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	if runtime.GOOS != "js" {
+		h.Jar, _ = cookiejar.New(nil)
+	}
+	return &Remote{Base: strings.TrimRight(u.String(), "/") + "/api/v1/", HTTP: h}, nil
+}
+func (r *Remote) Login(ctx context.Context, v wire.Login) error {
+	_, e := r.post(ctx, "login", v)
+	return e
+}
+func (r *Remote) Logout(ctx context.Context) error { _, e := r.post(ctx, "logout", nil); return e }
+func (r *Remote) Run(ctx context.Context, c wire.Command) (wire.Reply, error) {
+	return r.post(ctx, "action", c)
+}
+func (r *Remote) post(ctx context.Context, path string, v any) (out wire.Reply, err error) {
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	b, err := json.Marshal(v)
+	if err != nil {
+		return out, err
+	}
+	req, err := http.NewRequestWithContext(ctx, "POST", r.Base+path, bytes.NewReader(b))
+	if err != nil {
+		return out, err
+	}
+	req.Header.Set("X-Lightstack", "1")
+	req.Header.Set("Content-Type", "application/json")
+	if runtime.GOOS == "js" {
+		req.Header.Set("js.fetch:redirect", "error")
+	}
+	resp, err := r.HTTP.Do(req)
+	if err != nil {
+		return out, errors.New("连接中断，请检查服务器")
+	}
+	defer resp.Body.Close()
+	switch resp.StatusCode {
+	case 401:
+		return out, ErrLogin
+	case 409:
+		return out, ErrConflict
+	case 200:
+		err = json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(&out)
+		if err == nil {
+			return out, nil
+		}
+	}
+	return out, errors.New("操作未确认，请刷新后重试")
+}
