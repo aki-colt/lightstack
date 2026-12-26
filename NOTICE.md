@@ -30,7 +30,7 @@ This inventory covers Go 1.27.5 and the union of native desktop, headless server
 | github.com/mattn/go-isatty | v0.0.24 | MIT | desktop, server |
 | github.com/ncruces/go-strftime | v1.1.0 | MIT | desktop, server |
 | github.com/remyoudompheng/bigfft | v0.0.0-20230129092748-24d4a6f8daec | BSD-3-Clause | desktop, server |
-| golang.org/x/crypto | v0.57.0 | BSD-3-Clause | optional desktop (mygo_updates_pq) |
+| golang.org/x/crypto | v0.57.0 | BSD-3-Clause | server, optional desktop (mygo_updates_pq) |
 | golang.org/x/image | v0.46.0 | BSD-3-Clause | desktop |
 | golang.org/x/sync | v0.24.0 | BSD-3-Clause | desktop, server |
 | golang.org/x/sys | v0.50.0 | BSD-3-Clause | desktop, server |

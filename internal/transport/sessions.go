@@ -4,7 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
+
 	"encoding/hex"
 	"errors"
 	"net"
@@ -48,7 +48,7 @@ func (h *api) current(value string) (session, bool) {
 	defer h.mu.Unlock()
 	id := digest(value)
 	s, ok := h.sessions[id]
-	if ok && (s.ctx.Err() != nil || s.credential != sha256.Sum256([]byte(h.accounts[s.user]))) {
+	if ok && (s.ctx.Err() != nil || s.credential != sha256.Sum256(h.accounts[s.user].SigningKey())) {
 		delete(h.sessions, id)
 		s.cancel()
 		return session{}, false
@@ -105,7 +105,7 @@ func (h *api) issue(w http.ResponseWriter, r *http.Request, user, view string, d
 	if h.a != nil {
 		context.AfterFunc(ctx, func() { h.a.CancelDownloads(user, sid) })
 	}
-	h.sessions[sid] = session{user: user, view: view, ctx: ctx, cancel: cancel, device: d.ID, expires: d.ExpiresAt, credential: sha256.Sum256([]byte(h.accounts[user]))}
+	h.sessions[sid] = session{user: user, view: view, ctx: ctx, cancel: cancel, device: d.ID, expires: d.ExpiresAt, credential: sha256.Sum256(h.accounts[user].SigningKey())}
 	h.mu.Unlock()
 	h.cookie(w, r, token, int(deadline.Unix()-now.Unix()))
 	if d.ID != "" {
@@ -121,8 +121,15 @@ func (h *api) login(w http.ResponseWriter, r *http.Request) {
 	if !parse(w, r, &l) {
 		return
 	}
-	expected, ok := h.accounts[l.Account]
-	if !ok || len(expected) < 16 || subtle.ConstantTimeCompare([]byte(l.Key), []byte(expected)) != 1 {
+	select {
+	case h.verification <- struct{}{}:
+	default:
+		w.WriteHeader(http.StatusTooManyRequests)
+		return
+	}
+	verified := h.accounts[l.Account].Verify(l.Key)
+	<-h.verification
+	if !verified {
 		w.WriteHeader(401)
 		return
 	}

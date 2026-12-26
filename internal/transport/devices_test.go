@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aki-colt/lightstack/internal/accounts"
 	"github.com/aki-colt/lightstack/internal/app"
 	"github.com/aki-colt/lightstack/internal/wire"
 )
@@ -85,6 +86,83 @@ func deviceTestHost(t *testing.T, dir, dsn string, accounts map[string]string) (
 		t.Fatal(err)
 	}
 	return h, a
+}
+
+func TestProtectedLoginAndRestart(t *testing.T) {
+	dir, dsn := t.TempDir(), filepath.Join(t.TempDir(), "state.db")
+	start := func(raw []byte) (http.Handler, *app.App) {
+		t.Helper()
+		entries, err := accounts.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a, err := app.Open(t.Context(), dir, "sqlite", dsn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { a.Close() })
+		h, err := MountAccounts("/books/", a, t.TempDir(), entries)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h, a
+	}
+	raw, err := accounts.Create("alice", []byte("短"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, a := start(raw)
+	b := browserSession{}
+	for _, wrong := range []string{"", "短 ", "bad"} {
+		b.request(t, h, "login", wire.Login{Account: "alice", Key: wrong, Remember: true}, 401)
+	}
+	login := wire.Login{Account: "alice", Key: "短", Remember: true}
+	first := b.request(t, h, "login", login, 200)
+	if err := a.Close(); err != nil {
+		t.Fatal(err)
+	}
+	h, a = start(raw)
+	resumed := first.request(t, h, "refresh", nil, 200)
+	if resumed.refresh == nil || resumed.refresh.Value == first.refresh.Value || resumed.reply.DeviceID != first.reply.DeviceID {
+		t.Fatal("device not rotated")
+	}
+	resumed.request(t, h, "action", wire.Command{Op: "library"}, 200)
+	if err := a.Close(); err != nil {
+		t.Fatal(err)
+	}
+	replacement, err := accounts.Create("alice", []byte("y"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, _ = start(replacement)
+	resumed.request(t, h, "refresh", nil, 401)
+	b.request(t, h, "login", login, 401)
+}
+
+func TestNonemptyPasswords(t *testing.T) {
+	dir, dsn := t.TempDir(), filepath.Join(t.TempDir(), "state.db")
+	users := map[string]string{"a": "x", "b": "短", "c": " a ", "empty": ""}
+	h, a := deviceTestHost(t, dir, dsn, users)
+	b := browserSession{}
+	for _, user := range []string{"a", "b", "c", "empty", "missing"} {
+		b.request(t, h, "login", wire.Login{Account: user}, 401)
+	}
+	b.request(t, h, "login", wire.Login{Account: "c", Key: "a"}, 401)
+	for _, user := range []string{"b", "c"} {
+		b.request(t, h, "login", wire.Login{Account: user, Key: users[user]}, 200)
+	}
+	first := b.request(t, h, "login", wire.Login{Account: "a", Key: "x", Remember: true}, 200)
+	if err := a.Close(); err != nil {
+		t.Fatal(err)
+	}
+	h, _ = deviceTestHost(t, dir, dsn, users)
+	next := first.request(t, h, "refresh", nil, 200)
+	if next.refresh == nil || next.refresh.Value == first.refresh.Value {
+		t.Fatal("missing rotation")
+	}
+	next.request(t, h, "devices", nil, 200)
+	h, _ = deviceTestHost(t, dir, dsn, map[string]string{"a": "y"})
+	next.request(t, h, "refresh", nil, 401)
 }
 
 func TestRememberedSessions(t *testing.T) {

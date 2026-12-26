@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aki-colt/lightstack/internal/accounts"
 	"github.com/aki-colt/lightstack/internal/app"
 	"github.com/aki-colt/lightstack/internal/mount"
 	"github.com/aki-colt/lightstack/internal/store"
@@ -33,13 +34,14 @@ type session struct {
 	cancel     context.CancelFunc
 }
 type api struct {
-	authMu      sync.Mutex
-	registry    app.DeviceRegistry
-	scope, name string
-	a           *app.App
-	accounts    map[string]string
-	mu          sync.Mutex
-	sessions    map[string]session
+	authMu       sync.Mutex
+	registry     app.DeviceRegistry
+	scope, name  string
+	a            *app.App
+	accounts     map[string]accounts.Entry
+	verification chan struct{}
+	mu           sync.Mutex
+	sessions     map[string]session
 }
 
 func Handler(a *app.App, web string, accounts map[string]string) http.Handler {
@@ -48,7 +50,17 @@ func Handler(a *app.App, web string, accounts map[string]string) http.Handler {
 }
 
 // Mount preserves the configured prefix on the wire, including session cookies.
-func Mount(raw string, a *app.App, web string, accounts map[string]string) (http.Handler, error) {
+func Mount(raw string, a *app.App, web string, passwords map[string]string) (http.Handler, error) {
+	entries := make(map[string]accounts.Entry, len(passwords))
+	for id, password := range passwords {
+		entries[id] = accounts.Password(password)
+	}
+	return MountAccounts(raw, a, web, entries)
+}
+
+// MountAccounts accepts validated server records. Limit concurrent Argon2id work
+// per mounted service without blocking session renewal or playback.
+func MountAccounts(raw string, a *app.App, web string, entries map[string]accounts.Entry) (http.Handler, error) {
 	scope, err := mount.Path(raw)
 	if err != nil {
 		return nil, err
@@ -57,7 +69,7 @@ func Mount(raw string, a *app.App, web string, accounts map[string]string) (http
 	if scope != "/" {
 		name += fmt.Sprintf("_%.16x", sha256.Sum256([]byte(scope)))
 	}
-	h := &api{scope: scope, name: name, a: a, accounts: accounts, sessions: map[string]session{}}
+	h := &api{scope: scope, name: name, a: a, accounts: entries, verification: make(chan struct{}, 2), sessions: map[string]session{}}
 	var instance string
 	if a != nil {
 		h.registry = a.DeviceRegistry(scope)

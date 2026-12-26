@@ -36,6 +36,20 @@ Linux 和 macOS 请使用 `./desktop` 和 `./server`，参数相同。本机模�
 
 ## 浏览器和远程桌面
 
+登录框中的「访问密钥」就是账号密码。密码非空即可，单个字符也能使用，空格会保留。短密码更容易被猜中，建议使用较长且独立的密码。登录请求沿用原有 8 KiB 上限，包含 JSON 字段。密码长度与 AES 密钥长度无关。
+
+长期运行时，建议在媒体目录外、仅本人可访问的目录里生成私有账号文件。以下命令使用 Bash，通过标准输入读取一行 UTF-8 密码，拒绝覆盖已有文件。
+
+```bash
+read -r -s -p '新密码: ' password
+printf '\n'
+printf '%s' "$password" | ./server create-account viewer ./viewer.json
+unset password
+LIGHTSTACK_ACCOUNTS="$(cat ./viewer.json)" ./server -media ./Media -state ./service.db
+```
+
+账号文件包含加盐的 Argon2id 密码验证值和独立随机生成的设备签名密钥。请妥善保管，重启时沿用同一文件。修改密码时生成新文件并用它重启，之前记住该账号的设备需要重新登录。旧版 JSON 字符串账号仍可使用，沿用原有设备签名，配置值须按明文密码保管。
+
 临时测试可在 PowerShell 生成独立密钥。启动服务前请私下向登录者提供 `$access` 的值，长期运行请使用密钥管理工具。不要将密钥提交到仓库。
 
 ```powershell

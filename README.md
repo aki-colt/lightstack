@@ -38,6 +38,20 @@ Desktop verifies the deployment ID and API version without sending cookies befor
 
 ## Connect a browser or remote desktop
 
+The **访问密钥** field takes your account password. Any nonempty password fits the policy, including one character. Spaces are significant. Use a long, unique password to reduce guessing risk. The existing 8 KiB login request limit includes the JSON fields. Password length is independent of AES key size.
+
+For persistent service, create a private account record outside the media tree. In Bash, use an owner-only directory and a new filename. The command accepts one UTF-8 line over stdin and refuses to overwrite a file.
+
+```bash
+read -r -s -p 'New password: ' password
+printf '\n'
+printf '%s' "$password" | ./server create-account viewer ./viewer.json
+unset password
+LIGHTSTACK_ACCOUNTS="$(cat ./viewer.json)" ./server -media ./Media -state ./service.db
+```
+
+The file contains a salted Argon2id verifier and a separate random device signing key. Keep it private and reuse the same file across restarts. To change the password, create a new record and restart with it. Remembered devices for that account must sign in again. Existing JSON string accounts still work and retain their original device signatures. Protect those values as plaintext passwords.
+
 For a temporary session, generate a unique key in PowerShell. Before starting the server, make the value of `$access` available privately to the person signing in. Use a secret manager for ongoing operation. Never commit credentials.
 
 ```powershell

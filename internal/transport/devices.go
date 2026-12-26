@@ -28,7 +28,7 @@ func (h *api) clearCookies(w http.ResponseWriter, r *http.Request) {
 // retired credential from an arbitrary guess at a publicly listed device ID.
 // The database never receives this MAC, the account key or the raw token.
 func (h *api) sign(user, body string) string {
-	mac := hmac.New(sha256.New, []byte(h.accounts[user]))
+	mac := hmac.New(sha256.New, h.accounts[user].SigningKey())
 	mac.Write([]byte("lightstack/refresh/v1\x00" + h.scope + "\x00" + h.registry.Account(user) + "\x00" + body))
 	return hex.EncodeToString(mac.Sum(nil))
 }
@@ -68,8 +68,8 @@ func (h *api) authenticateRefresh(w http.ResponseWriter, r *http.Request) (store
 		return deny(503)
 	}
 	user := ""
-	for account, key := range h.accounts {
-		if len(key) >= 16 && h.registry.Account(account) == d.User {
+	for account, entry := range h.accounts {
+		if len(entry.SigningKey()) != 0 && h.registry.Account(account) == d.User {
 			user = account
 			break
 		}

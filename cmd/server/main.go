@@ -3,7 +3,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -14,6 +13,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/aki-colt/lightstack/internal/accounts"
 	"github.com/aki-colt/lightstack/internal/app"
 	"github.com/aki-colt/lightstack/internal/extensions"
 	"github.com/aki-colt/lightstack/internal/mount"
@@ -23,6 +23,9 @@ import (
 )
 
 func main() {
+	if len(os.Args) >= 2 && os.Args[1] == "create-account" {
+		os.Exit(enroll(os.Args[2:]))
+	}
 	if len(os.Args) >= 2 && (os.Args[1] == "migrate" || os.Args[1] == "inventory") {
 		os.Exit(offline(os.Args[1], os.Args[2:]))
 	}
@@ -78,16 +81,16 @@ func main() {
 	if err != nil || (*cert == "") != (*key == "") || *cert == "" && !net.ParseIP(host).IsLoopback() {
 		log.Fatal("use TLS on non-loopback addresses")
 	}
-	var accounts map[string]string
-	if json.Unmarshal([]byte(os.Getenv("LIGHTSTACK_ACCOUNTS")), &accounts) != nil || len(accounts) == 0 {
+	raw := []byte(os.Getenv("LIGHTSTACK_ACCOUNTS"))
+	os.Unsetenv("LIGHTSTACK_ACCOUNTS")
+	if len(raw) == 0 {
 		log.Fatal("set LIGHTSTACK_ACCOUNTS")
 	}
-	for id, secret := range accounts {
-		if len(id) == 0 || len(id) > 64 || len(secret) < 16 {
-			log.Fatal("invalid account configuration")
-		}
+	usersByName, err := accounts.Parse(raw)
+	clear(raw)
+	if err != nil {
+		log.Fatal(err)
 	}
-	os.Unsetenv("LIGHTSTACK_ACCOUNTS")
 	if *dir == "" {
 		log.Fatal("set -media")
 	}
@@ -107,12 +110,12 @@ func main() {
 		}
 	}
 	for _, u := range users {
-		if _, ok := accounts[u]; !ok {
+		if _, ok := usersByName[u]; !ok {
 			log.Fatal("unknown uploader")
 		}
 	}
 	for _, m := range managers {
-		if _, ok := accounts[m]; !ok {
+		if _, ok := usersByName[m]; !ok {
 			log.Fatal("unknown folder manager")
 		}
 	}
@@ -151,7 +154,7 @@ func main() {
 	if err != nil {
 		log.Fatal("missing executable path")
 	}
-	handler, err := transport.Mount(*base, a, filepath.Join(filepath.Dir(exe), "web"), accounts)
+	handler, err := transport.MountAccounts(*base, a, filepath.Join(filepath.Dir(exe), "web"), usersByName)
 	if err != nil {
 		log.Fatal(err)
 	}
