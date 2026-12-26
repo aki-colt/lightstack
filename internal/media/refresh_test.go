@@ -48,3 +48,27 @@ func TestWatchDuringTransfer(t *testing.T) {
 	}
 	check(4, 0, 0, 0)
 }
+
+func TestWatchCountsFreshObservation(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "recent.txt")
+	if err := os.WriteFile(file, []byte("recent"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	l, err := OpenWatched(dir, "fresh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	st, err := os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := st.ModTime()
+	for i, delay := range []time.Duration{0, 55 * time.Second, time.Minute} {
+		r, err := l.Refresh(t.Context(), now.Add(delay), true)
+		if err != nil || i < 2 && r.Pending != 1 || i == 2 && l.Count() != 1 {
+			t.Fatalf("step %d: %+v %v", i, r, err)
+		}
+	}
+}
