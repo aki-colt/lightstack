@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -28,18 +29,22 @@ type tree struct {
 	identity string
 }
 type savedFolder struct {
-	Path, Key string
-	Storage   bool
+	Path, Key        string
+	Storage, Primary bool
 }
 type attachedFolder struct {
 	savedFolder
 	tree
 	lib     *media.Library
 	missing int
+	stats   media.RefreshStats
 }
 type folderPolicy struct {
-	trees    map[string]tree
-	managers map[string]bool
+	readonly    map[string]bool
+	scopePrefix string
+	scanning    bool
+	trees       map[string]tree
+	managers    map[string]bool
 	// Configuration and index publication share App.publishMu.
 	revision string
 	active   []attachedFolder
@@ -62,7 +67,20 @@ func overlaps(a, b string) bool {
 // ConfigureFolders consumes operator grants once at startup. Database records
 // cannot grant access to a tree omitted from the current command line.
 func (a *App) ConfigureFolders(ctx context.Context, mounts, managers []string, excluded ...string) error {
-	for _, name := range excluded {
+	return a.ConfigureManaged(ctx, FolderGrants{Trees: mounts, Managers: managers, Excluded: excluded})
+}
+
+// FolderGrants separates physical access granted at startup from editable scan selections.
+type FolderGrants struct {
+	Trees, Managers, Excluded, ReadOnly []string
+	Initial                             []wire.ScanRoot
+	// Preserve existing item IDs on deployments that used named watch roots.
+	WatchPrefix string
+}
+
+func (a *App) ConfigureManaged(ctx context.Context, g FolderGrants) error {
+	mounts, managers := g.Trees, g.Managers
+	for _, name := range g.Excluded {
 		if name == "" {
 			continue
 		}
@@ -75,13 +93,19 @@ func (a *App) ConfigureFolders(ctx context.Context, mounts, managers []string, e
 		}
 		a.blockedPaths = append(a.blockedPaths, full)
 	}
+	if len(mounts) == 0 && len(g.Initial)+len(g.ReadOnly) > 0 {
+		return store.ErrInvalid
+	}
 	if len(mounts) == 0 {
 		return nil
 	}
 	if len(mounts) > 64 || len(managers) == 0 || a.scan.trees != nil {
 		return store.ErrInvalid
 	}
-	p := folderPolicy{trees: map[string]tree{}, managers: map[string]bool{}}
+	p := folderPolicy{trees: map[string]tree{}, managers: map[string]bool{}, readonly: map[string]bool{}, scopePrefix: g.WatchPrefix}
+	for _, name := range g.ReadOnly {
+		p.readonly[name] = true
+	}
 	for _, u := range managers {
 		if u == "" {
 			return store.ErrInvalid
@@ -98,7 +122,13 @@ func (a *App) ConfigureFolders(ctx context.Context, mounts, managers []string, e
 			return store.ErrInvalid
 		}
 		t := tree{dir: base}
-		if entry, err := os.Lstat(base); err == nil && entry.IsDir() && entry.Mode()&os.ModeSymlink == 0 {
+		if p.readonly[alias] {
+			if st, err := media.CheckTree(base); err == nil {
+				if pinned, err := pinDirectory(base); err == nil && os.SameFile(pinned.info, st) {
+					t = pinned
+				}
+			}
+		} else if entry, err := os.Lstat(base); err == nil && entry.IsDir() && entry.Mode()&os.ModeSymlink == 0 {
 			if real, err := filepath.EvalSymlinks(base); err == nil {
 				base = real
 				if pinned, err := pinDirectory(base); err == nil {
@@ -121,6 +151,11 @@ func (a *App) ConfigureFolders(ctx context.Context, mounts, managers []string, e
 		}
 		p.trees[alias] = t
 	}
+	for alias := range p.readonly {
+		if _, ok := p.trees[alias]; !ok {
+			return store.ErrInvalid
+		}
+	}
 	rev, raw, e := a.db.ScanRoots(ctx, a.principal(""))
 	if e != nil {
 		return e
@@ -133,11 +168,39 @@ func (a *App) ConfigureFolders(ctx context.Context, mounts, managers []string, e
 		return store.ErrInvalid
 	}
 	a.scan = p
+	if rev == "" && len(g.Initial) > 0 {
+		if len(g.Initial) > 32 {
+			return store.ErrInvalid
+		}
+		for _, r := range g.Initial {
+			if _, ok := p.trees[r.Path]; !ok || r.Primary && !r.Storage || r.Storage && a.readOnly(r.Path) {
+				return store.ErrInvalid
+			}
+			var key string
+			if t, e := a.resolveFolder(r.Path); e == nil {
+				key = t.key()
+			}
+			saved = append(saved, savedFolder{Path: r.Path, Key: key, Storage: r.Storage, Primary: r.Primary})
+		}
+		data, e := json.Marshal(saved)
+		if e != nil {
+			return e
+		}
+		rev, e = a.db.SetScanRoots(ctx, a.principal(""), "", string(data))
+		if e != nil {
+			return e
+		}
+	}
 	next := make([]attachedFolder, 0, len(saved))
 	for _, f := range saved {
+		if a.readOnly(f.Path) {
+			f.Storage = false
+			f.Primary = false
+		}
 		item := attachedFolder{savedFolder: f}
 		dir, err := a.resolveFolder(f.Path)
-		if err == nil && dir.key() == f.Key {
+		if err == nil && (dir.key() == f.Key || f.Key == "" && a.readOnly(f.Path)) {
+			item.Key = dir.key()
 			item.tree = dir
 			if err = a.indexFolder(ctx, &item); err != nil {
 				if ctx.Err() != nil {
@@ -147,7 +210,7 @@ func (a *App) ConfigureFolders(ctx context.Context, mounts, managers []string, e
 			}
 		}
 		if item.lib != nil {
-			if e := a.Media.Attach(item.Key, item.lib); e != nil {
+			if e := a.Media.Attach(a.scope(item), item.lib); e != nil {
 				item.lib.Close()
 				return e
 			}
@@ -187,8 +250,34 @@ func (a *App) resolveFolder(logical string) (tree, error) {
 	}
 	parts := strings.Split(logical, "/")
 	base := a.scan.trees[parts[0]]
+	if base.info == nil && a.scan.readonly[parts[0]] {
+		if st, e := media.CheckTree(base.dir); e == nil {
+			base.info = st
+		}
+	}
 	if base.info == nil {
 		return tree{}, store.ErrInvalid
+	}
+	if a.readOnly(logical) {
+		for _, part := range parts[1:] {
+			if !validFolder(part) || media.Temporary(part) {
+				return tree{}, store.ErrInvalid
+			}
+		}
+		dir := filepath.Join(base.dir, filepath.Join(parts[1:]...))
+		st, err := media.CheckTree(dir)
+		if err != nil || !media.SameVolume(base.info, st) {
+			return tree{}, store.ErrInvalid
+		}
+		origin, err := media.CheckTree(base.dir)
+		if err != nil || !os.SameFile(origin, base.info) {
+			return tree{}, store.ErrConflict
+		}
+		t, e := pinDirectory(dir)
+		if e != nil || !os.SameFile(t.info, st) {
+			return tree{}, store.ErrConflict
+		}
+		return t, nil
 	}
 	cur := base.dir
 	info, e := os.Lstat(cur)
@@ -217,10 +306,10 @@ func (a *App) resolveFolder(logical string) (tree, error) {
 }
 
 func (a *App) folderView(ctx context.Context, logical string) (wire.Reply, error) {
-	v := &wire.FolderView{Path: logical}
+	v := &wire.FolderView{Path: logical, ReadOnly: a.readOnly(logical), Watching: len(a.scan.readonly) > 0}
 	if logical == "" {
 		for label, t := range a.scan.trees {
-			if t.info != nil {
+			if t.info != nil || a.readOnly(label) {
 				v.Children = append(v.Children, label)
 			}
 		}
@@ -249,6 +338,9 @@ func (a *App) folderView(ctx context.Context, logical string) (wire.Reply, error
 			if ctx.Err() != nil {
 				return wire.Reply{}, ctx.Err()
 			}
+			if v.ReadOnly && media.Temporary(d.Name()) {
+				continue
+			}
 			if d.IsDir() && d.Type()&os.ModeSymlink == 0 && validFolder(d.Name()) && len(logical)+1+len(d.Name()) <= 400 {
 				v.Children = append(v.Children, d.Name())
 			}
@@ -258,13 +350,26 @@ func (a *App) folderView(ctx context.Context, logical string) (wire.Reply, error
 	a.publishMu.RLock()
 	defer a.publishMu.RUnlock()
 	v.Revision = a.scan.revision
+	v.Scanning = a.scan.scanning
 	for _, d := range a.scan.active {
-		v.Roots = append(v.Roots, wire.ScanRoot{Path: d.Path, Storage: d.Storage, Offline: d.lib == nil})
+		v.Roots = append(v.Roots, a.scanRoot(d))
 	}
 	return wire.Reply{Folders: v}, nil
 }
 
 func (a *App) indexFolder(ctx context.Context, d *attachedFolder) error {
+	if a.readOnly(d.Path) {
+		lib, e := media.OpenWatched(d.dir, a.scope(*d), a.private...)
+		if e != nil {
+			return e
+		}
+		if !lib.SameRoot(d.info) {
+			lib.Close()
+			return store.ErrConflict
+		}
+		d.lib = lib
+		return nil
+	}
 	lib, err := media.OpenScoped(ctx, d.dir, d.Key, a.private...)
 	if err != nil {
 		return err
@@ -302,7 +407,13 @@ func (a *App) folderCommand(ctx context.Context, account string, c wire.Command)
 		return wire.Reply{}, ErrForbidden
 	}
 	if c.Op == "folders.list" {
-		return a.folderView(ctx, c.FolderPath)
+		return a.viewFor(ctx, account, c.FolderPath)
+	}
+	if c.Op == "folders.scan" {
+		if e := a.RefreshFolders(ctx, time.Now()); e != nil {
+			return wire.Reply{}, e
+		}
+		return a.viewFor(ctx, account, "")
 	}
 	if !a.uploadMu.TryLock() {
 		return wire.Reply{}, ErrBusy
@@ -310,6 +421,9 @@ func (a *App) folderCommand(ctx context.Context, account string, c wire.Command)
 	defer a.uploadMu.Unlock()
 	if c.Revision != a.scan.revision {
 		return wire.Reply{}, store.ErrConflict
+	}
+	if c.Op == "folders.mkdir" {
+		return a.createDirectory(ctx, account, c)
 	}
 	if len(c.Roots) > 32 {
 		return wire.Reply{}, store.ErrInvalid
@@ -322,30 +436,40 @@ func (a *App) folderCommand(ctx context.Context, account string, c wire.Command)
 			lib.Close()
 		}
 	}()
+	hasPrimary := false
 	for _, r := range c.Roots {
+		if r.Storage && a.readOnly(r.Path) {
+			return wire.Reply{}, ErrForbidden
+		}
+		if r.Primary && (hasPrimary || !r.Storage) {
+			return wire.Reply{}, store.ErrInvalid
+		}
+		hasPrimary = hasPrimary || r.Primary
 		d := attachedFolder{savedFolder: savedFolder{Path: r.Path, Storage: r.Storage}}
+		fresh := true
 		for _, old := range a.scan.active {
 			if old.Path == r.Path {
+				fresh = false
 				d = old
 				d.Storage = r.Storage
 				break
 			}
 		}
+		d.Primary = r.Primary
 		reconnect := d.lib == nil && r.Path == c.FolderPath
-		fresh := d.Key == ""
 		if fresh || reconnect {
 			t, err := a.resolveFolder(r.Path)
 			if err != nil {
 				return wire.Reply{}, err
 			}
-			if !fresh && d.Key != t.key() {
+			if d.Key != "" && d.Key != t.key() {
 				return wire.Reply{}, store.ErrConflict
 			}
 			d.tree, d.Key = t, t.key()
 			d.missing = 0
 		}
 		for _, other := range next {
-			if d.Key == other.Key || overlaps(d.Path, other.Path) || d.info != nil && other.info != nil && os.SameFile(d.info, other.info) {
+			if d.Key != "" && d.Key == other.Key || overlaps(d.Path, other.Path) || d.info != nil && other.info != nil && os.SameFile(d.info, other.info) {
 				return wire.Reply{}, store.ErrInvalid
 			}
 		}
@@ -380,13 +504,13 @@ func (a *App) publishFolders(ctx context.Context, next []attachedFolder, data st
 	}
 	for _, old := range a.scan.active {
 		if old.lib != nil && !slices.ContainsFunc(next, func(n attachedFolder) bool { return n.lib == old.lib }) {
-			a.Media.Detach(old.Key)
+			a.Media.Detach(a.scope(old))
 			old.lib.Close()
 		}
 	}
 	for _, d := range next {
 		if d.lib != nil && !slices.ContainsFunc(a.scan.active, func(old attachedFolder) bool { return old.lib == d.lib }) {
-			if e := a.Media.Attach(d.Key, d.lib); e != nil {
+			if e := a.Media.Attach(a.scope(d), d.lib); e != nil {
 				return e
 			}
 		}

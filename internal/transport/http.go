@@ -208,7 +208,7 @@ func (h *api) authorized(w http.ResponseWriter, r *http.Request) {
 	if !parse(w, r, &cmd) {
 		return
 	}
-	requiresView := browser && cmd.Op != "library" || cmd.Op == "sources.favorite" || strings.HasPrefix(cmd.Op, "downloads.") || strings.HasPrefix(cmd.Op, "artwork.") || strings.HasPrefix(cmd.Op, "folders.")
+	requiresView := browser && cmd.Op != "library" || cmd.Op == "metadata.set" || cmd.Op == "sources.favorite" || strings.HasPrefix(cmd.Op, "downloads.") || strings.HasPrefix(cmd.Op, "artwork.") || strings.HasPrefix(cmd.Op, "folders.") || strings.HasPrefix(cmd.Op, "collections.")
 	if s.ctx.Err() != nil || view == "" && requiresView {
 		w.WriteHeader(401)
 		return
@@ -260,7 +260,7 @@ func (g guardedFile) Read(p []byte) (int, error) {
 }
 func serveStream(a *app.App, id string, w http.ResponseWriter, r *http.Request, ctx context.Context) {
 	item, ok := a.Media.Lookup(id)
-	if !ok || item.Kind != "video" {
+	if !ok || (item.Kind != "video" && item.Kind != "audio") {
 		w.WriteHeader(404)
 		return
 	}
@@ -272,5 +272,5 @@ func serveStream(a *app.App, id string, w http.ResponseWriter, r *http.Request, 
 	defer f.Close()
 	w.Header().Set("Content-Type", a.Media.VideoContentType(id))
 	w.Header().Set("ETag", `"`+id+`"`)
-	http.ServeContent(w, r, "video.mp4", time.Time{}, guardedFile{f, ctx})
+	http.ServeContent(w, r, item.Kind, time.Time{}, guardedFile{f, ctx})
 }

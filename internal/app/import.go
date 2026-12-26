@@ -167,6 +167,15 @@ func (a *App) destinations(account string) []string {
 		}
 	}
 	slices.Sort(result)
+	for _, d := range a.scan.active {
+		if d.Primary && d.Storage && d.lib != nil {
+			if i := slices.Index(result, d.Path); i > 0 {
+				copy(result[1:i+1], result[:i])
+				result[0] = d.Path
+			}
+			break
+		}
+	}
 	return result
 }
 
@@ -251,6 +260,16 @@ func publishedItem(lib *media.Library, id string) (wire.Item, error) {
 }
 
 func (a *App) Import(ctx context.Context, account string, m wire.Upload, next NextFile) (wire.Item, error) {
+	it, err := a.importFile(ctx, account, m, next)
+	if err == nil {
+		a.publishMu.RLock()
+		a.decorate(&it)
+		a.publishMu.RUnlock()
+	}
+	return it, err
+}
+
+func (a *App) importFile(ctx context.Context, account string, m wire.Upload, next NextFile) (wire.Item, error) {
 	if !a.CanUpload(account) {
 		return wire.Item{}, ErrForbidden
 	}

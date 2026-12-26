@@ -58,6 +58,8 @@ func (a *App) restoreEditorial(ctx context.Context) error {
 		}
 		items[id] = it
 	}
+	a.editorial = items
+	a.editorialRaw = data
 	a.Media.Annotate(items)
 	return nil
 }

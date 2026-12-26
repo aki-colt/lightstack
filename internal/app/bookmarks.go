@@ -11,7 +11,7 @@ func validMark(item wire.Item, at int64) bool {
 	if item.Kind == "image" {
 		return false
 	}
-	if item.Kind == "video" {
+	if item.Kind == "video" || item.Kind == "audio" {
 		return at >= 0 && item.DurationMS > 0 && at <= item.DurationMS
 	}
 	return at >= 0 && at < item.Pages

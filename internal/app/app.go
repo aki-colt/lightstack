@@ -37,7 +37,7 @@ func reserveMedia(ctx context.Context) error {
 }
 
 func validProgress(it wire.Item, pos int64) bool {
-	if it.Kind == "video" && it.DurationMS == 0 {
+	if (it.Kind == "video" || it.Kind == "audio") && it.DurationMS == 0 {
 		return pos >= 0 && pos <= 7*24*3600*1000
 	}
 	return validMark(it, pos)
@@ -52,6 +52,8 @@ type activeClaim struct {
 	epoch   int64
 }
 type App struct {
+	editorial    map[string]wire.Item
+	editorialRaw map[string]string
 	downloads    downloadQueue
 	scan         folderPolicy
 	private      []os.FileInfo
@@ -142,7 +144,11 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	switch c.Op {
 	case "downloads.add", "downloads.list", "downloads.cancel", "downloads.retry", "downloads.clear":
 		return a.downloadCommand(ctx, account, user, session, c)
-	case "folders.list", "folders.set":
+	case "metadata.set":
+		return r, a.editMedia(ctx, account, c)
+	case "collections.edit":
+		return r, a.editCollections(ctx, user, c.Collection)
+	case "folders.list", "folders.set", "folders.mkdir", "folders.scan":
 		return a.folderCommand(ctx, account, c)
 	case "sources.favorite":
 		return r, a.favoriteLink(ctx, user, c)
@@ -189,6 +195,9 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	peer := sha256.Sum256([]byte(session))
 	switch c.Op {
 	case "metadata":
+		a.publishMu.RLock()
+		a.decorate(&item)
+		a.publishMu.RUnlock()
 		r.Metadata = &item
 	case "bookmarks", "bookmark.put", "bookmark.resolve", "bookmark.delete":
 		return a.bookmarks(ctx, user, item, c)
@@ -213,12 +222,12 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 			return r, err
 		}
 		r.Epoch, r.Position = p.Epoch, p.Position
-		if item.Kind == "video" && item.DurationMS > 0 {
+		if (item.Kind == "video" || item.Kind == "audio") && item.DurationMS > 0 {
 			r.Position = min(r.Position, item.DurationMS)
 		}
 
 	case "page":
-		if item.Kind == "video" || c.Position < 0 || c.Position >= item.Pages {
+		if item.Kind == "video" || item.Kind == "audio" || c.Position < 0 || c.Position >= item.Pages {
 			return r, store.ErrInvalid
 		}
 		r.Detail, e = a.Media.Detail(item.ID, c.Position)
@@ -241,7 +250,7 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 		if strings.TrimSpace(c.Folder) == "" || len(c.Folder) > 96 {
 			return r, store.ErrInvalid
 		}
-		_, e = a.db.Add(ctx, user, strings.TrimSpace(c.Folder), c.Item)
+		_, e = a.db.AddAtRevision(ctx, user, strings.TrimSpace(c.Folder), c.Item, c.Revision)
 	default:
 		e = store.ErrInvalid
 	}
@@ -268,12 +277,20 @@ func (a *App) library(ctx context.Context, user, account string) (r wire.Reply, 
 	for _, d := range a.scan.active {
 		r.Unavailable += d.missing
 	}
-	r.Items = a.Media.Snapshot()
+	r.CanEditMedia = a.canEditMedia(account)
+	names := map[string]string{"": "主资料库"}
+	for _, d := range a.scan.active {
+		names[a.scope(d)] = d.Path
+	}
+	r.Items = a.Media.SnapshotAt(names)
+	for i := range r.Items {
+		a.decorate(&r.Items[i])
+	}
 	boundMetadata(r.Items)
 	if err := a.resumePositions(ctx, user, r.Items); err != nil {
 		return r, err
 	}
-	rows, links, err := a.db.Collection(ctx, user)
+	rows, links, err := a.loadCollections(ctx, user, &r)
 	if err != nil {
 		return r, err
 	}
@@ -284,6 +301,8 @@ func (a *App) library(ctx context.Context, user, account string) (r wire.Reply, 
 				titles[edge.Item] = item.Title
 			}
 			r.Memberships = append(r.Memberships, wire.Membership(edge))
+		} else {
+			r.InactiveMemberships = append(r.InactiveMemberships, wire.Membership(edge))
 		}
 	}
 	if r.Sort == "title" {

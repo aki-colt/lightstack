@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/aki-colt/lightstack/internal/accounts"
@@ -20,6 +21,7 @@ import (
 	"github.com/aki-colt/lightstack/internal/paths"
 	"github.com/aki-colt/lightstack/internal/sources"
 	"github.com/aki-colt/lightstack/internal/transport"
+	"github.com/aki-colt/lightstack/internal/wire"
 )
 
 func main() {
@@ -35,6 +37,24 @@ func main() {
 	var targets, users, trees, managers []string
 	flag.Func("scan-tree", "repeatable name=directory available in folder settings", func(v string) error { trees = append(trees, v); return nil })
 	flag.Func("folder-manager", "repeatable account allowed to configure library folders", func(v string) error { managers = append(managers, v); return nil })
+	var watched []string
+	var initial []wire.ScanRoot
+	grantTree := func(readOnly bool) func(string) error {
+		return func(value string) error {
+			name, dir, ok := strings.Cut(value, "=")
+			if !ok || name == "" || dir == "" {
+				return errors.New("expected alias=directory")
+			}
+			trees = append(trees, value)
+			if readOnly {
+				watched = append(watched, name)
+			}
+			initial = append(initial, wire.ScanRoot{Path: name, Storage: !readOnly, Primary: !readOnly && len(initial) == len(watched)})
+			return nil
+		}
+	}
+	flag.Func("watch-tree", "repeatable read-only alias=directory, watched after initial selection", grantTree(true))
+	flag.Func("storage-tree", "repeatable writable alias=directory, first is initial primary", grantTree(false))
 	var providers []string
 	flag.Func("source", "repeatable approved catalog (openlibrary, crossref or artic)", func(id string) error { providers = append(providers, id); return nil })
 	flag.Func("upload-to", "repeatable label=existing/relative/directory", func(v string) error { targets = append(targets, v); return nil })
@@ -137,7 +157,7 @@ func main() {
 	if a.ConfigureImports(targets, users) != nil {
 		log.Fatal("check -uploader and -upload-to")
 	}
-	if err := a.ConfigureFolders(ctx, trees, managers, *ext); err != nil {
+	if err := a.ConfigureManaged(ctx, app.FolderGrants{Trees: trees, Managers: managers, Excluded: []string{*ext}, ReadOnly: watched, Initial: initial, WatchPrefix: "nas-"}); err != nil {
 		log.Fatal("check -scan-tree and -folder-manager")
 	}
 	if len(providers) > 0 && a.ConfigureSources(providers, sources.New()) != nil {
@@ -157,6 +177,13 @@ func main() {
 	handler, err := transport.MountAccounts(*base, a, filepath.Join(filepath.Dir(exe), "web"), usersByName)
 	if err != nil {
 		log.Fatal(err)
+	}
+	if len(watched) > 0 {
+		go func() {
+			if e := a.WatchFolders(ctx, nil); e != nil {
+				log.Print("automatic folder refresh stopped")
+			}
+		}()
 	}
 	srv := http.Server{Addr: *bind, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second, Handler: handler}
 	if *cert != "" {

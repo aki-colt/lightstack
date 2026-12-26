@@ -100,7 +100,7 @@ func (r *Remote) Run(ctx context.Context, c wire.Command) (wire.Reply, error) {
 }
 func (r *Remote) post(ctx context.Context, path string, v any, current *identity) (out wire.Reply, err error) {
 	timeout := 20 * time.Second
-	if c, ok := v.(wire.Command); ok && c.Op == "folders.set" {
+	if c, ok := v.(wire.Command); ok && (c.Op == "folders.set" || c.Op == "folders.scan") {
 		timeout = 30 * time.Minute
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)

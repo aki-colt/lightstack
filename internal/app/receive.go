@@ -39,7 +39,7 @@ func uploadFormat(name string, count int) (string, int64) {
 	case ".cbz":
 		return ext, maxComicBytes
 	}
-	if media.VideoMIME(ext) != "" {
+	if media.VideoMIME(ext) != "" || media.AudioMIME(ext) != "" {
 		return ext, 4 << 30
 	}
 	return "", 0
