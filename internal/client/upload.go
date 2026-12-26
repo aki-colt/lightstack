@@ -21,7 +21,7 @@ func UploadReply(status int, data []byte) (wire.Reply, error) {
 	case 400, 413:
 		return r, errors.New("请检查文件格式、大小、目标目录和作品资料")
 	case 409:
-		return r, errors.New("文件或上传内容已变更，请刷新资料库核对")
+		return r, errors.New("存在同名文件或目录已变更。请改名或更换目录后重试，已有文件不会覆盖。")
 	case 429:
 		return r, errors.New("正在处理其他上传，请稍后重试")
 	}

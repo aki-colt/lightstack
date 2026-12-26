@@ -96,6 +96,15 @@ func (f libraryControls) fields(items []wire.Item) {
 func (x *screen) libraryResults(controls libraryControls) {
 	items := x.data.Items
 	controls.fields(items)
+	pending := 0
+	for _, it := range items {
+		if it.Unsorted {
+			pending++
+		}
+	}
+	if pending > 0 {
+		note(fmt.Sprintf("另有 %d 个未整理文件，可在「原始目录」打开或补充资料。", pending))
+	}
 	ui.Dynamic(func() {
 		f := libraryFilter{
 			query: controls.query.Get(), tag: controls.tag.Get(),
@@ -153,11 +162,17 @@ func (x *screen) libraryResults(controls libraryControls) {
 
 func (f libraryControls) sortAndTags(tags []string, label string) {
 	choices := func() []string {
-		q := strings.ToLower(strings.TrimSpace(f.tag.Get()))
+		raw := f.tag.Get()
+		prefix := ""
+		if i := strings.LastIndexAny(raw, ",，、;；"); i >= 0 {
+			prefix = raw[:i] + ", "
+			raw = strings.TrimLeft(raw[i:], ",，、;； ")
+		}
+		q := strings.ToLower(strings.TrimSpace(raw))
 		var out []string
 		for _, t := range tags {
 			if q == "" || strings.Contains(strings.ToLower(t), q) {
-				out = append(out, t)
+				out = append(out, prefix+t)
 				if len(out) == 20 {
 					break
 				}
@@ -167,6 +182,6 @@ func (f libraryControls) sortAndTags(tags []string, label string) {
 	}
 	ui.SelectNamed(f.order, []string{"", "title", "-title", "year", "-year"}, orderLabel).Label("排序方式").Style(s.Width(134))
 	if len(tags) > 0 {
-		ui.Autocomplete(f.tag, choices, ui.AutocompleteOptions{OpenOnClick: true}).Label(label).Placeholder("选择或输入完整标签").Style(s.Grow(1), s.MinWidth(164))
+		ui.Autocomplete(f.tag, choices, ui.AutocompleteOptions{OpenOnClick: true}).Label(label).Placeholder("标签用逗号分隔，同时匹配").Style(s.Grow(1), s.MinWidth(164))
 	}
 }

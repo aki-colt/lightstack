@@ -77,7 +77,7 @@ func (x *screen) editPanel(it wire.Item, cancel func()) {
 		y = strconv.Itoa(it.Year)
 	}
 	year := val("年份", y)
-	tags := val("标签", it.Tags)
+	tags := val("标签（用逗号分隔）", it.Tags)
 	summary := val("简介", it.Summary)
 	problem := ui.NewSignal("")
 	ui.Dynamic(func() {

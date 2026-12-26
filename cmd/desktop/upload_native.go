@@ -17,14 +17,19 @@ import (
 	"github.com/egoist/mygo"
 )
 
+const canPickDirectory = false
+
+func (x *screen) installDrop(done func([]chosenFile, error)) {}
+
 type chosenFile struct {
+	relative   string
 	name, path string
 	info       os.FileInfo
 }
 
-func (x *screen) chooseFiles(done func([]chosenFile, error)) {
+func (x *screen) chooseFiles(_ bool, done func([]chosenFile, error)) {
 	go func() {
-		paths, e := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: "选择一部作品或多张漫画页", Multiple: true, Filters: []mygo.FileFilter{{Name: "媒体文件", Extensions: []string{"mp4", "webm", "mkv", "mov", "m4v", "mp3", "flac", "wav", "m4a", "aac", "ogg", "oga", "opus", "txt", "epub", "cbz", "jpg", "jpeg", "png", "gif", "webp"}}}})
+		paths, e := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: "选择媒体文件", Multiple: true, Filters: []mygo.FileFilter{{Name: "媒体文件", Extensions: []string{"mp4", "webm", "mkv", "mov", "m4v", "mp3", "flac", "wav", "m4a", "aac", "ogg", "oga", "opus", "txt", "epub", "cbz", "jpg", "jpeg", "png", "gif", "webp"}}}})
 		var files []chosenFile
 		for _, p := range paths {
 			info, err := os.Lstat(p)
@@ -32,7 +37,7 @@ func (x *screen) chooseFiles(done func([]chosenFile, error)) {
 				e = errors.New("无法读取所选文件")
 				break
 			}
-			files = append(files, chosenFile{filepath.Base(p), p, info})
+			files = append(files, chosenFile{"", filepath.Base(p), p, info})
 		}
 		x.context.Post(func() { done(files, e) })
 	}()

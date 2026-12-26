@@ -47,6 +47,14 @@ func libraryTags(items []wire.Item) []string {
 }
 
 func matchesTag(raw, tag string) bool {
+	for name := range splitTags(tag) {
+		if name = strings.TrimSpace(name); name != "" && !hasTag(raw, name) {
+			return false
+		}
+	}
+	return true
+}
+func hasTag(raw, tag string) bool {
 	for part := range splitTags(raw) {
 		if strings.EqualFold(strings.TrimSpace(part), tag) {
 			return true
@@ -79,7 +87,7 @@ func (f libraryFilter) selectItems(items []wire.Item) librarySelection {
 	tag := strings.TrimSpace(f.tag)
 	for i := range items {
 		it := &items[i]
-		if f.resumed && it.Resume <= 0 || f.kind != "" && it.Kind != f.kind {
+		if it.Unsorted || f.resumed && it.Resume <= 0 || f.kind != "" && it.Kind != f.kind {
 			continue
 		}
 		if it.Deferred && (len(words) != 0 || tag != "") {

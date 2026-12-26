@@ -307,7 +307,20 @@ func (x *screen) library() {
 		case discoveryTab:
 			x.discovery(discovery, func() { choose("设置") })
 		case "原始目录":
-			x.byDirectory(directory)
+			if len(x.data.DiskRoots) == 0 {
+				x.byDirectory(directory)
+			} else {
+				legacy := ui.NewSignal(false)
+				ui.Dynamic(func() {
+					if legacy.Get() {
+						button("返回磁盘目录", func() { legacy.Set(false) })
+						x.byDirectory(directory)
+					} else {
+						x.diskPanel(nil).render()
+						button("按索引查看旧版托管作品与其他目录", func() { legacy.Set(true) })
+					}
+				})
+			}
 		case "收藏夹":
 			x.favorites()
 		case "设置":
@@ -347,8 +360,7 @@ func (x *screen) row(it wire.Item, edge *wire.Membership) {
 			if edge != nil {
 				label = edge.Folder
 			}
-			ui.Text(label).Style(s.TextColor(accent), s.FontSize(14), s.MaxLines(1), s.MaxWidth(150))
-			ui.Text(it.Title).Style(s.FontSize(17), s.TextColor(ink), s.MaxLines(2), s.Grow(1))
+			x.workTitle(it, label)
 			if it.Year != 0 {
 				note(fmt.Sprint(it.Year))
 			}

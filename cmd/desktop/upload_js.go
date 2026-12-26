@@ -3,22 +3,31 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"github.com/egoist/mygo/ui"
+	"path"
+	"strings"
 	"syscall/js"
 
 	"github.com/aki-colt/lightstack/internal/client"
 	"github.com/aki-colt/lightstack/internal/wire"
 )
 
+const canPickDirectory = true
+
 type chosenFile struct {
-	name string
-	file js.Value
+	relative string
+	name     string
+	file     js.Value
 }
 
-func (x *screen) chooseFiles(done func([]chosenFile, error)) {
+func (x *screen) chooseFiles(folder bool, done func([]chosenFile, error)) {
 	doc := js.Global().Get("document")
 	input := doc.Call("createElement", "input")
 	input.Set("type", "file")
 	input.Set("multiple", true)
+	if folder {
+		input.Set("webkitdirectory", true)
+	}
 	input.Set("accept", ".mp4,.webm,.mkv,.mov,.m4v,.mp3,.flac,.wav,.m4a,.aac,.ogg,.oga,.opus,.txt,.epub,.cbz,.jpeg,.jpg,.png,.gif,.webp")
 	input.Set("hidden", true)
 	doc.Get("body").Call("appendChild", input)
@@ -28,11 +37,7 @@ func (x *screen) chooseFiles(done func([]chosenFile, error)) {
 		input.Set("onchange", js.Null())
 		input.Set("oncancel", js.Null())
 		list := input.Get("files")
-		var files []chosenFile
-		for i := 0; i < list.Length(); i++ {
-			v := list.Index(i)
-			files = append(files, chosenFile{v.Get("name").String(), v})
-		}
+		files := browserFiles(list)
 		input.Call("remove")
 		x.context.Post(func() { done(files, nil) })
 		return nil
@@ -86,4 +91,46 @@ func settle(promise js.Value) js.Value {
 	defer fail.Release()
 	promise.Call("then", ok, fail)
 	return <-result
+}
+
+func browserFiles(list js.Value) []chosenFile {
+	var files []chosenFile
+	for i := 0; i < list.Length() && len(files) <= 512; i++ {
+		v := list.Index(i)
+		name := v.Get("name").String()
+		dir := ""
+		if rel := v.Get("webkitRelativePath"); rel.Truthy() {
+			dir = path.Dir(rel.String())
+			if dir == "." {
+				dir = ""
+			}
+		}
+		switch strings.ToLower(path.Ext(name)) {
+		case ".mp4", ".webm", ".mkv", ".mov", ".m4v", ".mp3", ".flac", ".wav", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".txt", ".epub", ".cbz", ".jpeg", ".jpg", ".png", ".gif", ".webp":
+			files = append(files, chosenFile{dir, name, v})
+		}
+	}
+	return files
+}
+
+func (x *screen) installDrop(done func([]chosenFile, error)) {
+	doc := js.Global().Get("document")
+	on := js.FuncOf(func(_ js.Value, args []js.Value) any {
+		e := args[0]
+		e.Call("preventDefault")
+		if e.Get("type").String() == "drop" {
+			files := browserFiles(e.Get("dataTransfer").Get("files"))
+			x.context.Post(func() { done(files, nil) })
+		}
+		return nil
+	})
+	for _, ev := range []string{"dragover", "drop"} {
+		doc.Call("addEventListener", ev, on)
+	}
+	ui.OnCleanup(func() {
+		for _, ev := range []string{"dragover", "drop"} {
+			doc.Call("removeEventListener", ev, on)
+		}
+		on.Release()
+	})
 }
