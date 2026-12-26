@@ -16,7 +16,7 @@ func supported(ext string) bool {
 	case ".txt", ".epub", ".cbz":
 		return true
 	}
-	return picture.Supported(ext) || VideoMIME(ext) != ""
+	return picture.Supported(ext) || VideoMIME(ext) != "" || audioMIME(ext) != ""
 }
 
 type checkedReader struct {

@@ -26,18 +26,20 @@ type Download struct {
 	Created                                       int64
 }
 type Command struct {
-	JobTitle                                  string     `json:",omitempty"`
-	FolderRevision                            string     `json:",omitempty"`
-	HitIndex                                  int        `json:",omitempty"`
-	ImageID                                   string     `json:",omitempty"`
-	Destination                               string     `json:",omitempty"`
-	FolderPath                                string     `json:",omitempty"`
-	Roots                                     []ScanRoot `json:",omitempty"`
-	Sources                                   []string   `json:",omitempty"`
-	Query                                     string     `json:",omitempty"`
-	Page                                      int        `json:",omitempty"`
-	Operation                                 string     `json:",omitempty"`
-	Bookmark                                  Bookmark   `json:",omitzero"`
+	Upload                                    Upload         `json:",omitzero"`
+	Collection                                CollectionEdit `json:",omitzero"`
+	JobTitle                                  string         `json:",omitempty"`
+	FolderRevision                            string         `json:",omitempty"`
+	HitIndex                                  int            `json:",omitempty"`
+	ImageID                                   string         `json:",omitempty"`
+	Destination                               string         `json:",omitempty"`
+	FolderPath                                string         `json:",omitempty"`
+	Roots                                     []ScanRoot     `json:",omitempty"`
+	Sources                                   []string       `json:",omitempty"`
+	Query                                     string         `json:",omitempty"`
+	Page                                      int            `json:",omitempty"`
+	Operation                                 string         `json:",omitempty"`
+	Bookmark                                  Bookmark       `json:",omitzero"`
 	Op, Item, Folder, Edge, Revision, Preview string
 	Position, Epoch, Seq                      int64
 	Enabled                                   bool
@@ -45,17 +47,19 @@ type Command struct {
 }
 type Membership struct{ ID, Folder, Item string }
 type Item struct {
-	Resume          int64  `json:",omitempty"`
-	ExternalURL     string `json:",omitempty"`
-	Deferred        bool   `json:",omitempty"`
-	ID, Title, Kind string
-	Author          string `json:",omitempty"`
-	Alias           string `json:",omitempty"`
-	Tags            string `json:",omitempty"`
-	Summary         string `json:",omitempty"`
-	Year            int
-	Pages           int64
-	DurationMS      int64 `json:",omitempty"`
+	Directory        string `json:",omitempty"`
+	MetadataRevision string `json:",omitempty"`
+	Resume           int64  `json:",omitempty"`
+	ExternalURL      string `json:",omitempty"`
+	Deferred         bool   `json:",omitempty"`
+	ID, Title, Kind  string
+	Author           string `json:",omitempty"`
+	Alias            string `json:",omitempty"`
+	Tags             string `json:",omitempty"`
+	Summary          string `json:",omitempty"`
+	Year             int
+	Pages            int64
+	DurationMS       int64 `json:",omitempty"`
 }
 type Detail struct {
 	Picture  []byte `json:",omitempty"`
@@ -72,6 +76,9 @@ type Cue struct {
 	Text       string
 }
 type Reply struct {
+	CanEditMedia            bool              `json:",omitempty"`
+	Collections             *Collections      `json:",omitempty"`
+	InactiveMemberships     []Membership      `json:",omitempty"`
 	CatalogFavoritesEnabled bool              `json:",omitempty"`
 	Links                   []Item            `json:",omitempty"`
 	DownloadsEnabled        bool              `json:",omitempty"`

@@ -25,8 +25,14 @@ func VideoMIME(ext string) string {
 
 // VideoContentType derives the type from the indexed filename, never a request parameter.
 func (l *Library) VideoContentType(id string) string {
-	if _, x, ok := l.lookup(id); ok && x.item.Kind == "video" {
-		return VideoMIME(strings.ToLower(filepath.Ext(x.name)))
+	if _, x, ok := l.lookup(id); ok {
+		ext := strings.ToLower(filepath.Ext(x.name))
+		switch x.item.Kind {
+		case "video":
+			return VideoMIME(ext)
+		case "audio":
+			return audioMIME(ext)
+		}
 	}
 	return "application/octet-stream"
 }

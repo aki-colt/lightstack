@@ -39,6 +39,8 @@ type file struct {
 	expanded     bool
 }
 type Library struct {
+	refreshMu        sync.Mutex
+	previous         map[string]observation
 	mu               sync.RWMutex
 	scope            string
 	attached, closed bool
@@ -171,6 +173,14 @@ func (l *Library) inspect(ctx context.Context, name, ext string, expected os.Fil
 		item.Kind, item.Pages = "image", 1
 		h.Write(data)
 	default:
+		if audioMIME(ext) != "" {
+			ms, ok := audioHeader(source, info.Size(), ext)
+			if !ok {
+				return file{}, ctx.Err()
+			}
+			item.Kind, item.DurationMS = "audio", ms
+			break
+		}
 		item.Kind = "video"
 		item.DurationMS = movieDuration(source, info.Size(), ext, strict)
 		if item.DurationMS <= 0 && (strict || ext != ".mp4") {
@@ -278,7 +288,7 @@ func (l *Library) Detail(id string, page int64) (Detail, error) {
 	if !ok {
 		return Detail{}, fs.ErrNotExist
 	}
-	if x.item.Kind != "video" {
+	if x.item.Kind != "video" && x.item.Kind != "audio" {
 		entry, err := l.readPage(owner, x, page)
 		if err != nil {
 			return Detail{}, err
@@ -290,6 +300,9 @@ func (l *Library) Detail(id string, page int64) (Detail, error) {
 		return Detail{}, e
 	}
 	defer f.Close()
+	if x.item.Kind == "audio" {
+		return Detail{}, nil
+	}
 	vtt := strings.TrimSuffix(x.name, filepath.Ext(x.name)) + ".vtt"
 	return Detail{Comments: comments(owner.aux(x.name+".danmaku.json"), x.digest), Captions: captions(owner.aux(vtt))}, nil
 }

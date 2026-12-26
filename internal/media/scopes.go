@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -90,16 +91,37 @@ func (l *Library) Close() error {
 
 // Snapshot lists the primary directory followed by attached directories in
 // attachment order. Each child retains its own mutable upload index.
-func (l *Library) Snapshot() []Item {
+func (l *Library) Snapshot() []Item { return l.SnapshotAt(nil) }
+
+// Project only logical names of indexed directories, never host paths.
+func (l *Library) appendAt(out []Item, names map[string]string) []Item {
+	if names == nil {
+		return append(out, l.Items...)
+	}
+	for _, it := range l.Items {
+		dir := filepath.ToSlash(filepath.Dir(l.files[it.ID].name))
+		it.Directory = names[l.scope]
+		if dir != "." {
+			dir, _, _ = strings.Cut(dir, ".lightstack-uploads")
+			if dir = strings.TrimSuffix(dir, "/"); dir != "" {
+				it.Directory += "/" + dir
+			}
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
+func (l *Library) SnapshotAt(names map[string]string) []Item {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 	if l.closed {
 		return nil
 	}
-	items := slices.Clone(l.Items)
+	items := l.appendAt(nil, names)
 	for _, child := range l.children {
 		child.mu.RLock()
-		items = append(items, child.Items...)
+		items = child.appendAt(items, names)
 		child.mu.RUnlock()
 	}
 	return items
