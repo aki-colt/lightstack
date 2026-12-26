@@ -132,6 +132,10 @@ The server can preselect dedicated read-only import trees and writable storage. 
 - Use **原始目录** for indexed paths and **资料 → 编辑资料** to correct metadata without rewriting files. Managers and uploaders can edit shared descriptions. In **收藏夹**, create empty or nested folders, link existing folders, rename and move entries or remove an individual relationship. Only empty folders can be deleted.
 - Audio import accepts recognized WAV, MP3, FLAC, M4A, AAC, OGG, OGA and Opus files. Playback depends on device decoders. Use a WAV file for the basic playback check.
 
+For a writable drive populated by other applications, replace the relevant grant with `-watch-storage name=directory`. Repeat it once per independent tree. For example, use `-watch-storage Audio=/mnt/media/audio -watch-storage Video=/mnt/media/video -watch-storage Files=/mnt/media/files -folder-manager viewer -uploader viewer`. Choose exactly one grant per physical directory. Keep `-media` on a separate, small profile directory.
+
+These grants appear as direct upload destinations on a new profile. No separate inbox is required. Lightstack stores managed objects inside each selected folder under `.lightstack-uploads` and restores committed uploads from database receipts. Back up these hidden directories with the database. Existing files are never moved. The server opens each watch without enumerating its contents at startup. Both kinds of watch rebuild their in-memory indexes in the background. The library may appear empty while files settle. Large files take time to validate. Retain the same watch names and paths to preserve version IDs. Saved folder choices take precedence, so enable uploads in Settings if the folder was previously scan-only.
+
 ## One-time transfer utilities
 
 These tools are for private transfers of existing data. New installations can skip this section.

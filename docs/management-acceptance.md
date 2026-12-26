@@ -27,3 +27,12 @@ Use the packaged arm64 server on loopback with an isolated state file, a separat
 - For playback, open a 12-second silent PCM WAV, play, pause after about two seconds, save and return, then reopen. Check that the progress reappears and the stream responds with HTTP 206.
 - Run the Go regression suite, vet, and race checks on app, media, store and transport. SQLite upgrade and reopen use disposable databases. Verify other SQL engines separately. The browser check does not exercise every codec, the native sound output, all upload formats or a production proxy.
 - No external catalog access is needed. Separate follow-up work remains for manual cover management and series editing.
+
+## Writable watch checks
+
+Configure three temporary sibling folders as separate `-watch-storage` grants and retain the small fixed profile. No external service or production file is required.
+
+1. Sign in through the mounted Web app. Check that the first snapshot already lists all three destinations before the ordinary files are indexed. Add a new text file after startup, a partial file and a link outside the grant. After two scheduled passes, refresh the library without triggering a manual scan. Only the complete eligible files should appear.
+2. Select each destination in the upload screen. In the isolated arm64 browser run the server accepted a silent WAV, UTF-8 TXT, two PNG pages as one comic, a silent H.264 MP4, a text EPUB and a single PNG. Check both the resulting item types and object counts under the selected roots. A live-style browser WebM recording was rejected. WebM imports require a bounded container and duration as described in the movie format proposal.
+3. Run `go test -race -count=8 ./internal/app -run TestWatchStorage`. Test a named watch with saved progress, a restart without synchronous enumeration, recovered receipts and overlapping upload/refresh. This exercises the same scope prefix with a synthetic library, not the live profile.
+4. Production cutover checks remain separate. Verify exact alias spelling, original account, progress, the service account's actual write grants and remote copy behavior on the target filesystem.
