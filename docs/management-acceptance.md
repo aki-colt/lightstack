@@ -1,0 +1,29 @@
+# Library management acceptance on Apple silicon
+
+Use an isolated account, SQLite files and media under the development directory. Never operate on a live library. Exercise the same mounted HTTP handler that the Web client uses.
+
+| ID | Scenario | Required outcome |
+|---|---|---|
+| F1 | Create empty, rename, nest and link to a second parent | Persist across restart, reject cycles and duplicate links |
+| F2 | Save from two stale clients after a folder rename | Reject obsolete edits, never recreate the old folder |
+| F3 | Remove one membership, move an entry and delete an empty folder | Other links, physical media and other accounts survive |
+| S1 | Add, replace, detach, reattach and restart with multiple roots | Restore versions, bookmarks and memberships without deleting bytes |
+| S2 | Select a primary upload destination, edit unrelated roots | Preserve the default, reject offline or read-only writes |
+| S3 | Enter an authorized mount, create a directory, navigate up | Reject traversal, symlinks, stale selections and unauthorized users |
+| S4 | Check scan status and refresh manually during a transfer | Skip temporary files, wait for stability and reuse unchanged records |
+| S5 | Start on a protected import tree and writable storage | Show settings and uploads only to the manager, keep public catalogs disabled |
+| L1 | Browse indexed original paths, including two same-named folders in different mounts | No absolute host paths or unindexed files |
+| L2 | Edit title, creator, alias, summary, year and tags | Search reflects the edit, survives restart, rejects unauthorized or stale edits |
+| M1 | Upload and reopen audio, video, books and comics | Correct type, selected destination, progress and private favorites |
+| M2 | Pause, seek, resume, revoke and replay stale writes | Current session wins, other accounts isolated |
+| W1 | Use the mounted browser and narrow layout | Real controls for settings, folders and collections |
+| G1 | Recheck remaining legacy operations | Explicit gaps for covers, chapter/series, original-directory and source parity |
+
+## M1 verification scope
+
+Use the packaged arm64 server on loopback with an isolated state file, a separate media folder, a read-only watch grant, a writable storage grant and a test manager with upload access. Mount at `/lightstack/`. Use temporary synthetic files only.
+
+- Chromium at 1280 × 800 exercised sign-in, a new empty collection, rename, delete confirmation, browsing an indexed audio folder, editing a title, immediate refresh, the mount picker, creating a subdirectory and uploading a second WAV. At 390 × 810 check the collection and scan controls wrap and stay reachable.
+- For playback, open a 12-second silent PCM WAV, play, pause after about two seconds, save and return, then reopen. Check that the progress reappears and the stream responds with HTTP 206.
+- Run the Go regression suite, vet, and race checks on app, media, store and transport. SQLite upgrade and reopen use disposable databases. Verify other SQL engines separately. The browser check does not exercise every codec, the native sound output, all upload formats or a production proxy.
+- No external catalog access is needed. Separate follow-up work remains for manual cover management and series editing.
