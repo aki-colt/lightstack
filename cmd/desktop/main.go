@@ -270,32 +270,7 @@ func (x *screen) library() {
 		x.tab = t
 		tab.Set(t)
 	}
-	line(func() {
-		for _, t := range []string{"资源库", "原始目录", "收藏夹", "设置"} {
-			button(t, func() { choose(t) })
-		}
-		if hasDiscovery(x.data) {
-			button(discoveryLabel(x.data.DiscoveryTitle), func() { choose(discoveryTab) })
-		}
-		ui.Box().Style(s.Grow(1))
-		if x.data.DownloadsEnabled {
-			button("下载任务", func() {
-				if !x.busy {
-					x.notice.Set("")
-					x.page.Set("downloads")
-				}
-			})
-		}
-		if len(x.data.Destinations) > 0 {
-			button("上传", func() {
-				if !x.busy {
-					x.notice.Set("")
-					x.page.Set("upload")
-				}
-			})
-		}
-		button("刷新", x.refresh)
-	})
+	x.navigation(tab, choose)
 	ui.Dynamic(func() {
 		if x.data.SourceWarning {
 			note("来源设置暂时不可用，外部检索已关闭。请刷新或重新选择来源。")
@@ -317,7 +292,7 @@ func (x *screen) library() {
 						x.byDirectory(directory)
 					} else {
 						x.diskPanel(nil).render()
-						button("按索引查看旧版托管作品与其他目录", func() { legacy.Set(true) })
+						tool("其他目录与旧版托管作品", func() { legacy.Set(true) })
 					}
 				})
 			}
@@ -348,66 +323,108 @@ func mediaAction(kind string) (string, string) {
 	}
 }
 func (x *screen) row(it wire.Item, edge *wire.Membership) {
+	x.workRow(it, edge, ui.NewSignal(""))
+}
+
+func (x *screen) workRow(it wire.Item, edge *wire.Membership, selected *ui.Signal[string], memberships ...wire.Membership) {
 	mode := ui.NewSignal("")
-	gap := 16
+	gap := 14
 	if x.density == "compact" {
 		gap = 8
 	}
 	var action wire.Command
-	ui.Column().Style(full, s.Padding(gap), s.Gap(8), s.Background(surface)).Children(func() {
-		line(func() {
-			label, op := mediaAction(it.Kind)
-			if edge != nil {
-				label = edge.Folder
+	info := func() {
+		if mode.Peek() == "info" {
+			mode.Set("")
+			return
+		}
+		if !it.Deferred {
+			mode.Set("info")
+			return
+		}
+		x.send(wire.Command{Op: "metadata", Item: it.ID}, func(r wire.Reply) {
+			if r.Metadata != nil && r.Metadata.ID == it.ID && x.page.Peek() == "library" {
+				r.Metadata.Resume = it.Resume
+				it = *r.Metadata
+				mode.Set("info")
 			}
+		})
+	}
+	label, op := mediaAction(it.Kind)
+	key := it.ID
+	if edge != nil {
+		label = edge.Folder
+		key = edge.ID
+		if len(memberships) > 1 {
+			labels := make([]string, len(memberships))
+			for i, e := range memberships {
+				labels[i] = e.Folder
+			}
+			label = strings.Join(labels, " / ")
+		}
+	}
+	pick := func() { selected.Set(key) }
+	menu := func(m *ui.Menu) {
+		pick()
+		if it.ID != "" {
+			if it.Kind != "online" {
+				m.Item(op).OnClick(func() { x.open(it) })
+			}
+			m.Item("资料").OnClick(info)
+		}
+		if edge == nil {
+			m.Item("收藏").OnClick(func() { mode.Set("add") })
+			return
+		}
+		commands := func(m *ui.Menu, member wire.Membership) {
+			choose := func() { mode.Set(""); edge = &member; action = wire.Command{} }
+			if x.data.Collections != nil && len(x.data.Collections.Folders) > 1 {
+				m.Item("整理作品").OnClick(func() { choose(); mode.Set("organize") })
+			}
+			if x.data.Extension.ID != "" {
+				m.Item(x.data.Extension.Label).OnClick(func() {
+					choose()
+					action = wire.Command{Op: "preview", Edge: edge.ID, Revision: x.data.Extension.Revision}
+					x.send(action, func(r wire.Reply) { action.Preview = r.Preview; action.Op = "unlink"; mode.Set("remove") })
+				})
+			} else if x.data.Collections != nil {
+				m.Item("从这个收藏夹移除").OnClick(func() { choose(); mode.Set("remove") })
+			}
+		}
+		if len(memberships) < 2 {
+			commands(m, *edge)
+			return
+		}
+		for _, member := range memberships {
+			m.Submenu("收藏夹 · "+member.Folder, func(sub *ui.Menu) { commands(sub, member) })
+		}
+	}
+	ui.Column().Style(full, s.Padding(gap), s.Gap(8), s.Background(func() s.Color {
+		if edge != nil && selected.Get() == key {
+			return selectedWash
+		}
+		return surface
+	})).Children(func() {
+		card := ui.Row().Style(full, s.Wrap(true), s.Align(s.Center), s.Gap(10)).Focusable().Label("作品操作").PopoverMenu(menu)
+		if edge != nil {
+			card.OnClick(pick)
+			if x.data.Collections != nil {
+				card.Drag(*edge)
+			}
+		} else {
+			card.OnClick(info)
+		}
+		card.Children(func() {
 			x.workTitle(it, label)
 			if it.Year != 0 {
 				note(fmt.Sprint(it.Year))
 			}
-			if edge == nil {
-				if x.data.CanEditMedia || it.Directory != "" || it.Deferred || it.Author != "" || it.Alias != "" || it.Tags != "" || it.Summary != "" {
-					button("资料", func() {
-						if mode.Peek() == "info" {
-							mode.Set("")
-						} else if it.Deferred {
-							x.send(wire.Command{Op: "metadata", Item: it.ID}, func(r wire.Reply) {
-								if r.Metadata != nil && r.Metadata.ID == it.ID && x.page.Peek() == "library" {
-									r.Metadata.Resume = it.Resume
-									it = *r.Metadata
-									mode.Set("info")
-								}
-							})
-						} else {
-							mode.Set("info")
-						}
-					})
-				}
-				button("收藏", func() { mode.Set("add") })
-			} else {
-				if x.data.Collections != nil && len(x.data.Collections.Folders) > 1 {
-					button("整理作品", func() { mode.Set("organize") })
-				}
-				if x.data.Extension.ID != "" {
-					button(x.data.Extension.Label, func() {
-						action = wire.Command{Op: "preview", Edge: edge.ID, Revision: x.data.Extension.Revision}
-						x.send(action, func(r wire.Reply) { action.Preview = r.Preview; action.Op = "unlink"; mode.Set("remove") })
-					})
-				} else if x.data.Collections != nil {
-					button("从这个收藏夹移除", func() { mode.Set("remove") })
-				}
-			}
 			if it.Kind == "online" {
-				button("资料", func() {
-					if mode.Peek() == "info" {
-						mode.Set("")
-					} else {
-						mode.Set("info")
-					}
-				})
 				x.linkButton(it.ExternalURL)
 			} else if it.ID != "" {
-				primary(op, func() { x.open(it) })
+				tool(op, func() { x.open(it) }).Style(s.TextColor(accent))
 			}
+			moreMenu(menu)
 		})
 		if it.Resume > 0 {
 			switch it.Kind {

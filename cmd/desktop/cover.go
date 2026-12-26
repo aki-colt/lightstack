@@ -10,7 +10,7 @@ import (
 
 var coverSlots = make(chan struct{}, 3)
 
-func (x *screen) workTitle(it wire.Item, label string) {
+func (x *screen) workCover(it wire.Item) {
 	if it.CoverID != "" {
 		bitmap := ui.NewSignal[*ui.Bitmap](nil)
 		ctx, stop := context.WithCancel(context.Background())
@@ -41,6 +41,9 @@ func (x *screen) workTitle(it wire.Item, label string) {
 			}
 		})
 	}
+}
+func (x *screen) workTitle(it wire.Item, label string) {
+	x.workCover(it)
 	ui.Column().Style(s.Grow(1), s.MinWidth(120), s.Gap(3)).Children(func() {
 		ui.Text(it.Title).Style(s.FontSize(17), s.TextColor(ink), s.MaxLines(2))
 		line := []string{label}

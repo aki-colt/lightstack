@@ -72,6 +72,7 @@ func TestCollectionAddRevision(t *testing.T) {
 	win := ui.NewTester(x.view, 960, 760)
 	defer win.Close()
 	wait, click := viewActions(t, x, win)
+	click("更多")
 	click("收藏")
 	click("保存")
 	wait("Book")
@@ -99,18 +100,21 @@ func TestCollectionView(t *testing.T) {
 		wait(name)
 	}
 	create("Archive")
-	click("进入")
+	click("Archive")
 	create("History")
 	if len(b.edits) != 2 || b.edits[1].Parent != "Archive" || b.edits[1].Revision != "currentx" {
 		t.Fatal(b.edits)
 	}
-	click("整理目录")
+	if err := win.RightClick("History"); err != nil {
+		t.Fatal(err)
+	}
+	win.Frame()
 	click("删除空夹")
 	click("取消")
 	if len(b.edits) != 2 {
 		t.Fatal("cancel sent mutation")
 	}
-	click("进入")
+	click("History")
 	click("返回上一级")
 	wait("History")
 	click("全部收藏")
@@ -118,7 +122,7 @@ func TestCollectionView(t *testing.T) {
 		t.Fatal("descendant at root")
 	}
 	win.Resize(1024, 760)
-	click("进入")
+	click("Archive")
 	wait("History")
 }
 
@@ -133,15 +137,57 @@ func TestCollectionItemRecovery(t *testing.T) {
 	wait, click := viewActions(t, x, win)
 	click("收藏夹")
 	wait("当前版本不可用")
+	if err := win.RightClick("当前版本不可用"); err != nil {
+		t.Fatal(err)
+	}
+	win.Frame()
 	click("从这个收藏夹移除")
 	click("取消")
 	if len(b.edits) > 0 {
 		t.Fatal("cancel changed membership")
 	}
+	if err := win.RightClick("当前版本不可用"); err != nil {
+		t.Fatal(err)
+	}
+	win.Frame()
 	click("从这个收藏夹移除")
 	click("确认移除")
 	wait("新建收藏夹")
 	if len(b.edits) != 1 || b.edits[0].Edge != "one" || b.edits[0].Action != "unlinkItem" || b.edits[0].Revision != "rev" {
+		t.Fatal(b.edits)
+	}
+}
+
+func TestFavoriteWorkGrouping(t *testing.T) {
+	b := &collectionViewTest{snapshot: wire.Reply{
+		Collections: &wire.Collections{Revision: "rev", Folders: []wire.CollectionFolder{{Name: "A", Parents: []string{""}}, {Name: "B", Parents: []string{""}}}},
+		Items:       []wire.Item{{ID: "work", Title: "Morning", Kind: "book"}},
+		Memberships: []wire.Membership{{ID: "one", Item: "work", Folder: "A"}, {ID: "two", Item: "work", Folder: "B"}},
+	}}
+	x := &screen{api: b, instance: t.TempDir()}
+	win := ui.NewTester(x.view, 960, 780)
+	defer win.Close()
+	wait, click := viewActions(t, x, win)
+	click("收藏夹")
+	wait("Morning")
+	count := 0
+	for _, v := range win.Texts() {
+		if v == "Morning" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatal("work repeated", count)
+	}
+	if err := win.RightClick("Morning"); err != nil {
+		t.Fatal(err)
+	}
+	win.Frame()
+	click("收藏夹 · B")
+	click("从这个收藏夹移除")
+	click("确认移除")
+	wait("新建收藏夹")
+	if len(b.edits) != 1 || b.edits[0].Edge != "two" {
 		t.Fatal(b.edits)
 	}
 }

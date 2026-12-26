@@ -16,6 +16,10 @@ func TestMediaManagementControls(t *testing.T) {
 	click("Library")
 	click("Album")
 	wait("Book")
+	if err := win.RightClick("Book"); err != nil {
+		t.Fatal(err)
+	}
+	win.Frame()
 	click("资料")
 	click("编辑资料")
 	wait("保存资料")

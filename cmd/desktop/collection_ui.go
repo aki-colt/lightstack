@@ -18,7 +18,7 @@ func (x *screen) collectionBrowser() {
 	snapshot := x.data.Collections
 	if snapshot == nil {
 		heading(title)
-		x.collectionItems("")
+		x.collectionItems("", "")
 		return
 	}
 	g := indexCollections(snapshot.Folders)
@@ -42,20 +42,22 @@ func (x *screen) collectionBrowser() {
 			location.Set(name)
 		}
 		mode := ui.NewSignal("")
+		query := ui.NewSignal("")
 		options := g.linkOptions(parent)
 		line(func() {
 			heading(title)
+			ui.TextInput(query).Placeholder("搜索收藏夹、作品或标签").Label("搜索收藏").Style(s.Width(210))
 			ui.Box().Style(s.Grow(1))
 			if len(options) > 0 {
-				button("关联已有", func() { mode.Set("link") })
+				tool("关联已有", func() { mode.Set("link") })
 			}
-			primary("新建收藏夹", func() { mode.Set("create") })
+			tool("新建收藏夹", func() { mode.Set("create") })
 		})
 		if parent != "" {
 			line(func() {
-				button("全部收藏", func() { navigate("") })
+				tool("全部收藏", func() { navigate("") })
 				if len(x.collectionTrail) > 1 {
-					button("返回上一级", func() {
+					tool("返回上一级", func() {
 						if x.busy {
 							return
 						}
@@ -80,20 +82,44 @@ func (x *screen) collectionBrowser() {
 				})
 			}
 		})
-		children := g.children[parent]
-		if len(children) > 0 {
-			collectionPages(len(children), func(i int) {
-				child := g.folders[children[i]]
-				x.collectionFolder(g, child, parent, func() { navigate(child.Name) })
-			})
+		selected := ui.NewSignal("")
+
+		covers := map[string]wire.Item{}
+		byID := map[string]wire.Item{}
+		for _, it := range x.data.Items {
+			if it.CoverID != "" {
+				byID[it.ID] = it
+			}
 		}
-		x.collectionItems(parent)
+		for _, edge := range x.data.Memberships {
+			if it, ok := byID[edge.Item]; ok {
+				covers[edge.Folder] = it
+			}
+		}
+		ui.Dynamic(func() {
+			q := strings.TrimSpace(query.Get())
+			var children []string
+			for _, name := range g.children[parent] {
+				if matchesFavorite(q, name, wire.Item{}) {
+					children = append(children, name)
+				}
+			}
+			if len(children) > 0 {
+				line(func() {
+					collectionPages(len(children), func(i int) {
+						child := g.folders[children[i]]
+						x.collectionFolder(g, child, parent, func() { navigate(child.Name) }, covers[child.Name], selected)
+					})
+				})
+			}
+			x.collectionItems(parent, q)
+		})
 	})
 }
 
 // Show the user's complete membership list at the root, including online
 // links and offline entries. Nested views only show their direct members.
-func (x *screen) collectionItems(parent string) {
+func (x *screen) collectionItems(parent, query string) {
 	byID := map[string]wire.Item{}
 	for _, it := range x.data.Links {
 		byID[it.ID] = it
@@ -102,13 +128,23 @@ func (x *screen) collectionItems(parent string) {
 		byID[it.ID] = it
 	}
 	var entries []wire.Membership
+	groups := map[string][]wire.Membership{}
 	for _, edge := range x.data.Memberships {
-		if parent == "" || edge.Folder == parent {
-			entries = append(entries, edge)
+		if (parent == "" || edge.Folder == parent) && matchesFavorite(query, edge.Folder, byID[edge.Item]) {
+			if edge.Item == "" || len(groups[edge.Item]) == 0 {
+				entries = append(entries, edge)
+			}
+			if edge.Item != "" {
+				groups[edge.Item] = append(groups[edge.Item], edge)
+			}
 		}
 	}
 	if len(entries) == 0 {
-		note("这里还没有作品。在资源库点「收藏」，即可选择收藏夹。")
+		if query != "" {
+			note("没有匹配的收藏作品。")
+		} else {
+			note("在资源库的作品菜单中选择「收藏」即可添加。")
+		}
 		return
 	}
 	label := "全部收藏"
@@ -116,13 +152,14 @@ func (x *screen) collectionItems(parent string) {
 		label = "夹内作品"
 	}
 	note(fmt.Sprintf("%s  ·  %d 项", label, len(entries)))
+	selected := ui.NewSignal("")
 	collectionPages(len(entries), func(i int) {
 		edge := entries[i]
 		it, ok := byID[edge.Item]
 		if !ok {
 			it.Title = "当前版本不可用"
 		}
-		x.row(it, &edge)
+		x.workRow(it, &edge, selected, groups[edge.Item]...)
 	})
 }
 
@@ -148,45 +185,70 @@ func collectionPages(count int, row func(int)) {
 	})
 }
 
-func (x *screen) collectionFolder(g collectionIndex, f wire.CollectionFolder, parent string, enter func()) {
+func (x *screen) collectionFolder(g collectionIndex, f wire.CollectionFolder, parent string, enter func(), cover wire.Item, selected *ui.Signal[string]) {
 	mode := ui.NewSignal("")
 	closeMenu := func() { mode.Set("") }
 	edit := func(action, target string) {
 		x.editCollection(wire.CollectionEdit{Action: action, Name: f.Name, Parent: parent, Destination: target})
 	}
 	children := len(g.children[f.Name])
-	ui.Column().Style(full, s.Padding(12), s.Gap(8), s.Background(surface)).Children(func() {
-		line(func() {
-			title := ui.Text(f.Name).Style(s.Grow(1), s.MinWidth(110), s.FontSize(17), s.TextColor(ink), s.MaxLines(2)).TooltipTruncated()
-			note(fmt.Sprintf("%d 个子夹  ·  %d 项", children, f.Count))
-			if len(f.Parents) > 1 {
-				note(fmt.Sprintf("%d 个入口", len(f.Parents)))
+	menu := func(m *ui.Menu) {
+		selected.Set(f.Name)
+		m.Item("打开").OnClick(enter)
+		m.Item("重命名").OnClick(func() { mode.Set("rename") })
+		if len(g.moveOptions(f.Name)) > 0 {
+			m.Item("移动到").OnClick(func() { mode.Set("move") })
+		}
+		if len(f.Parents) > 1 || parent != "" {
+			m.Item("移除入口").OnClick(func() { mode.Set("unlink") })
+		}
+		if f.Count == 0 && children == 0 {
+			m.Item("删除空夹").OnClick(func() { mode.Set("delete") })
+		}
+	}
+	over := ui.NewSignal(false)
+	ui.Column().Style(s.Grow(1), s.MinWidth(248), s.Width(280), s.Gap(6), s.Padding(10), s.Background(func() s.Color {
+		if over.Get() {
+			return dropWash
+		}
+		if selected.Get() == f.Name {
+			return selectedWash
+		}
+		return surface
+	})).Children(func() {
+		card := ui.Row().Style(full, s.Align(s.Center), s.Gap(12)).Focusable().Label(f.Name).OnClick(enter).PopoverMenu(menu)
+		card.OnDragOver(func(edge wire.Membership, on bool) { over.Set(on && edge.Folder != f.Name) })
+		card.OnDrop(func(edge wire.Membership, _ ui.Point) {
+			edit := favoriteDrop(edge, f.Name, x.collectionNames(edge.Item))
+			if edit.Action == "" {
+				x.notice.Set("该作品已在这个收藏夹中。")
+				return
 			}
-			button("整理目录", func() {
-				if mode.Peek() == "" {
-					mode.Set("menu")
-				} else {
-					closeMenu()
+			x.editCollection(edit)
+		})
+		card.Children(func() {
+			if cover.CoverID != "" {
+				x.workCover(cover)
+			} else {
+				ui.Box().Style(s.Width(48), s.Height(62), s.Background(wash), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					ui.Text(string([]rune(f.Name)[0])).Style(s.FontSize(22), s.TextColor(accent))
+				})
+			}
+			ui.Column().Style(s.Width(0), s.Grow(1), s.Gap(5)).Children(func() {
+				ui.Text(f.Name).Style(full, s.FontSize(17), s.TextColor(ink), s.MaxLines(1)).TooltipTruncated()
+				summary := fmt.Sprintf("%d 部作品", f.Count)
+				if children > 0 {
+					summary += fmt.Sprintf("  ·  %d 个子夹", children)
 				}
-			}).DescribedBy(title)
-			button("进入", enter).DescribedBy(title).Style(s.TextColor(accent))
+				if len(f.Parents) > 1 {
+					summary += fmt.Sprintf("  ·  %d 个入口", len(f.Parents))
+				}
+				note(summary)
+			})
+			moreMenu(menu)
 		})
 		ui.Dynamic(func() {
 			switch mode.Get() {
-			case "menu":
-				line(func() {
-					button("重命名", func() { mode.Set("rename") })
-					if len(g.moveOptions(f.Name)) > 0 {
-						button("移动到", func() { mode.Set("move") })
-					}
-					if len(f.Parents) > 1 || parent != "" {
-						button("移除入口", func() { mode.Set("unlink") })
-					}
-					if f.Count == 0 && children == 0 {
-						button("删除空夹", func() { mode.Set("delete") })
-					}
-					button("取消", closeMenu)
-				})
 			case "rename":
 				collectionNameForm(f.Name, g.names, closeMenu, func(name string) { edit("rename", name) })
 			case "move":

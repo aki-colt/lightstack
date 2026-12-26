@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"path"
 	"slices"
 	"strings"
@@ -13,13 +14,16 @@ import (
 
 type diskPanel struct {
 	*screen
+	branches     map[string]*wire.DiskView
 	view         *ui.Signal[*wire.DiskView]
 	notice, mode *ui.Signal[string]
+	selected     *ui.Signal[string]
+	history      []string
 	pick         func(string)
 }
 
 func (x *screen) diskPanel(pick func(string)) *diskPanel {
-	return &diskPanel{screen: x, view: ui.NewSignal(&wire.DiskView{}), notice: ui.NewSignal(""), mode: ui.NewSignal(""), pick: pick}
+	return &diskPanel{screen: x, branches: map[string]*wire.DiskView{}, view: ui.NewSignal(&wire.DiskView{}), notice: ui.NewSignal(""), mode: ui.NewSignal(""), pick: pick, selected: ui.NewSignal("")}
 }
 func (p *diskPanel) request(c wire.Command, done func(wire.Reply)) {
 	c.Revision = p.data.FolderRevision
@@ -32,151 +36,154 @@ func (p *diskPanel) request(c wire.Command, done func(wire.Reply)) {
 		p.notice.Set("操作未完成，请检查权限、同名文件或刷新目录。" + e.Error())
 	})
 }
-func (p *diskPanel) open(dir string) {
+func diskParent(roots []string, dir string) string {
+	up := path.Dir(dir)
+	if slices.ContainsFunc(roots, func(r string) bool { return up == r || strings.HasPrefix(up, r+"/") }) {
+		return up
+	}
+	return ""
+}
+
+func (p *diskPanel) clear() {
+	p.selected.Set("")
+	p.mode.Set("")
+}
+
+func (p *diskPanel) open(dir string) { p.navigate(dir, false) }
+
+func (p *diskPanel) navigate(dir string, back bool) {
 	if p.busy {
 		return
 	}
-	p.mode.Set("")
+	old := p.view.Peek().Path
+	show := func(v *wire.DiskView) {
+		if back {
+			p.history = p.history[:len(p.history)-1]
+		} else if old != dir {
+			p.history = append(p.history, old)
+		}
+		p.clear()
+		p.notice.Set("")
+		if v.Path != "" {
+			p.branches[v.Path] = v
+		}
+		p.view.Set(v)
+	}
 	if dir == "" {
-		p.view.Set(&wire.DiskView{})
+		show(&wire.DiskView{})
 		return
 	}
 	p.request(wire.Command{Op: "disk.list", DirectoriesOnly: p.pick != nil, FolderPath: dir}, func(r wire.Reply) {
 		if r.Disk != nil {
-			p.view.Set(r.Disk)
+			show(r.Disk)
 		}
 	})
 }
-func (p *diskPanel) render() {
-	ui.Dynamic(func() {
-		if msg := p.notice.Get(); msg != "" {
-			note(msg)
+
+func (p *diskPanel) pathBar(dir string) {
+	ui.Row().Style(full, s.Align(s.Center), s.Wrap(true), s.Padding(6), s.Gap(3)).Children(func() {
+		if len(p.history) > 0 {
+			tool("←", func() { p.navigate(p.history[len(p.history)-1], true) }).Label("返回").Style(s.FontSize(19))
 		}
-	})
-	ui.Dynamic(func() {
-		v := p.view.Get()
-		if v.Path == "" {
-			if p.pick != nil {
-				note("选择存放位置")
-			} else {
-				heading("磁盘目录")
-			}
-			line(func() {
-				for _, d := range p.data.DiskRoots {
-					button(d, func() { p.open(d) })
-				}
-			})
+		if dir != "" {
+			tool("↑", func() { p.open(diskParent(p.data.DiskRoots, dir)) }).Label("上一级").Style(s.FontSize(19))
+		}
+		var trail []string
+		for d := dir; d != ""; d = diskParent(p.data.DiskRoots, d) {
+			trail = append(trail, d)
+		}
+		slices.Reverse(trail)
+		if dir == "" {
+			note("存储位置")
 			return
 		}
-		parts := strings.Split(v.Path, "/")
-		line(func() {
-			up := path.Dir(v.Path)
-			if !slices.ContainsFunc(p.data.DiskRoots, func(root string) bool { return up == root || strings.HasPrefix(up, root+"/") }) {
-				up = ""
+		tool("存储位置", func() { p.open("") }).Style(s.TextColor(quiet))
+		for _, target := range trail {
+			note("›")
+			label := path.Base(target)
+			if slices.Contains(p.data.DiskRoots, target) {
+				label = target
 			}
-			button("上一级", func() { p.open(up) })
-			button("存储位置", func() { p.open("") })
-			for i, label := range parts {
-				target := strings.Join(parts[:i+1], "/")
-				if i == len(parts)-1 {
-					note("/ " + label)
-				} else if slices.ContainsFunc(p.data.DiskRoots, func(r string) bool { return target == r || strings.HasPrefix(target, r+"/") }) {
-					button(label, func() { p.open(target) })
-				}
+			if target == dir {
+				ui.Text(label).Style(s.TextColor(ink), s.FontSize(15), s.MaxLines(2))
+				continue
 			}
-		})
-		line(func() {
-			if p.pick != nil {
-				primary("选择当前目录", func() { p.pick(v.Path) })
+			tool(label, func() { p.open(target) })
+		}
+	})
+}
+
+func (p *diskPanel) render() {
+	if p.pick != nil {
+		note("选择存放位置")
+	}
+	panel := ui.Column().Style(full, s.Background(surface))
+	size := panel.Size()
+	wide := ui.NewMemo(func() bool { return size.Get().Width >= 875 })
+	compact := ui.NewMemo(func() bool { return size.Get().Width < 650 })
+	panel.Children(func() {
+		ui.Dynamic(func() {
+			if msg := p.notice.Get(); msg != "" {
+				note(msg)
 			}
-			if p.data.CanManageFolders {
-				button("新建文件夹", func() { p.mode.Set("new") })
-			}
-			button("重新读取", func() { p.open(v.Path) })
 		})
 		ui.Dynamic(func() {
-			if p.mode.Get() == "new" {
-				p.nameForm("", "创建并进入", func(name string) {
-					p.request(wire.Command{Op: "disk.mkdir", DirectoriesOnly: true, FolderPath: v.Path, Folder: name}, func(wire.Reply) { p.open(path.Join(v.Path, name)) })
+			v := p.view.Get()
+			p.pathBar(v.Path)
+			rule()
+			if v.Path == "" {
+				for _, root := range p.data.DiskRoots {
+					ui.Row().Style(full, s.PaddingX(14), s.PaddingY(4), s.Align(s.Center), s.Gap(8), s.Hover(s.Background(wash))).OnClick(func() { p.open(root) }).Children(func() {
+						fileGlyph(true)
+						tool(root, func() { p.open(root) }).Style(s.FontSize(16))
+						ui.Box().Style(s.Grow(1))
+						note("›")
+					})
+				}
+				return
+			}
+			items := v.Entries
+			if p.pick != nil {
+				items = slices.DeleteFunc(slices.Clone(items), func(e wire.DiskEntry) bool { return !e.Directory })
+			}
+			body := func() {
+				p.commands(v.Path, items)
+				ui.Dynamic(func() {
+					small := compact.Get()
+					if !small && p.pick == nil {
+						columns()
+					}
+					if len(items) == 0 {
+						if p.pick != nil {
+							note("没有子目录，可直接选择当前位置。")
+						} else {
+							note("目录为空")
+						}
+					}
+					collectionPages(len(items), func(i int) { p.entry(v.Path, items[i], small) })
+					if p.pick == nil {
+						ui.Box().Style(full, s.Height(52)).OnClick(p.clear)
+						rule()
+						ui.Row().Style(full, s.Padding(12), s.Gap(14)).OnClick(p.clear).Children(func() {
+							note(fmt.Sprintf("%d 个项目", len(items)))
+							if !small {
+								if p.data.CanManageFolders {
+									note("双击打开   ·   拖到文件夹移动   ·   右键更多操作")
+								} else {
+									note("双击打开   ·   右键更多操作")
+								}
+							}
+						})
+					}
 				})
 			}
-		})
-		items := v.Entries
-		if p.pick != nil {
-			items = slices.DeleteFunc(slices.Clone(items), func(e wire.DiskEntry) bool { return !e.Directory })
-		}
-		if len(items) == 0 {
-			if p.pick != nil {
-				note("没有子目录，可直接选择当前位置。")
-			} else {
-				note("目录为空")
-			}
-		}
-		collectionPages(len(items), func(i int) { p.entry(v.Path, items[i]) })
-	})
-}
-
-func (p *diskPanel) nameForm(old, submit string, save func(string)) {
-	name := ui.NewSignal(old)
-	ui.TextInput(name).Label("名称").Placeholder("输入名称").Style(full)
-	line(func() {
-		primary(submit, func() {
-			if name.Peek() != "" {
-				save(name.Peek())
-			}
-		})
-		button("取消", func() { p.mode.Set("") })
-	})
-}
-
-func (p *diskPanel) entry(dir string, e wire.DiskEntry) {
-	line(func() {
-		if e.Directory {
-			button(e.Name, func() { p.open(path.Join(dir, e.Name)) })
-			ui.Box().Style(s.Grow(1))
-		} else {
-			ui.Text(e.Name).Style(s.Grow(1), s.MaxLines(2), s.TextColor(ink))
-			if e.Item != "" {
-				button("作品", func() { p.mode.Set("item/" + e.Name) })
-			} else {
-				note("未整理")
-			}
-		}
-		if p.pick == nil && p.data.CanManageFolders {
-			button("整理", func() { p.mode.Set("edit/" + e.Name) })
-		}
-	})
-	move := func(to string) {
-		p.request(wire.Command{Op: "disk.move", FolderPath: dir, Folder: e.Name, To: to, Stamp: e.Stamp}, func(wire.Reply) {
-			p.send(wire.Command{Op: "library"}, func(r wire.Reply) { p.syncLibrary(r); p.open(path.Dir(to)) })
-		})
-	}
-	ui.Dynamic(func() {
-		switch p.mode.Get() {
-		case "item/" + e.Name:
-			for _, it := range p.data.Items {
-				if it.ID == e.Item {
-					p.row(it, nil)
-					return
-				}
-			}
-			button("刷新资源库", p.refresh)
-		case "edit/" + e.Name:
-			line(func() {
-				button("重命名", func() { p.mode.Set("rename/" + e.Name) })
-				button("移动到", func() { p.mode.Set("move/" + e.Name) })
-				button("取消", func() { p.mode.Set("") })
-			})
-		case "rename/" + e.Name:
-			p.nameForm(e.Name, "确认改名", func(name string) {
-				if !strings.Contains(name, "/") {
-					move(dir + "/" + name)
+			ui.Dynamic(func() {
+				if wide.Get() && p.pick == nil {
+					p.split(v, body)
+				} else {
+					body()
 				}
 			})
-		case "move/" + e.Name:
-			note("移动「" + e.Name + "」到")
-			p.screen.diskPanel(func(target string) { move(target + "/" + e.Name) }).render()
-			button("取消移动", func() { p.mode.Set("") })
-		}
+		})
 	})
 }

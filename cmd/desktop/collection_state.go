@@ -111,3 +111,16 @@ func collectionNameError(value string, names []string) string {
 	}
 	return ""
 }
+
+func matchesFavorite(query, folder string, it wire.Item) bool {
+	q := strings.ToLower(strings.TrimSpace(query))
+	if q == "" {
+		return true
+	}
+	for _, v := range []string{folder, it.Title, it.Tags, it.Author, it.Alias} {
+		if strings.Contains(strings.ToLower(v), q) {
+			return true
+		}
+	}
+	return false
+}
