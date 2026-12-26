@@ -4,6 +4,7 @@ type ScanRoot struct {
 	Path     string
 	Storage  bool
 	Primary  bool  `json:",omitempty"`
+	Watching bool  `json:",omitempty"`
 	ReadOnly bool  `json:",omitempty"`
 	Count    int   `json:",omitempty"`
 	Pending  int   `json:",omitempty"`

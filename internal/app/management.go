@@ -16,15 +16,19 @@ func (a *App) readOnly(logical string) bool {
 	mount, _, _ := strings.Cut(logical, "/")
 	return a.scan.readonly[mount]
 }
+func (a *App) watched(logical string) bool {
+	mount, _, _ := strings.Cut(logical, "/")
+	return a.scan.watched[mount]
+}
 func (a *App) scope(d attachedFolder) string {
-	if a.scan.scopePrefix != "" && a.readOnly(d.Path) {
+	if a.scan.scopePrefix != "" && a.watched(d.Path) {
 		return a.scan.scopePrefix + d.Path
 	}
 	return d.Key
 }
 
 func (a *App) scanRoot(d attachedFolder) wire.ScanRoot {
-	r := wire.ScanRoot{Path: d.Path, Storage: d.Storage, Primary: d.Primary, ReadOnly: a.readOnly(d.Path), Offline: d.lib == nil, Pending: d.stats.Pending, Ignored: d.stats.Ignored + d.stats.Links, Reused: d.stats.Reused, Errors: d.stats.Errors}
+	r := wire.ScanRoot{Path: d.Path, Storage: d.Storage, Primary: d.Primary, ReadOnly: a.readOnly(d.Path), Watching: a.watched(d.Path), Offline: d.lib == nil, Pending: d.stats.Pending, Ignored: d.stats.Ignored + d.stats.Links, Reused: d.stats.Reused, Errors: d.stats.Errors}
 	if d.lib != nil {
 		r.Count = d.lib.Count()
 	}
@@ -93,7 +97,7 @@ func (a *App) refresh(ctx context.Context, now time.Time, watchedOnly bool) erro
 		if e := ctx.Err(); e != nil {
 			return e
 		}
-		watched := a.readOnly(d.Path)
+		watched := a.watched(d.Path)
 		if watchedOnly && !watched {
 			continue
 		}
@@ -107,6 +111,9 @@ func (a *App) refresh(ctx context.Context, now time.Time, watchedOnly bool) erro
 			d.Key = t.key()
 			d.missing = 0
 			e = a.indexFolder(ctx, &d)
+		}
+		if e == nil && d.restorePending {
+			e = a.restoreFolder(ctx, &d, d.lib)
 		}
 		if e == nil {
 			d.stats, e = d.lib.Refresh(ctx, now, watched)
@@ -149,8 +156,9 @@ func (a *App) finishRefresh(d attachedFolder, before *media.Library, scanErr err
 			if e := a.Media.Attach(a.scope(d), d.lib); e != nil {
 				break
 			}
-			actual.tree, actual.Key, actual.lib, actual.missing = d.tree, d.Key, d.lib, d.missing
+			actual.tree, actual.Key, actual.lib = d.tree, d.Key, d.lib
 		}
+		actual.missing, actual.restorePending = d.missing, d.restorePending
 		return
 	}
 	if before == nil && d.lib != nil {

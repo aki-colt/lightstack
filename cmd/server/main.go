@@ -37,9 +37,9 @@ func main() {
 	var targets, users, trees, managers []string
 	flag.Func("scan-tree", "repeatable name=directory available in folder settings", func(v string) error { trees = append(trees, v); return nil })
 	flag.Func("folder-manager", "repeatable account allowed to configure library folders", func(v string) error { managers = append(managers, v); return nil })
-	var watched []string
+	var watched, watchStorage []string
 	var initial []wire.ScanRoot
-	grantTree := func(readOnly bool) func(string) error {
+	grantTree := func(readOnly, background bool) func(string) error {
 		return func(value string) error {
 			name, dir, ok := strings.Cut(value, "=")
 			if !ok || name == "" || dir == "" {
@@ -48,13 +48,16 @@ func main() {
 			trees = append(trees, value)
 			if readOnly {
 				watched = append(watched, name)
+			} else if background {
+				watchStorage = append(watchStorage, name)
 			}
 			initial = append(initial, wire.ScanRoot{Path: name, Storage: !readOnly, Primary: !readOnly && len(initial) == len(watched)})
 			return nil
 		}
 	}
-	flag.Func("watch-tree", "repeatable read-only alias=directory, watched after initial selection", grantTree(true))
-	flag.Func("storage-tree", "repeatable writable alias=directory, first is initial primary", grantTree(false))
+	flag.Func("watch-tree", "repeatable read-only alias=directory, watched after initial selection", grantTree(true, true))
+	flag.Func("storage-tree", "repeatable writable alias=directory, first is initial primary", grantTree(false, false))
+	flag.Func("watch-storage", "repeatable writable alias=directory, indexed in the background", grantTree(false, true))
 	var providers []string
 	flag.Func("source", "repeatable approved catalog (openlibrary, crossref or artic)", func(id string) error { providers = append(providers, id); return nil })
 	flag.Func("upload-to", "repeatable label=existing/relative/directory", func(v string) error { targets = append(targets, v); return nil })
@@ -140,7 +143,7 @@ func main() {
 		}
 	}
 	if (len(trees) == 0) != (len(managers) == 0) {
-		log.Fatal("pair -scan-tree with -folder-manager")
+		log.Fatal("pair folder grants with -folder-manager")
 	}
 	if len(users) == 0 && len(targets) > 0 || len(users) > 0 && len(trees)+len(targets) == 0 || len(trees)+len(targets) > 0 && *driver == "sqlite" && dsn == ":memory:" {
 		log.Fatal("uploads require persistent state, a target and an uploader")
@@ -157,8 +160,8 @@ func main() {
 	if a.ConfigureImports(targets, users) != nil {
 		log.Fatal("check -uploader and -upload-to")
 	}
-	if err := a.ConfigureManaged(ctx, app.FolderGrants{Trees: trees, Managers: managers, Excluded: []string{*ext}, ReadOnly: watched, Initial: initial, WatchPrefix: "nas-"}); err != nil {
-		log.Fatal("check -scan-tree and -folder-manager")
+	if err := a.ConfigureManaged(ctx, app.FolderGrants{Trees: trees, Managers: managers, Excluded: []string{*ext}, ReadOnly: watched, WatchStorage: watchStorage, Initial: initial, WatchPrefix: "nas-"}); err != nil {
+		log.Fatal("check folder grants and -folder-manager")
 	}
 	if len(providers) > 0 && a.ConfigureSources(providers, sources.New()) != nil {
 		log.Fatal("unknown or duplicate source")
@@ -178,7 +181,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if len(watched) > 0 {
+	if len(watched)+len(watchStorage) > 0 {
 		go func() {
 			if e := a.WatchFolders(ctx, nil); e != nil {
 				log.Print("automatic folder refresh stopped")

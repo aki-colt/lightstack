@@ -149,7 +149,7 @@ func (p *folderPanel) overview(v wire.FolderView) {
 	})
 	note("目录对库内所有账号可见。主存储是上传的默认位置，更换时不会搬动已有文件。")
 	if v.Watching {
-		note("只读目录每轮结束后等一分钟复查，文件稳定后入库。")
+		note("自动扫描的目录每轮结束一分钟后复查，文件稳定后入库。")
 	}
 	if len(v.Roots) == 0 {
 		note("尚未添加其他扫描目录。")
@@ -168,6 +168,9 @@ func (p *folderPanel) overview(v wire.FolderView) {
 			}
 			if root.Primary {
 				status = "主存储 · 扫描及上传"
+			}
+			if root.Watching && !root.ReadOnly {
+				status += " · 自动扫描"
 			}
 			if !root.Offline {
 				status += fmt.Sprintf("  ·  %d 项", root.Count)

@@ -157,7 +157,7 @@ func (l *Library) Refresh(ctx context.Context, now time.Time, settle bool) (Refr
 			r.Ignored++
 			return nil
 		}
-		if info.Size() == 0 || settle && now.Sub(info.ModTime()) < time.Minute {
+		if info.Size() == 0 {
 			r.Pending++
 			return nil
 		}
@@ -179,7 +179,7 @@ func (l *Library) Refresh(ctx context.Context, now time.Time, settle bool) (Refr
 			old = observation{first: now}
 		}
 		obs.first = old.first
-		if settle && now.Sub(obs.first) < time.Minute {
+		if settle && (now.Sub(obs.first) < time.Minute || now.Sub(actual.ModTime()) < time.Minute) {
 			next[name] = obs
 			r.Pending++
 			return nil

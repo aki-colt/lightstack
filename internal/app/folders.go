@@ -35,11 +35,13 @@ type savedFolder struct {
 type attachedFolder struct {
 	savedFolder
 	tree
-	lib     *media.Library
-	missing int
-	stats   media.RefreshStats
+	lib            *media.Library
+	restorePending bool
+	missing        int
+	stats          media.RefreshStats
 }
 type folderPolicy struct {
+	watched     map[string]bool
 	readonly    map[string]bool
 	scopePrefix string
 	scanning    bool
@@ -73,6 +75,7 @@ func (a *App) ConfigureFolders(ctx context.Context, mounts, managers []string, e
 // FolderGrants separates physical access granted at startup from editable scan selections.
 type FolderGrants struct {
 	Trees, Managers, Excluded, ReadOnly []string
+	WatchStorage                        []string
 	Initial                             []wire.ScanRoot
 	// Preserve existing item IDs on deployments that used named watch roots.
 	WatchPrefix string
@@ -93,7 +96,7 @@ func (a *App) ConfigureManaged(ctx context.Context, g FolderGrants) error {
 		}
 		a.blockedPaths = append(a.blockedPaths, full)
 	}
-	if len(mounts) == 0 && len(g.Initial)+len(g.ReadOnly) > 0 {
+	if len(mounts) == 0 && len(g.Initial)+len(g.ReadOnly)+len(g.WatchStorage) > 0 {
 		return store.ErrInvalid
 	}
 	if len(mounts) == 0 {
@@ -102,9 +105,16 @@ func (a *App) ConfigureManaged(ctx context.Context, g FolderGrants) error {
 	if len(mounts) > 64 || len(managers) == 0 || a.scan.trees != nil {
 		return store.ErrInvalid
 	}
-	p := folderPolicy{trees: map[string]tree{}, managers: map[string]bool{}, readonly: map[string]bool{}, scopePrefix: g.WatchPrefix}
+	p := folderPolicy{watched: map[string]bool{}, trees: map[string]tree{}, managers: map[string]bool{}, readonly: map[string]bool{}, scopePrefix: g.WatchPrefix}
 	for _, name := range g.ReadOnly {
 		p.readonly[name] = true
+		p.watched[name] = true
+	}
+	for _, name := range g.WatchStorage {
+		if p.watched[name] {
+			return store.ErrInvalid
+		}
+		p.watched[name] = true
 	}
 	for _, u := range managers {
 		if u == "" {
@@ -122,7 +132,7 @@ func (a *App) ConfigureManaged(ctx context.Context, g FolderGrants) error {
 			return store.ErrInvalid
 		}
 		t := tree{dir: base}
-		if p.readonly[alias] {
+		if p.watched[alias] {
 			if st, err := media.CheckTree(base); err == nil {
 				if pinned, err := pinDirectory(base); err == nil && os.SameFile(pinned.info, st) {
 					t = pinned
@@ -151,7 +161,7 @@ func (a *App) ConfigureManaged(ctx context.Context, g FolderGrants) error {
 		}
 		p.trees[alias] = t
 	}
-	for alias := range p.readonly {
+	for alias := range p.watched {
 		if _, ok := p.trees[alias]; !ok {
 			return store.ErrInvalid
 		}
@@ -258,7 +268,7 @@ func (a *App) resolveFolder(logical string) (tree, error) {
 	if base.info == nil {
 		return tree{}, store.ErrInvalid
 	}
-	if a.readOnly(logical) {
+	if a.watched(logical) {
 		for _, part := range parts[1:] {
 			if !validFolder(part) || media.Temporary(part) {
 				return tree{}, store.ErrInvalid
@@ -306,7 +316,7 @@ func (a *App) resolveFolder(logical string) (tree, error) {
 }
 
 func (a *App) folderView(ctx context.Context, logical string) (wire.Reply, error) {
-	v := &wire.FolderView{Path: logical, ReadOnly: a.readOnly(logical), Watching: len(a.scan.readonly) > 0}
+	v := &wire.FolderView{Path: logical, ReadOnly: a.readOnly(logical), Watching: len(a.scan.watched) > 0}
 	if logical == "" {
 		for label, t := range a.scan.trees {
 			if t.info != nil || a.readOnly(label) {
@@ -338,7 +348,7 @@ func (a *App) folderView(ctx context.Context, logical string) (wire.Reply, error
 			if ctx.Err() != nil {
 				return wire.Reply{}, ctx.Err()
 			}
-			if v.ReadOnly && media.Temporary(d.Name()) {
+			if a.watched(logical) && media.Temporary(d.Name()) {
 				continue
 			}
 			if d.IsDir() && d.Type()&os.ModeSymlink == 0 && validFolder(d.Name()) && len(logical)+1+len(d.Name()) <= 400 {
@@ -358,7 +368,8 @@ func (a *App) folderView(ctx context.Context, logical string) (wire.Reply, error
 }
 
 func (a *App) indexFolder(ctx context.Context, d *attachedFolder) error {
-	if a.readOnly(d.Path) {
+	if a.watched(d.Path) {
+		d.restorePending = !a.readOnly(d.Path)
 		lib, e := media.OpenWatched(d.dir, a.scope(*d), a.private...)
 		if e != nil {
 			return e
@@ -382,6 +393,16 @@ func (a *App) indexFolder(ctx context.Context, d *attachedFolder) error {
 	if !lib.SameRoot(d.info) {
 		return store.ErrConflict
 	}
+	if err := a.restoreFolder(ctx, d, lib); err != nil {
+		return err
+	}
+	d.lib = lib
+	return nil
+}
+
+// Managed objects are intentionally invisible to a normal directory walk.
+func (a *App) restoreFolder(ctx context.Context, d *attachedFolder, lib *media.Library) error {
+	d.missing = 0
 	rows, err := a.db.Imports(ctx, a.principal(""))
 	if err != nil {
 		return err
@@ -391,6 +412,9 @@ func (a *App) indexFolder(ctx context.Context, d *attachedFolder) error {
 		if !ok {
 			continue
 		}
+		if _, ok := lib.Lookup(row.Item); ok {
+			continue
+		}
 		if _, err := recoverIn(ctx, lib, relative, row); err != nil {
 			d.missing++
 		}
@@ -398,7 +422,7 @@ func (a *App) indexFolder(ctx context.Context, d *attachedFolder) error {
 	if e := ctx.Err(); e != nil {
 		return e
 	}
-	d.lib = lib
+	d.restorePending = false
 	return nil
 }
 
