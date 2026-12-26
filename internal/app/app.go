@@ -52,6 +52,7 @@ type activeClaim struct {
 	epoch   int64
 }
 type App struct {
+	visible      map[string]wire.Item
 	editorial    map[string]wire.Item
 	editorialRaw map[string]string
 	downloads    downloadQueue
@@ -144,6 +145,8 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	switch c.Op {
 	case "downloads.add", "downloads.list", "downloads.cancel", "downloads.retry", "downloads.clear":
 		return a.downloadCommand(ctx, account, user, session, c)
+	case "disk.list", "disk.mkdir", "disk.move":
+		return a.diskCommand(ctx, account, c)
 	case "metadata.set":
 		return r, a.editMedia(ctx, account, c)
 	case "collections.edit":
@@ -184,6 +187,9 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	item, ok := a.Media.Lookup(c.Item)
 	if !ok {
 		return r, store.ErrInvalid
+	}
+	if c.Op == "thumbnail" {
+		return a.thumbnail(ctx, item)
 	}
 	if c.Op == "claim" || c.Op == "page" || item.Kind == "comic" && (c.Op == "save" || c.Op == "bookmark.put" || c.Op == "bookmark.resolve") {
 		if err := reserveMedia(ctx); err != nil {
@@ -270,6 +276,7 @@ func (a *App) library(ctx context.Context, user, account string) (r wire.Reply, 
 	r.Palette = a.Extensions.Theme()
 	r.CanManageFolders = a.scan.managers[account]
 	r.Destinations = a.destinations(account)
+	r.DiskRoots = a.disks(account)
 	if len(r.Destinations) > 0 {
 		r.FolderRevision = a.scan.revision
 	}
@@ -285,6 +292,12 @@ func (a *App) library(ctx context.Context, user, account string) (r wire.Reply, 
 	r.Items = a.Media.SnapshotAt(names)
 	for i := range r.Items {
 		a.decorate(&r.Items[i])
+		if _, ok := a.visible[r.Items[i].ID]; ok {
+			r.Items[i].Unsorted = false
+		}
+		if _, ok := a.editorial[r.Items[i].ID]; ok {
+			r.Items[i].Unsorted = false
+		}
 	}
 	boundMetadata(r.Items)
 	if err := a.resumePositions(ctx, user, r.Items); err != nil {

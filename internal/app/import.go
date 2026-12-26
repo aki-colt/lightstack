@@ -210,6 +210,7 @@ func cleanUpload(m *wire.Upload) bool {
 }
 
 func (a *App) restoreImports(ctx context.Context) error {
+	a.visible = map[string]wire.Item{}
 	rows, e := a.db.Imports(ctx, a.principal(""))
 	if e != nil {
 		return e
@@ -219,6 +220,14 @@ func (a *App) restoreImports(ctx context.Context) error {
 			return err
 		}
 
+		if strings.HasPrefix(rec.Path, visiblePrefix) {
+			var item wire.Item
+			if json.Unmarshal([]byte(rec.Metadata), &item) != nil || item.ID != rec.Item {
+				return store.ErrInvalid
+			}
+			a.visible[item.ID] = item
+			continue
+		}
 		if strings.HasPrefix(rec.Path, scopePrefix) {
 			continue
 		}
@@ -280,6 +289,12 @@ func (a *App) importFile(ctx context.Context, account string, m wire.Upload, nex
 		return wire.Item{}, ErrBusy
 	}
 	defer a.uploadMu.Unlock()
+	if m.Physical && !physicalSupported {
+		return wire.Item{}, store.ErrInvalid
+	}
+	if physicalSupported && (a.watched(m.Destination) || m.Physical) {
+		return a.uploadDisk(ctx, account, m, next)
+	}
 	target, ok := a.imports.targets[m.Destination]
 	lib, prefix := a.Media, ""
 	if !ok {

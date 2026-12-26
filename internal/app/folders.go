@@ -368,6 +368,15 @@ func (a *App) folderView(ctx context.Context, logical string) (wire.Reply, error
 }
 
 func (a *App) indexFolder(ctx context.Context, d *attachedFolder) error {
+	aliases, err := a.db.DiskAliases(ctx, a.principal(""))
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if d.lib != nil {
+			d.lib.SetAliases(aliases)
+		}
+	}()
 	if a.watched(d.Path) {
 		d.restorePending = !a.readOnly(d.Path)
 		lib, e := media.OpenWatched(d.dir, a.scope(*d), a.private...)
@@ -408,6 +417,30 @@ func (a *App) restoreFolder(ctx context.Context, d *attachedFolder, lib *media.L
 		return err
 	}
 	for _, row := range rows {
+		if strings.HasPrefix(row.Path, visiblePrefix+d.Key+"/") {
+			var v visibleRecord
+			if json.Unmarshal([]byte(row.Metadata), &v) != nil || !fs.ValidPath(v.Relative) {
+				continue
+			}
+			parent, e := a.resolveFolder(path.Join(d.Path, path.Dir(v.Relative)))
+			if e != nil {
+				continue
+			}
+			st, e := os.Lstat(filepath.Join(parent.dir, path.Base(v.Relative)))
+			if e != nil || !media.SafeEntry(parent.info, st) {
+				continue
+			}
+			in, e := lib.PrepareDisk(ctx, v.Relative, st)
+			if e != nil {
+				continue
+			}
+			in, e = lib.AtPath(in, v.Relative)
+			if e == nil && lib.BoundID(in.Item.ID) == row.Item {
+				in.Item = v.Item
+				lib.UpdateDisk(nil, []media.PreparedImport{in})
+			}
+			continue
+		}
 		relative, ok := strings.CutPrefix(row.Path, scopePrefix+d.Key+"/")
 		if !ok {
 			continue

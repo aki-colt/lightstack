@@ -208,7 +208,7 @@ func (h *api) authorized(w http.ResponseWriter, r *http.Request) {
 	if !parse(w, r, &cmd) {
 		return
 	}
-	requiresView := browser && cmd.Op != "library" || cmd.Op == "metadata.set" || cmd.Op == "sources.favorite" || strings.HasPrefix(cmd.Op, "downloads.") || strings.HasPrefix(cmd.Op, "artwork.") || strings.HasPrefix(cmd.Op, "folders.") || strings.HasPrefix(cmd.Op, "collections.")
+	requiresView := browser && cmd.Op != "library" || cmd.Op == "metadata.set" || cmd.Op == "sources.favorite" || strings.HasPrefix(cmd.Op, "downloads.") || strings.HasPrefix(cmd.Op, "artwork.") || strings.HasPrefix(cmd.Op, "disk.") || strings.HasPrefix(cmd.Op, "folders.") || strings.HasPrefix(cmd.Op, "collections.")
 	if s.ctx.Err() != nil || view == "" && requiresView {
 		w.WriteHeader(401)
 		return

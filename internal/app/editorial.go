@@ -14,6 +14,9 @@ func (a *App) canEditMedia(account string) bool {
 
 func (a *App) decorate(it *wire.Item) {
 	it.MetadataRevision = it.ID
+	if v, ok := a.visible[it.ID]; ok {
+		it.Title, it.Author, it.Tags, it.Summary, it.Alias, it.Year = v.Title, v.Author, v.Tags, v.Summary, v.Alias, v.Year
+	}
 	if e, ok := a.editorial[it.ID]; ok {
 		if e.MetadataRevision != "" {
 			it.MetadataRevision = e.MetadataRevision
