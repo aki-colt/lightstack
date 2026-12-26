@@ -58,7 +58,9 @@ func (p *folderPanel) request(cmd wire.Command, browse bool) {
 		return
 	}
 	write := cmd.Op == "folders.set"
-	if write {
+	if cmd.Op == "folders.scan" {
+		p.message.Set("正在重新扫描资料库…")
+	} else if write {
 		p.message.Set("正在更新目录并扫描作品，大型目录可能需要一些时间…")
 	} else {
 		p.message.Set("正在读取目录…")
@@ -77,8 +79,12 @@ func (p *folderPanel) request(cmd wire.Command, browse bool) {
 		}
 		p.browsing = browse
 		p.view.Set(r.Folders)
-		if write {
-			p.message.Set("目录设置已保存。")
+		if write || cmd.Op == "folders.scan" {
+			if write {
+				p.message.Set("目录设置已保存。")
+			} else {
+				p.message.Set("扫描完成。")
+			}
 			p.send(wire.Command{Op: "library"}, func(data wire.Reply) {
 				if !data.CanManageFolders {
 					p.showLibrary(data)
@@ -89,6 +95,10 @@ func (p *folderPanel) request(cmd wire.Command, browse bool) {
 		}
 	}, func(err error) {
 		switch {
+		case cmd.Op == "folders.scan":
+			p.message.Set("暂时无法扫描，请检查磁盘或等待当前扫描完成。")
+		case cmd.Op == "folders.mkdir":
+			p.message.Set("未能创建目录，请检查名称、写入权限或刷新后重试。")
 		case errors.Is(err, client.ErrConflict):
 			p.message.Set("目录设置已变化，请刷新目录后重试。")
 		case write:
@@ -129,11 +139,18 @@ func (p *folderPanel) save(v wire.FolderView, edit folderEdit) {
 
 func (p *folderPanel) overview(v wire.FolderView) {
 	line(func() {
-		note("主资料库  ·  固定扫描")
+		if v.Scanning {
+			note("扫描中，请稍后刷新")
+		} else {
+			button("立即扫描", func() { p.request(wire.Command{Op: "folders.scan"}, false) })
+		}
 		ui.Box().Style(s.Grow(1))
 		primary("添加扫描目录", func() { p.choose(wire.ScanRoot{}) })
 	})
-	note("目录中的作品对所有资料库账号可见。用作上传位置后，有上传权限的账号可以在此存放新作品。")
+	note("目录对库内所有账号可见。主存储是上传的默认位置，更换时不会搬动已有文件。")
+	if v.Watching {
+		note("只读目录每轮结束后等一分钟复查，文件稳定后入库。")
+	}
 	if len(v.Roots) == 0 {
 		note("尚未添加其他扫描目录。")
 		return
@@ -145,6 +162,27 @@ func (p *folderPanel) overview(v wire.FolderView) {
 			label, status := "用作上传位置", "仅扫描"
 			if root.Storage {
 				label, status = "停止接收上传", "扫描及上传"
+			}
+			if root.ReadOnly {
+				status = "只读 · 自动扫描"
+			}
+			if root.Primary {
+				status = "主存储 · 扫描及上传"
+			}
+			if !root.Offline {
+				status += fmt.Sprintf("  ·  %d 项", root.Count)
+				if root.Pending > 0 {
+					status += fmt.Sprintf("  ·  %d 项待稳定", root.Pending)
+				}
+				if root.Checked > 0 {
+					status += "  ·  " + time.Unix(root.Checked, 0).Format("01-02 15:04")
+				}
+				if root.Ignored > 0 {
+					status += fmt.Sprintf("  ·  跳过 %d", root.Ignored)
+				}
+			}
+			if root.Errors > 0 {
+				status += fmt.Sprintf("  ·  %d 项读取失败", root.Errors)
 			}
 			if root.Offline {
 				status += "  ·  离线，原目录恢复后可重新选择。换盘请先移出再添加。"
@@ -161,7 +199,17 @@ func (p *folderPanel) overview(v wire.FolderView) {
 				}
 				line(func() {
 					button("更换目录", func() { p.choose(root) }).DescribedBy(name)
-					if !root.Offline || root.Storage {
+					if !root.Offline && !root.Primary && !root.ReadOnly {
+						button("设为主存储", func() {
+							cmd := wire.Command{Op: "folders.set", Revision: v.Revision}
+							for _, r := range v.Roots {
+								use := r.Path == root.Path
+								cmd.Roots = append(cmd.Roots, wire.ScanRoot{Path: r.Path, Storage: r.Storage || use, Primary: use})
+							}
+							p.request(cmd, false)
+						}).DescribedBy(name)
+					}
+					if !root.ReadOnly && (!root.Offline || root.Storage) {
 						button(label, func() { p.save(v, folderEdit{root.Path, root.Path, !root.Storage}) }).DescribedBy(name)
 					}
 					button("移出扫描", func() { pending.Set(root.Path) }).DescribedBy(name)
@@ -184,8 +232,21 @@ func (p *folderPanel) picker(v wire.FolderView) {
 	ui.Text("/"+v.Path).Style(full, s.TextColor(ink), s.FontSize(17)).Selectable()
 	if v.Path != "" {
 		line(func() {
-			ui.Checkbox(p.storage, "同时用作上传位置")
-			primary("选择当前目录", func() { p.save(v, folderEdit{p.original, v.Path, p.storage.Peek()}) })
+			if v.ReadOnly {
+				note("此位置只读")
+			} else {
+				ui.Checkbox(p.storage, "同时用作上传位置")
+			}
+			primary("选择当前目录", func() { p.save(v, folderEdit{p.original, v.Path, !v.ReadOnly && p.storage.Peek()}) })
+		})
+	}
+	if v.CanCreate {
+		name := ui.NewSignal("")
+		line(func() {
+			ui.TextInput(name).Label("新目录名称").Placeholder("新目录名称").Style(s.Grow(1), s.MinWidth(130))
+			button("新建目录", func() {
+				p.request(wire.Command{Op: "folders.mkdir", FolderPath: v.Path, Revision: v.Revision, Folder: name.Peek()}, true)
+			})
 		})
 	}
 	if len(v.Children) == 0 {

@@ -42,6 +42,7 @@ func (x *screen) signedIn(wire.Reply) {
 }
 
 func (x *screen) signedOut() {
+	x.collectionTrail = nil
 	x.generation++
 	x.busy = false
 	x.data = wire.Reply{}

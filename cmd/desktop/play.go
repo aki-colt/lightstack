@@ -306,27 +306,55 @@ func decoderReady(platform string, ready, buffering bool) bool {
 	return ready && (!buffering || platform == "windows")
 }
 
+type playback interface {
+	Play()
+	Pause()
+	Playing() bool
+	Ready() bool
+	Buffering() bool
+	Err() error
+	Duration() time.Duration
+	Position() time.Duration
+	Seek(time.Duration)
+	Close()
+}
+
 func (x *screen) player() {
 	q := x.newProgress()
+	if x.current.Kind == "audio" {
+		x.audioPlayer(q)
+		return
+	}
 	p, stop, e := x.movie(x.current.ID)
+	if e != nil {
+		button("返回", q.discard)
+		note("播放器不可用，请检查运行环境。")
+		return
+	}
+	x.playbackControls(q, p, stop)
+}
+
+func (x *screen) playbackControls(q *progress, p playback, stop func()) {
 	ready := false
+	position := func() int64 {
+		at := p.Position().Milliseconds()
+		if x.current.Kind == "audio" && x.current.DurationMS > 0 {
+			at = min(at, x.current.DurationMS)
+		}
+		return at
+	}
 	back := func() {
 		if q.returning || q.failed != nil {
 			return
 		}
 		if ready && p.Err() == nil {
 			p.Pause()
-			q.save(p.Position().Milliseconds())
+			q.save(position())
 		}
 		if q.seeking != nil {
 			x.notice.Set("正在确认跳转位置…")
 		}
 		q.back()
-	}
-	if e != nil {
-		button("返回", q.discard)
-		note("播放器不可用，请检查运行环境。")
-		return
 	}
 	goTo := func(at int64) bool {
 		if !ready || q.closed || q.returning || q.failed != nil {
@@ -361,34 +389,36 @@ func (x *screen) player() {
 		p.Close()
 		stop()
 	})
-	ui.Box().Style(full, s.Height(385), s.Background(s.RGB(11, 17, 21))).Children(func() {
-		ui.Video(p).Fit(ui.Contain).Style(full, s.Height(s.Fill))
-		ui.Dynamic(func() {
-			pos := clock.Get()
-			if comments.Get() {
-				count := 0
-				for _, c := range x.entry.Comments {
-					if c.MS > pos {
-						break
-					}
-					if pos-c.MS < 7000 && count < 4 {
-						ui.Text(c.Text).Style(s.Position(s.Absolute), s.Left(s.Percent(71-float32(pos-c.MS)/130)), s.Top(18+count*32), s.TextColor(s.RGB(255, 255, 255)), s.FontSize(18), s.Padding(4), s.Background(s.RGBA(0, 0, 0, 0.65)))
-						count++
-					}
-				}
-			}
-			if subs.Get() {
-				for _, c := range x.entry.Captions {
-					if c.Start <= pos && pos < c.End {
-						ui.Column().Style(s.Position(s.Absolute), s.Bottom(18), full, s.Align(s.Center)).Children(func() {
-							ui.Text(c.Text).Style(s.TextColor(s.RGB(255, 255, 255)), s.FontSize(19), s.Padding(5), s.Background(s.RGBA(0, 0, 0, 0.75)))
-						})
-						break
+	if movie, ok := p.(*ui.VideoPlayer); ok {
+		ui.Box().Style(full, s.Height(385), s.Background(s.RGB(11, 17, 21))).Children(func() {
+			ui.Video(movie).Fit(ui.Contain).Style(full, s.Height(s.Fill))
+			ui.Dynamic(func() {
+				pos := clock.Get()
+				if comments.Get() {
+					count := 0
+					for _, c := range x.entry.Comments {
+						if c.MS > pos {
+							break
+						}
+						if pos-c.MS < 7000 && count < 4 {
+							ui.Text(c.Text).Style(s.Position(s.Absolute), s.Left(s.Percent(71-float32(pos-c.MS)/130)), s.Top(18+count*32), s.TextColor(s.RGB(255, 255, 255)), s.FontSize(18), s.Padding(4), s.Background(s.RGBA(0, 0, 0, 0.65)))
+							count++
+						}
 					}
 				}
-			}
+				if subs.Get() {
+					for _, c := range x.entry.Captions {
+						if c.Start <= pos && pos < c.End {
+							ui.Column().Style(s.Position(s.Absolute), s.Bottom(18), full, s.Align(s.Center)).Children(func() {
+								ui.Text(c.Text).Style(s.TextColor(s.RGB(255, 255, 255)), s.FontSize(19), s.Padding(5), s.Background(s.RGBA(0, 0, 0, 0.75)))
+							})
+							break
+						}
+					}
+				}
+			})
 		})
-	})
+	}
 	seek := func(by int64) {
 		if !ready || q.returning || q.failed != nil {
 			return
@@ -408,7 +438,7 @@ func (x *screen) player() {
 			if p.Playing() {
 				p.Pause()
 				if ready {
-					q.save(p.Position().Milliseconds())
+					q.save(position())
 				}
 			} else {
 				p.Play()
@@ -452,7 +482,7 @@ func (x *screen) player() {
 				p.Seek(time.Duration(at) * time.Millisecond)
 			}
 		}
-		pos := p.Position().Milliseconds()
+		pos := position()
 		clock.Set(pos)
 		q.observe(pos, decoderReady(runtime.GOOS, p.Ready(), p.Buffering()), time.Now())
 		if ready && time.Since(last) > 5*time.Second && p.Playing() && !q.returning && q.failed == nil && q.seeking == nil {

@@ -74,6 +74,7 @@ func (x *screen) connectionButton() {
 
 func (x *screen) selectLibrary(api backend, r *client.Remote, identity string) {
 	x.generation++
+	x.collectionTrail = nil
 	x.api, x.remote, x.instance = api, r, identity
 	x.current, x.entry, x.data = wire.Item{}, wire.Reply{}, wire.Reply{}
 	x.tab, x.density = "", ""

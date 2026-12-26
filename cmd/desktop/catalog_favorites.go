@@ -6,7 +6,6 @@ import (
 
 	"github.com/aki-colt/lightstack/internal/cataloglink"
 	"github.com/aki-colt/lightstack/internal/wire"
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -22,16 +21,15 @@ func (x *screen) linkButton(address string) {
 }
 
 func (x *screen) favoriteLink(d *discoveryState, index int, hit wire.Hit) {
-	folder := ui.NewSignal("喜欢")
 	editing := ui.NewSignal(false)
 	message := ui.NewSignal("")
 	closed := false
 	ui.OnCleanup(func() { closed = true })
-	save := func() {
+	save := func(name string) {
 		if x.busy || closed {
 			return
 		}
-		name := strings.TrimSpace(folder.Peek())
+		name = strings.TrimSpace(name)
 		if name == "" || len(name) > 96 {
 			message.Set("请填写收藏夹名称，最多 96 字节。")
 			return
@@ -50,7 +48,8 @@ func (x *screen) favoriteLink(d *discoveryState, index int, hit wire.Hit) {
 				x.showLibrary(r)
 				return
 			}
-			x.data.Links, x.data.Memberships = r.Links, r.Memberships
+			x.data.Links, x.data.Memberships = r.Links, append(r.Memberships, r.InactiveMemberships...)
+			x.data.Collections, x.data.InactiveMemberships = r.Collections, r.InactiveMemberships
 			if !closed {
 				editing.Set(false)
 				message.Set("已保存到「" + name + "」")
@@ -63,15 +62,11 @@ func (x *screen) favoriteLink(d *discoveryState, index int, hit wire.Hit) {
 	}
 	ui.Dynamic(func() {
 		if editing.Get() {
-			line(func() {
-				ui.TextInput(folder).OnSubmit(save).Label("在线收藏夹名称").Style(s.Grow(1), s.MinWidth(150))
-				primary("保存收藏", save)
-				button("取消", func() {
-					if !x.busy {
-						editing.Set(false)
-						message.Set("")
-					}
-				})
+			x.collectionPicker("", "在线收藏夹名称", "保存收藏", save, func() {
+				if !x.busy {
+					editing.Set(false)
+					message.Set("")
+				}
 			})
 			note("只保存原站链接与资料，不下载文件。")
 		} else {

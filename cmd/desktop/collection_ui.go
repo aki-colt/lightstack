@@ -1,0 +1,270 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/aki-colt/lightstack/internal/wire"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func (x *screen) collectionBrowser() {
+	title := "收藏夹"
+	if x.data.Extension.ID != "" {
+		title = x.data.Extension.Title
+	}
+	snapshot := x.data.Collections
+	if snapshot == nil {
+		heading(title)
+		x.collectionItems("")
+		return
+	}
+	g := indexCollections(snapshot.Folders)
+	x.collectionTrail = g.trail(x.collectionTrail)
+	current := ""
+	if len(x.collectionTrail) > 0 {
+		current = x.collectionTrail[len(x.collectionTrail)-1]
+	}
+	location := ui.NewSignal(current)
+	ui.Dynamic(func() {
+		parent := location.Get()
+		navigate := func(name string) {
+			if x.busy {
+				return
+			}
+			if name == "" {
+				x.collectionTrail = nil
+			} else {
+				x.collectionTrail = append(x.collectionTrail, name)
+			}
+			location.Set(name)
+		}
+		mode := ui.NewSignal("")
+		options := g.linkOptions(parent)
+		line(func() {
+			heading(title)
+			ui.Box().Style(s.Grow(1))
+			if len(options) > 0 {
+				button("关联已有", func() { mode.Set("link") })
+			}
+			primary("新建收藏夹", func() { mode.Set("create") })
+		})
+		if parent != "" {
+			line(func() {
+				button("全部收藏", func() { navigate("") })
+				if len(x.collectionTrail) > 1 {
+					button("返回上一级", func() {
+						if x.busy {
+							return
+						}
+						x.collectionTrail = x.collectionTrail[:len(x.collectionTrail)-1]
+						location.Set(x.collectionTrail[len(x.collectionTrail)-1])
+					})
+				}
+				ui.Text(strings.Join(x.collectionTrail, "  /  ")).Style(s.Grow(1), s.FontSize(16), s.TextColor(ink), s.MaxLines(2)).TooltipTruncated()
+			})
+		}
+		ui.Dynamic(func() {
+			cancel := func() { mode.Set("") }
+			switch mode.Get() {
+			case "create":
+				collectionNameForm("", g.names, cancel, func(name string) {
+					x.editCollection(wire.CollectionEdit{Action: "create", Name: name, Parent: parent})
+				})
+			case "link":
+				note("添加一个指向已有收藏夹的入口。各入口共享其中的作品。")
+				collectionDestination(options, "确认关联", cancel, func(name string) {
+					x.editCollection(wire.CollectionEdit{Action: "link", Name: name, Parent: parent})
+				})
+			}
+		})
+		children := g.children[parent]
+		if len(children) > 0 {
+			collectionPages(len(children), func(i int) {
+				child := g.folders[children[i]]
+				x.collectionFolder(g, child, parent, func() { navigate(child.Name) })
+			})
+		}
+		x.collectionItems(parent)
+	})
+}
+
+// Show the user's complete membership list at the root, including online
+// links and offline entries. Nested views only show their direct members.
+func (x *screen) collectionItems(parent string) {
+	byID := map[string]wire.Item{}
+	for _, it := range x.data.Links {
+		byID[it.ID] = it
+	}
+	for _, it := range x.data.Items {
+		byID[it.ID] = it
+	}
+	var entries []wire.Membership
+	for _, edge := range x.data.Memberships {
+		if parent == "" || edge.Folder == parent {
+			entries = append(entries, edge)
+		}
+	}
+	if len(entries) == 0 {
+		note("这里还没有作品。在资源库点「收藏」，即可选择收藏夹。")
+		return
+	}
+	label := "全部收藏"
+	if parent != "" {
+		label = "夹内作品"
+	}
+	note(fmt.Sprintf("%s  ·  %d 项", label, len(entries)))
+	collectionPages(len(entries), func(i int) {
+		edge := entries[i]
+		it, ok := byID[edge.Item]
+		if !ok {
+			it.Title = "当前版本不可用"
+		}
+		x.row(it, &edge)
+	})
+}
+
+func collectionPages(count int, row func(int)) {
+	page := ui.NewSignal(0)
+	ui.Dynamic(func() {
+		p := page.Get()
+		pages := (count + libraryPageSize - 1) / libraryPageSize
+		if pages > 1 {
+			line(func() {
+				note(fmt.Sprintf("第 %d / %d 页", p+1, pages))
+				if p > 0 {
+					button("上一页", func() { page.Set(p - 1) })
+				}
+				if p+1 < pages {
+					button("下一页", func() { page.Set(p + 1) })
+				}
+			})
+		}
+		for i := p * libraryPageSize; i < min((p+1)*libraryPageSize, count); i++ {
+			row(i)
+		}
+	})
+}
+
+func (x *screen) collectionFolder(g collectionIndex, f wire.CollectionFolder, parent string, enter func()) {
+	mode := ui.NewSignal("")
+	closeMenu := func() { mode.Set("") }
+	edit := func(action, target string) {
+		x.editCollection(wire.CollectionEdit{Action: action, Name: f.Name, Parent: parent, Destination: target})
+	}
+	children := len(g.children[f.Name])
+	ui.Column().Style(full, s.Padding(12), s.Gap(8), s.Background(surface)).Children(func() {
+		line(func() {
+			title := ui.Text(f.Name).Style(s.Grow(1), s.MinWidth(110), s.FontSize(17), s.TextColor(ink), s.MaxLines(2)).TooltipTruncated()
+			note(fmt.Sprintf("%d 个子夹  ·  %d 项", children, f.Count))
+			if len(f.Parents) > 1 {
+				note(fmt.Sprintf("%d 个入口", len(f.Parents)))
+			}
+			button("整理目录", func() {
+				if mode.Peek() == "" {
+					mode.Set("menu")
+				} else {
+					closeMenu()
+				}
+			}).DescribedBy(title)
+			button("进入", enter).DescribedBy(title).Style(s.TextColor(accent))
+		})
+		ui.Dynamic(func() {
+			switch mode.Get() {
+			case "menu":
+				line(func() {
+					button("重命名", func() { mode.Set("rename") })
+					if len(g.moveOptions(f.Name)) > 0 {
+						button("移动到", func() { mode.Set("move") })
+					}
+					if len(f.Parents) > 1 || parent != "" {
+						button("移除入口", func() { mode.Set("unlink") })
+					}
+					if f.Count == 0 && children == 0 {
+						button("删除空夹", func() { mode.Set("delete") })
+					}
+					button("取消", closeMenu)
+				})
+			case "rename":
+				collectionNameForm(f.Name, g.names, closeMenu, func(name string) { edit("rename", name) })
+			case "move":
+				collectionDestination(g.moveOptions(f.Name), "确认移动", closeMenu, func(to string) { edit("move", to) })
+			case "delete":
+				note("删除空收藏夹「" + f.Name + "」及其所有入口？磁盘文件不受影响。")
+				line(func() { button("取消", closeMenu); primary("确认删除", func() { edit("delete", "") }) })
+			case "unlink":
+				if len(f.Parents) > 1 {
+					note("仅移除当前位置的入口，保留其余入口和内容。")
+				} else {
+					note("这是唯一入口。移除后，收藏夹将回到根目录。")
+				}
+				line(func() { button("取消", closeMenu); primary("确认移除入口", func() { edit("unlink", "") }) })
+			}
+		})
+	})
+}
+
+func collectionNameForm(current string, names []string, cancel func(), save func(string)) {
+	value := ui.NewSignal(current)
+	message := ui.NewSignal("")
+	label := "确认新建"
+	if current != "" {
+		label = "保存名称"
+	}
+	submit := func() {
+		name := strings.TrimSpace(value.Peek())
+		if name == current && name != "" {
+			cancel()
+			return
+		}
+		if msg := collectionNameError(name, names); msg != "" {
+			message.Set(msg)
+			return
+		}
+		save(name)
+	}
+	line(func() {
+		ui.TextInput(value).OnSubmit(submit).Label("收藏夹名称").Placeholder("收藏夹名称").Style(s.Grow(1), s.MinWidth(150))
+		primary(label, submit)
+		button("取消", cancel)
+	})
+	ui.Dynamic(func() {
+		if msg := message.Get(); msg != "" {
+			note(msg)
+		}
+	})
+}
+
+func collectionDestination(choices []string, label string, cancel func(), save func(string)) {
+	line(func() {
+		if len(choices) > 0 {
+			selected := ui.NewSignal(choices[0])
+			ui.SelectNamed(selected, choices, func(name string) string {
+				if name == "" {
+					return "收藏根目录"
+				}
+				return name
+			}).Label("目标收藏夹").Style(s.Grow(1), s.MinWidth(150))
+			primary(label, func() { save(selected.Peek()) })
+		} else {
+			note("暂无其他可用收藏夹，请先新建。")
+		}
+		button("取消", cancel)
+	})
+}
+
+func (x *screen) editCollection(edit wire.CollectionEdit) {
+	if x.busy || x.data.Collections == nil {
+		return
+	}
+	edit.Revision = x.data.Collections.Revision
+	cmd := wire.Command{Op: "collections.edit", Collection: edit}
+	api := x.api
+	x.withFeedback(func() (wire.Reply, error) {
+		return api.Run(context.Background(), cmd)
+	}, func(wire.Reply) { x.refresh() }, func(error) {
+		x.notice.Set("本次收藏夹修改未确认，请刷新后检查名称、目标和当前内容。")
+	})
+}

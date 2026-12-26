@@ -59,6 +59,18 @@ func TestFolderChangesRejectStaleSelectionAndOverlap(t *testing.T) {
 	}
 }
 
+func TestStorageSelectionPreservesPrimary(t *testing.T) {
+	v := wire.FolderView{Revision: "v1", Roots: []wire.ScanRoot{
+		{Path: "Home", Storage: true, Primary: true}, {Path: "Films", ReadOnly: true}}}
+	cmd, e := (folderEdit{before: "Films"}).command(v)
+	if e != nil || len(cmd.Roots) != 1 || !cmd.Roots[0].Primary {
+		t.Fatal("primary storage lost on unrelated edit", e)
+	}
+	cmd, e = (folderEdit{"Home", "SSD", true}).command(v)
+	if e != nil || cmd.Roots[0].Path != "SSD" || !cmd.Roots[0].Primary {
+		t.Fatal("storage change lost its default", e)
+	}
+}
 func TestFolderPickerPages(t *testing.T) {
 	children := make([]string, folderPageSize+1)
 	children[folderPageSize] = "最后一项"

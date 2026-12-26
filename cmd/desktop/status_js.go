@@ -51,7 +51,7 @@ func readingStatus(item wire.Item, pos *ui.Signal[int64], text *ui.Signal[string
 func playbackStatus(item wire.Item, clock *ui.Signal[int64]) {
 	status := semanticField("reader-position")
 	timer := semanticField("media-time")
-	status("视频，" + item.Title)
+	status(kindLabel(item.Kind) + "，" + item.Title)
 	lastSecond := int64(-1)
 	ui.Effect(func() {
 		at := clock.Get()

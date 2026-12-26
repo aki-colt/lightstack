@@ -138,7 +138,7 @@ func (x *screen) upload() {
 				primary("选择文件", choose)
 				ui.Text(func() string { return fileInfo.Get() }).Style(s.Grow(1), s.MaxLines(2), s.TextColor(ink))
 			})
-			note("支持 MP4、WebM、MKV、兼容的 MOV 和 M4V、TXT、EPUB、CBZ 及静态 JPEG、PNG、GIF、WebP。多张图片合成漫画。视频播放取决于设备解码能力。")
+			note("支持 MP4、WebM、MKV、兼容的 MOV 和 M4V、MP3、FLAC、WAV、M4A、AAC、OGG、OGA、Opus、TXT、EPUB、CBZ 及静态 JPEG、PNG、GIF、WebP。多张图片合成漫画。音视频播放取决于设备解码能力。")
 			line(func() {
 				note("存放位置")
 				ui.Dynamic(func() {

@@ -25,6 +25,7 @@ func (e folderEdit) command(v wire.FolderView) (wire.Command, error) {
 	for _, root := range v.Roots {
 		if root.Path == e.before {
 			found = true
+			next.Primary = root.Primary && next.Storage
 			if e.after != "" {
 				cmd.Roots = append(cmd.Roots, next)
 			}
@@ -33,7 +34,7 @@ func (e folderEdit) command(v wire.FolderView) (wire.Command, error) {
 		if e.after != "" && (root.Path == e.after || strings.HasPrefix(root.Path, e.after+"/") || strings.HasPrefix(e.after, root.Path+"/")) {
 			return wire.Command{}, errors.New("与现有扫描目录重叠，请选择其他位置")
 		}
-		cmd.Roots = append(cmd.Roots, wire.ScanRoot{Path: root.Path, Storage: root.Storage})
+		cmd.Roots = append(cmd.Roots, wire.ScanRoot{Path: root.Path, Storage: root.Storage, Primary: root.Primary})
 	}
 	if e.before == "" {
 		cmd.Roots = append(cmd.Roots, next)

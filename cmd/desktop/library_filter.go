@@ -60,8 +60,8 @@ func matchesLibraryWords(it *wire.Item, words []string) bool {
 		return true
 	}
 	text := it.Title
-	if it.Alias != "" || it.Author != "" || it.Tags != "" {
-		text = strings.Join([]string{it.Title, it.Alias, it.Author, it.Tags}, " ")
+	if it.Directory != "" || it.Alias != "" || it.Author != "" || it.Tags != "" {
+		text = strings.Join([]string{it.Title, it.Alias, it.Author, it.Tags, it.Directory}, " ")
 	}
 	text = strings.ToLower(text)
 	for _, word := range words {

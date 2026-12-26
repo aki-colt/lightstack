@@ -15,7 +15,7 @@ import (
 )
 
 func locationLabel(kind string, position int64) string {
-	if kind == "video" {
+	if kind == "video" || kind == "audio" {
 		return timestamp(position)
 	}
 	return fmt.Sprintf("第 %d 页", position+1)

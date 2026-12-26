@@ -86,7 +86,7 @@ func (f libraryControls) fields(items []wire.Item) {
 			return
 		}
 		line(func() {
-			ui.SelectNamed(f.kind, []string{"", "video", "image", "comic", "book"}, kindLabel).Label("媒体类型").Style(s.Width(134))
+			ui.SelectNamed(f.kind, []string{"", "video", "audio", "image", "comic", "book"}, kindLabel).Label("媒体类型").Style(s.Width(134))
 			f.sortAndTags(libraryTags(items), "精确标签")
 			ui.Checkbox(f.resumed, "仅看有进度的作品")
 		})

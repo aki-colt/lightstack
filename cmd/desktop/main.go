@@ -21,20 +21,21 @@ type backend interface {
 	Run(context.Context, wire.Command) (wire.Reply, error)
 }
 type screen struct {
-	switcher     *librarySwitcher
-	api          backend
-	remote       *client.Remote
-	instance     string
-	close        func()
-	context      *ui.Context
-	page, notice *ui.Signal[string]
-	busy         bool
-	data, entry  wire.Reply
-	current      wire.Item
-	density      string
-	tab          string
-	generation   uint64
-	announce     func()
+	collectionTrail []string
+	switcher        *librarySwitcher
+	api             backend
+	remote          *client.Remote
+	instance        string
+	close           func()
+	context         *ui.Context
+	page, notice    *ui.Signal[string]
+	busy            bool
+	data, entry     wire.Reply
+	current         wire.Item
+	density         string
+	tab             string
+	generation      uint64
+	announce        func()
 }
 
 var (
@@ -226,6 +227,10 @@ func (x *screen) refresh() {
 	x.send(wire.Command{Op: "library"}, x.showLibrary)
 }
 func (x *screen) syncLibrary(r wire.Reply) {
+	if r.Account != x.data.Account {
+		x.collectionTrail = nil
+	}
+	r.Memberships = append(r.Memberships, r.InactiveMemberships...)
 	x.data = r
 	device := settings.NewDevice(x.instance, r.Account)
 	x.density = device.Load()
@@ -246,7 +251,7 @@ func (x *screen) open(it wire.Item) {
 	x.send(wire.Command{Op: "claim", Item: it.ID}, func(r wire.Reply) {
 		x.current = it
 		x.entry = r
-		if it.Kind != "video" {
+		if it.Kind != "video" && it.Kind != "audio" {
 			x.page.Set("reader")
 		} else {
 			x.page.Set("movie")
@@ -259,13 +264,14 @@ func (x *screen) library() {
 	}
 	tab := ui.NewSignal(x.tab)
 	filters := newLibraryControls()
+	directory := ui.NewSignal("")
 	discovery := newDiscoveryControls(x.data.Providers)
 	choose := func(t string) {
 		x.tab = t
 		tab.Set(t)
 	}
 	line(func() {
-		for _, t := range []string{"资源库", "收藏夹", "设置"} {
+		for _, t := range []string{"资源库", "原始目录", "收藏夹", "设置"} {
 			button(t, func() { choose(t) })
 		}
 		if hasDiscovery(x.data) {
@@ -300,6 +306,8 @@ func (x *screen) library() {
 		switch tab.Get() {
 		case discoveryTab:
 			x.discovery(discovery, func() { choose("设置") })
+		case "原始目录":
+			x.byDirectory(directory)
 		case "收藏夹":
 			x.favorites()
 		case "设置":
@@ -310,28 +318,7 @@ func (x *screen) library() {
 	})
 }
 func (x *screen) favorites() {
-	title := "收藏夹"
-	if x.data.Extension.ID != "" {
-		title = x.data.Extension.Title
-	}
-	heading(title)
-	if len(x.data.Memberships) == 0 {
-		note("收藏本机作品或发现页的原站条目后，可在这里查看。")
-	}
-	byID := map[string]wire.Item{}
-	for _, it := range x.data.Links {
-		byID[it.ID] = it
-	}
-	for _, it := range x.data.Items {
-		byID[it.ID] = it
-	}
-	for _, edge := range x.data.Memberships {
-		it, ok := byID[edge.Item]
-		if !ok {
-			it.Title = "当前版本不可用"
-		}
-		x.row(it, &edge)
-	}
+	x.collectionBrowser()
 }
 func mediaAction(kind string) (string, string) {
 	switch kind {
@@ -341,13 +328,14 @@ func mediaAction(kind string) (string, string) {
 		return "漫画", "阅读"
 	case "book":
 		return "文稿", "阅读"
+	case "audio":
+		return "音频", "播放"
 	default:
 		return "视频", "播放"
 	}
 }
 func (x *screen) row(it wire.Item, edge *wire.Membership) {
 	mode := ui.NewSignal("")
-	folder := ui.NewSignal("喜欢")
 	gap := 16
 	if x.density == "compact" {
 		gap = 8
@@ -365,7 +353,7 @@ func (x *screen) row(it wire.Item, edge *wire.Membership) {
 				note(fmt.Sprint(it.Year))
 			}
 			if edge == nil {
-				if it.Deferred || it.Author != "" || it.Alias != "" || it.Tags != "" || it.Summary != "" {
+				if x.data.CanEditMedia || it.Directory != "" || it.Deferred || it.Author != "" || it.Alias != "" || it.Tags != "" || it.Summary != "" {
 					button("资料", func() {
 						if mode.Peek() == "info" {
 							mode.Set("")
@@ -383,11 +371,18 @@ func (x *screen) row(it wire.Item, edge *wire.Membership) {
 					})
 				}
 				button("收藏", func() { mode.Set("add") })
-			} else if x.data.Extension.ID != "" {
-				button(x.data.Extension.Label, func() {
-					action = wire.Command{Op: "preview", Edge: edge.ID, Revision: x.data.Extension.Revision}
-					x.send(action, func(r wire.Reply) { action.Preview = r.Preview; action.Op = "unlink"; mode.Set("remove") })
-				})
+			} else {
+				if x.data.Collections != nil && len(x.data.Collections.Folders) > 1 {
+					button("整理作品", func() { mode.Set("organize") })
+				}
+				if x.data.Extension.ID != "" {
+					button(x.data.Extension.Label, func() {
+						action = wire.Command{Op: "preview", Edge: edge.ID, Revision: x.data.Extension.Revision}
+						x.send(action, func(r wire.Reply) { action.Preview = r.Preview; action.Op = "unlink"; mode.Set("remove") })
+					})
+				} else if x.data.Collections != nil {
+					button("从这个收藏夹移除", func() { mode.Set("remove") })
+				}
 			}
 			if it.Kind == "online" {
 				button("资料", func() {
@@ -404,10 +399,14 @@ func (x *screen) row(it wire.Item, edge *wire.Membership) {
 		})
 		if it.Resume > 0 {
 			switch it.Kind {
-			case "video":
-				label := "上次看到 " + timestamp(it.Resume)
+			case "video", "audio":
+				prefix := "上次看到"
+				if it.Kind == "audio" {
+					prefix = "上次听到"
+				}
+				label := prefix + " " + timestamp(it.Resume)
 				if it.Resume < 1000 {
-					label = "上次看到不足 1 秒"
+					label = prefix + "不足 1 秒"
 				}
 				if it.DurationMS > 0 {
 					label += " / " + timestamp(it.DurationMS)
@@ -419,7 +418,15 @@ func (x *screen) row(it wire.Item, edge *wire.Membership) {
 		}
 		ui.Dynamic(func() {
 			switch mode.Get() {
+			case "edit":
+				x.editPanel(it, func() { mode.Set("") })
 			case "info":
+				if it.Directory != "" {
+					note("目录  /" + it.Directory)
+				}
+				if x.data.CanEditMedia && it.Kind != "online" && it.ID != "" {
+					button("编辑资料", func() { mode.Set("edit") })
+				}
 				if it.Kind == "online" {
 					ui.Text(it.ExternalURL).Style(full, s.TextColor(accent), s.FontSize(14)).Selectable()
 				}
@@ -429,15 +436,25 @@ func (x *screen) row(it wire.Item, edge *wire.Membership) {
 					}
 				}
 			case "add":
-				line(func() {
-					ui.TextInput(folder).Style(s.Width(164)).Label("收藏夹名称")
-					primary("保存", func() { x.update(wire.Command{Op: "add", Item: it.ID, Folder: folder.Peek()}) })
-					button("取消", func() { mode.Set("") })
-				})
+				x.collectionPicker(it.ID, "收藏夹名称", "保存", func(folder string) {
+					cmd := wire.Command{Op: "add", Item: it.ID, Folder: folder}
+					if c := x.data.Collections; c != nil {
+						cmd.Revision = c.Revision
+					}
+					x.update(cmd)
+				}, func() { mode.Set("") })
+			case "organize":
+				x.organizeMembership(*edge, func() { mode.Set("") })
 			case "remove":
 				line(func() {
 					note("仅从「" + edge.Folder + "」移除，保留文件和其他收藏。")
-					primary("确认移除", func() { x.update(action) })
+					primary("确认移除", func() {
+						if action.Op == "unlink" {
+							x.update(action)
+						} else {
+							x.editCollection(wire.CollectionEdit{Action: "unlinkItem", Edge: edge.ID})
+						}
+					})
 					button("取消", func() { mode.Set("") })
 				})
 			}

@@ -79,6 +79,7 @@ func TestFolderPickerInteraction(t *testing.T) {
 	api.allowed = true
 	click("刷新")
 	click("扫描与存储")
+	wait("立即扫描")
 	click("添加扫描目录")
 	click("下一页")
 	click("进入")

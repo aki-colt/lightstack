@@ -20,6 +20,13 @@ This inventory covers Go 1.27.5 and the union of native desktop, headless server
 | modernc.org/sqlite | v1.64.0 | BSD-3-Clause + upstream notices | desktop, server |
 | filippo.io/edwards25519 | v1.2.0 | BSD-3-Clause | desktop, server |
 | github.com/cloudflare/circl | v1.6.2 | BSD-3-Clause | optional desktop (mygo_updates_pq) |
+| github.com/icza/bitio | v1.1.0 | Apache-2.0 | desktop |
+| github.com/jfreymuth/oggvorbis | v1.0.6 | MIT | desktop |
+| github.com/mewkiz/flac | v1.0.14 | Unlicense | desktop |
+| github.com/mewkiz/pkg | v0.0.0-20250417130911-3f050ff8c56d | Unlicense | desktop |
+| github.com/mewpkg/term | v0.0.0-20241026122259-37a80af23985 | Unlicense | desktop |
+| github.com/tphakala/go-mp3 | v0.4.0 | MIT | desktop |
+| github.com/tphakala/simd | v1.16.0 | MIT | desktop |
 | github.com/dustin/go-humanize | v1.1.0 | MIT | desktop, server |
 | github.com/ebitengine/purego | v0.11.1 | Apache-2.0 | desktop |
 | github.com/go-text/typesetting | v0.3.5 | Unlicense OR BSD-3-Clause | desktop, Web |
