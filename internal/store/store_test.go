@@ -139,6 +139,7 @@ func TestContract(t *testing.T) {
 				t.Fatal(on, order, err)
 			}
 			testRecent(t, s, peer, user+"-recent")
+			testCollectionTree(t, s, peer)
 			testLinks(t, s, peer)
 			testLinkLimit(t, s, peer)
 			testConcurrentWrites(t, s, peer, user)
@@ -309,6 +310,9 @@ func TestUpgradeAndReopen(t *testing.T) {
 	}
 	if got, err := reopened.List(ctx, "u"); err != nil || len(got) != 1 || got[0] != edge {
 		t.Fatal(got, err)
+	}
+	if c, err := reopened.CollectionTree(ctx, "u"); err != nil || len(c.Parents["folder"]) != 1 || c.Parents["folder"][0] != "" {
+		t.Fatal("missing migrated folder", err)
 	}
 	if p, err := reopened.Read(ctx, "u", "item"); err != nil || p != (Progress{Epoch: 12, Seq: 4, Position: 67890}) {
 		t.Fatal(p, err)

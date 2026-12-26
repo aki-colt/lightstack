@@ -16,6 +16,19 @@ func legacySchema(key, engine string) []string {
  PRIMARY KEY(library_id,item_id))%[3]s`, key, data, engine)}
 }
 
+// ReplaceEditorial compares the exact last stored record, including its revision.
+func (s *Store) ReplaceEditorial(ctx context.Context, library, id, old, data string) error {
+	if old == "" {
+		return s.PutEditorial(ctx, library, id, data)
+	}
+	if validate(library, id) != nil || len(data) > 32768 || !json.Valid([]byte(data)) {
+		return ErrInvalid
+	}
+	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+	defer cancel()
+	return changed(s.db.ExecContext(ctx, s.bind("UPDATE ls_editorial SET data_json=? WHERE library_id=? AND item_id=? AND data_json=?"), data, library, id, old))
+}
+
 func (s *Store) PutEditorial(ctx context.Context, library, id, data string) error {
 	if validate(library, id) != nil || len(data) > 32768 || !json.Valid([]byte(data)) {
 		return ErrInvalid

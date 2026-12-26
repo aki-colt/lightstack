@@ -32,7 +32,7 @@ func (s *Store) AddLink(ctx context.Context, user, folder, item, payload string)
 	return s.atomic(ctx, func(tx *sql.Tx) error {
 		// addMembership holds the account clock until commit. A failed
 		// quota check rolls back both the new edge and the clock tick.
-		if err := s.addMembership(ctx, tx, user, folder, item); err != nil {
+		if err := s.addMembership(ctx, tx, user, folder, item, ""); err != nil {
 			return err
 		}
 		var total, present int
@@ -53,15 +53,15 @@ func (s *Store) AddLink(ctx context.Context, user, folder, item, payload string)
 // Collection reads edges and their original online metadata in one snapshot.
 // A concurrent removal and re-add cannot attach a new snapshot to an old edge.
 func (s *Store) Collection(ctx context.Context, user string) ([]Membership, map[string]string, error) {
-	if validate(user) != nil {
-		return nil, nil, ErrInvalid
-	}
-	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
-	defer cancel()
+	tree, err := s.CollectionTree(ctx, user)
+	return tree.Edges, tree.Links, err
+}
+
+func (s *Store) collectionItems(ctx context.Context, tx *sql.Tx, user string) ([]Membership, map[string]string, error) {
 	const query = `SELECT e.edge_id,e.folder_id,e.item_id,l.metadata_json
  FROM ls_memberships e LEFT JOIN ls_links l ON l.account_id=e.account_id AND l.item_id=e.item_id
  WHERE e.account_id=? ORDER BY e.created_order DESC,e.folder_id,e.item_id`
-	rows, err := s.db.QueryContext(ctx, s.bind(query), user)
+	rows, err := tx.QueryContext(ctx, s.bind(query), user)
 	if err != nil {
 		return nil, nil, err
 	}

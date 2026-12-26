@@ -30,7 +30,14 @@ func TestUpgradeVersionSixAndRestoreSeparateProfile(t *testing.T) {
 	}
 	ctx := t.Context()
 	sample := sampleImport()
-	if _, e = v6.CommitImport(ctx, sample, []string{"Shelf"}); e != nil {
+	if _, e = v6.CommitImport(ctx, sample, nil); e != nil {
+		t.Fatal(e)
+	}
+	// Populate the historical edge shape without invoking newer folder writes.
+	if _, e = db.Exec("INSERT INTO ls_membership_clock(account_id,ticks) VALUES(?,1)", sample.User); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = db.Exec("INSERT INTO ls_memberships(edge_id,account_id,folder_id,item_id,created_order) VALUES('edge',?,'Shelf',?,1)", sample.User, sample.Item); e != nil {
 		t.Fatal(e)
 	}
 	if e = v6.Close(); e != nil {
@@ -50,6 +57,10 @@ func TestUpgradeVersionSixAndRestoreSeparateProfile(t *testing.T) {
 	}
 	if got, e := up.FindImport(ctx, sample.Library, sample.User, sample.Operation); e != nil || got != sample {
 		t.Fatal(e)
+	}
+	tree, e := up.CollectionTree(ctx, sample.User)
+	if e != nil || len(tree.Parents["Shelf"]) != 1 || tree.Parents["Shelf"][0] != "" || len(tree.Edges) != 1 || tree.Edges[0].ID != "edge" {
+		t.Fatal(tree, e)
 	}
 	old, e := sql.Open("sqlite", original)
 	if e != nil {

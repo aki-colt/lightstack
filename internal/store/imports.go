@@ -117,7 +117,7 @@ func (s *Store) CommitImport(ctx context.Context, in Import, folders []string) (
 			return nil
 		}
 		for _, folder := range folders {
-			if err := s.addMembership(ctx, tx, in.User, folder, in.Item); err != nil {
+			if err := s.addMembership(ctx, tx, in.User, folder, in.Item, ""); err != nil {
 				return err
 			}
 		}

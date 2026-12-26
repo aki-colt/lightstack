@@ -36,6 +36,12 @@ func (s *Store) List(ctx context.Context, user string) ([]Membership, error) {
 }
 
 func (s *Store) Add(ctx context.Context, user, folder, item string) (Membership, error) {
+	return s.AddAtRevision(ctx, user, folder, item, "")
+}
+
+// AddAtRevision prevents a stale picker from recreating a renamed or removed
+// folder. Clients predating folder management omit the revision.
+func (s *Store) AddAtRevision(ctx context.Context, user, folder, item, revision string) (Membership, error) {
 	if validate(user, folder, item) != nil || strings.HasPrefix(item, linkPrefix) {
 		return Membership{}, ErrInvalid
 	}
@@ -44,7 +50,7 @@ func (s *Store) Add(ctx context.Context, user, folder, item string) (Membership,
 	const read = `SELECT edge_id FROM ls_memberships WHERE account_id=? AND folder_id=? AND item_id=?`
 	m := Membership{Folder: folder, Item: item}
 	err := s.atomic(ctx, func(tx *sql.Tx) error {
-		if err := s.addMembership(ctx, tx, user, folder, item); err != nil {
+		if err := s.addMembership(ctx, tx, user, folder, item, revision); err != nil {
 			return err
 		}
 		return tx.QueryRowContext(ctx, s.bind(read), user, folder, item).Scan(&m.ID)
@@ -68,10 +74,17 @@ func (s *Store) advanceMembershipClock(ctx context.Context, tx *sql.Tx, user str
 	return err
 }
 
-func (s *Store) addMembership(ctx context.Context, tx *sql.Tx, user, folder, item string) error {
-	if err := s.advanceMembershipClock(ctx, tx, user); err != nil {
+func (s *Store) addMembership(ctx context.Context, tx *sql.Tx, user, folder, item, revision string) error {
+	if err := s.advanceCollection(ctx, tx, user, revision); err != nil {
 		return err
 	}
+	if err := s.ensureCollectionFolder(ctx, tx, user, folder); err != nil {
+		return err
+	}
+	return s.insertMembership(ctx, tx, user, folder, item)
+}
+
+func (s *Store) insertMembership(ctx context.Context, tx *sql.Tx, user, folder, item string) error {
 	// Duplicate adds keep the original edge ID and order.
 	stmt := `INSERT INTO ls_memberships(edge_id,account_id,folder_id,item_id,created_order)
  VALUES(?,?,?,?,(SELECT ticks FROM ls_membership_clock WHERE account_id=?)) `
@@ -92,28 +105,32 @@ func (s *Store) Unlink(ctx context.Context, user, membershipID string) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
 	defer cancel()
-	const read = `SELECT item_id FROM ls_memberships WHERE account_id=? AND edge_id=?`
-	const remove = `DELETE FROM ls_memberships WHERE account_id=? AND edge_id=?`
-	const cleanup = `DELETE FROM ls_links WHERE account_id=? AND item_id=?
- AND NOT EXISTS (SELECT 1 FROM ls_memberships WHERE account_id=? AND item_id=?)`
 	return s.atomic(ctx, func(tx *sql.Tx) error {
 		if err := s.advanceMembershipClock(ctx, tx, user); err != nil {
 			return err
 		}
-		var item string
-		err := tx.QueryRowContext(ctx, s.bind(read), user, membershipID).Scan(&item)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrConflict
-		}
-		if err != nil {
-			return err
-		}
-		if err := changed(tx.ExecContext(ctx, s.bind(remove), user, membershipID)); err != nil {
-			return err
-		}
-		if strings.HasPrefix(item, linkPrefix) {
-			_, err = tx.ExecContext(ctx, s.bind(cleanup), user, item, user, item)
-		}
-		return err
+		return s.unlinkMembership(ctx, tx, user, membershipID)
 	})
+}
+
+func (s *Store) unlinkMembership(ctx context.Context, tx *sql.Tx, user, membershipID string) error {
+	const read = `SELECT item_id FROM ls_memberships WHERE account_id=? AND edge_id=?`
+	const remove = `DELETE FROM ls_memberships WHERE account_id=? AND edge_id=?`
+	const cleanup = `DELETE FROM ls_links WHERE account_id=? AND item_id=?
+ AND NOT EXISTS (SELECT 1 FROM ls_memberships WHERE account_id=? AND item_id=?)`
+	var item string
+	err := tx.QueryRowContext(ctx, s.bind(read), user, membershipID).Scan(&item)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrConflict
+	}
+	if err != nil {
+		return err
+	}
+	if err := changed(tx.ExecContext(ctx, s.bind(remove), user, membershipID)); err != nil {
+		return err
+	}
+	if strings.HasPrefix(item, linkPrefix) {
+		_, err = tx.ExecContext(ctx, s.bind(cleanup), user, item, user, item)
+	}
+	return err
 }

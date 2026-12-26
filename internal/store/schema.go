@@ -7,7 +7,7 @@ import (
 	"fmt"
 )
 
-const schemaVersion = 12
+const schemaVersion = 13
 
 // MariaDB DDL may commit independently. Keep each version additive and
 // replayable, and advance its marker only after all of its statements succeed.
@@ -164,6 +164,19 @@ func (s *Store) migration(version int) []string {
  account_id %[1]s NOT NULL, item_id %[1]s NOT NULL, metadata_json %[3]s NOT NULL,
  PRIMARY KEY (account_id,item_id))%[2]s`, key, engine, payload),
 			"CREATE INDEX IF NOT EXISTS ls_membership_item ON ls_memberships(account_id,item_id)",
+		}
+	case 13:
+		// Every folder has at least one parent. Existing flat names keep their
+		// exact bytes and become children of the virtual root (empty parent_id).
+		seed := "INSERT INTO ls_collection_parents(account_id,folder_id,parent_id) SELECT DISTINCT account_id,folder_id,'' FROM ls_memberships"
+		if s.dialect == "mariadb" {
+			seed += " ON DUPLICATE KEY UPDATE parent_id=parent_id"
+		}
+		return []string{
+			fmt.Sprintf(`CREATE TABLE IF NOT EXISTS ls_collection_parents (
+ account_id %[1]s NOT NULL, folder_id %[1]s NOT NULL, parent_id %[1]s NOT NULL,
+ PRIMARY KEY (account_id,folder_id,parent_id))%[2]s`, key, engine),
+			seed,
 		}
 	default:
 		panic("missing schema migration")
