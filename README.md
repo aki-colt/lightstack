@@ -34,7 +34,7 @@ On Linux and macOS use `./desktop` and `./server` with the same options. The cli
 
 Switch libraries in **设置 → 切换资料库**. Enter the complete HTTPS service URL including its mount, choose **检查连接** and verify the instance before connecting. HTTP is allowed only on loopback. **返回本机库** reopens the initial local profile or the default one for a remote-only launch. Switching keeps any remembered device active. Choose **退出** to revoke it. Web clients stay on their original server.
 
-Desktop verifies the deployment ID and API version without sending cookies before each authenticated request. TLS authenticates the host. A database copy retains the same instance ID for the same library and mount. This preview uses schema 12 and scopes native credentials and device preferences by instance. Sign in once again if upgrading from an earlier desktop preview. Back up the database while the server is stopped before upgrading.
+Desktop verifies the deployment ID and API version without sending cookies before each authenticated request. TLS authenticates the host. A database copy retains the same instance ID for the same library and mount. This preview uses schema 13 and scopes native credentials and device preferences by instance. Sign in once again if upgrading from an earlier desktop preview. Back up the database while the server is stopped before upgrading.
 
 ## Connect a browser or remote desktop
 
@@ -119,6 +119,19 @@ Open Settings → Scan and storage → Add scan folder. Browse the logical root,
 
 The primary `-media` folder anchors the profile. Change additional selections, stop accepting uploads or remove a folder to hide its media. Files, bookmarks, memberships and progress remain intact. Adding the same folder restores them. Restart checks directory identity and never redirects writes to a missing or substituted folder. Restart after remounting an entire drive. Explicitly remove and add a replacement drive. Avoid swapping disks during scans.
 
+### Managing a shared library
+
+The server can preselect dedicated read-only import trees and writable storage. Create the directories beforehand. Keep the profile, database and upload destination on separate paths. For example, with the account configured above, append these flags to the server command.
+
+```sh
+-watch-tree Video=/mnt/library/video -watch-tree Audio=/mnt/library/audio -storage-tree Inbox=/srv/library/inbox -folder-manager viewer -uploader viewer
+```
+
+- The first writable tree starts as the preferred upload destination. Initial selections apply only before any folder configuration is saved. Grant additional selectable directories with `-scan-tree`. A manager can change selections and run a scan. Creating a subdirectory also requires upload permission. Read-only trees never accept uploads.
+- The watcher checks protected directories on startup and roughly once a minute. It skips temporary files and links and waits for two stable observations at least a minute apart. A manual scan does not bypass this check. Refresh the library after scans. The incremental file cache is in memory.
+- Use **原始目录** for indexed paths and **资料 → 编辑资料** to correct metadata without rewriting files. Managers and uploaders can edit shared descriptions. In **收藏夹**, create empty or nested folders, link existing folders, rename and move entries or remove an individual relationship. Only empty folders can be deleted.
+- Audio import accepts recognized WAV, MP3, FLAC, M4A, AAC, OGG, OGA and Opus files. Playback depends on device decoders. Use a WAV file for the basic playback check.
+
 ## One-time transfer utilities
 
 These tools are for private transfers of existing data. New installations can skip this section.
@@ -160,7 +173,7 @@ Choose **添加书签** in the reader or player. The editor captures the current
 
 - Text EPUB uses unencrypted linear UTF-8 XHTML in spine order. Maximum archive and declared expanded size are 64 MiB each, with up to 2,048 entries and 8 MiB of text. Complex styling, embedded audio and fixed layouts are unsupported.
 - CBZ displays JPEG, PNG, still GIF and still WebP pages in natural file order. Earlier mixed uploads keep their original pagination. Scanned mixed comics with newly recognized pages receive new version IDs. Supported archives are ordinary single-volume ZIP files up to 512 MiB with at most 4,096 entries and a 512 KiB central directory. Each page is limited to 8 MiB and 12 megapixels with neither dimension above 8,192 pixels.
-- This build upgrades a portable preview database to schema 12. Take a consistent snapshot first. Creation receipts keep only identifiers after deletion to reject delayed retries.
+- This build upgrades a portable preview database to schema 13. Take a consistent snapshot first. Creation receipts keep only identifiers after deletion to reject delayed retries.
 
 ## Library and storage
 
