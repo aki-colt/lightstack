@@ -39,6 +39,9 @@ type file struct {
 	expanded     bool
 }
 type Library struct {
+	generation       uint64
+	watched          bool
+	aliases          map[string]string
 	refreshMu        sync.Mutex
 	previous         map[string]observation
 	mu               sync.RWMutex

@@ -75,7 +75,7 @@ func OpenWatched(dir, key string, private ...os.FileInfo) (*Library, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Library{root: root, scope: key, files: map[string]file{}, private: private}, nil
+	return &Library{watched: true, root: root, scope: key, files: map[string]file{}, private: private}, nil
 }
 
 // CheckTree validates ancestors without listing their contents.
@@ -99,6 +99,13 @@ func (l *Library) Count() int {
 func (l *Library) Refresh(ctx context.Context, now time.Time, settle bool) (RefreshStats, error) {
 	l.refreshMu.Lock()
 	defer l.refreshMu.Unlock()
+	l.mu.RLock()
+	generation := l.generation
+	current := make(map[string]file, len(l.files))
+	for _, x := range l.files {
+		current[x.name] = x
+	}
+	l.mu.RUnlock()
 	r := RefreshStats{Checked: now.UTC()}
 	root := l.root
 	origin, err := root.Stat(".")
@@ -179,7 +186,12 @@ func (l *Library) Refresh(ctx context.Context, now time.Time, settle bool) (Refr
 			old = observation{first: now}
 		}
 		obs.first = old.first
-		if settle && (now.Sub(obs.first) < time.Minute || now.Sub(actual.ModTime()) < time.Minute) {
+		if prev, ok := current[name]; ok && obs.changed != 0 && prev.changed == obs.changed && os.SameFile(prev.info, actual) && prev.info.ModTime().Equal(actual.ModTime()) && prev.info.Size() == actual.Size() {
+			old = obs
+			old.record = prev
+			old.indexed = true
+		}
+		if !old.indexed && settle && (now.Sub(obs.first) < time.Minute || now.Sub(actual.ModTime()) < time.Minute) {
 			next[name] = obs
 			r.Pending++
 			return nil
@@ -237,6 +249,18 @@ func (l *Library) Refresh(ctx context.Context, now time.Time, settle bool) (Refr
 	defer l.mu.Unlock()
 	if l.closed {
 		return r, fs.ErrClosed
+	}
+	if generation != l.generation {
+		return r, nil
+	}
+	for i, it := range items {
+		if id := l.aliases[it.ID]; id != "" && id != it.ID {
+			x := files[it.ID]
+			delete(files, it.ID)
+			x.item.ID = id
+			files[id] = x
+			items[i] = x.item
+		}
 	}
 	for _, it := range l.Items {
 		prev := l.files[it.ID]

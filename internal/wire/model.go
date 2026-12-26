@@ -10,7 +10,19 @@ type ServerIdentity struct {
 	Protocol    int
 }
 
+type DiskEntry struct {
+	Name, Item, Stamp string
+	Directory         bool
+	Size, Modified    int64
+}
+type DiskView struct {
+	Path    string
+	Entries []DiskEntry
+}
 type Upload struct {
+	Relative                                                    string `json:",omitempty"`
+	Physical                                                    bool   `json:",omitempty"`
+	OutputName                                                  string `json:",omitempty"`
 	FolderRevision                                              string `json:",omitempty"`
 	Operation, Destination, Title, Author, Alias, Tags, Summary string
 	Year                                                        int
@@ -26,6 +38,9 @@ type Download struct {
 	Created                                       int64
 }
 type Command struct {
+	DirectoriesOnly                           bool           `json:",omitempty"`
+	To                                        string         `json:",omitempty"`
+	Stamp                                     string         `json:",omitempty"`
 	Upload                                    Upload         `json:",omitzero"`
 	Collection                                CollectionEdit `json:",omitzero"`
 	JobTitle                                  string         `json:",omitempty"`
@@ -47,6 +62,8 @@ type Command struct {
 }
 type Membership struct{ ID, Folder, Item string }
 type Item struct {
+	CoverID          string `json:",omitempty"`
+	Unsorted         bool   `json:",omitempty"`
 	Directory        string `json:",omitempty"`
 	MetadataRevision string `json:",omitempty"`
 	Resume           int64  `json:",omitempty"`
@@ -76,6 +93,8 @@ type Cue struct {
 	Text       string
 }
 type Reply struct {
+	Disk                    *DiskView         `json:",omitempty"`
+	DiskRoots               []string          `json:",omitempty"`
 	CanEditMedia            bool              `json:",omitempty"`
 	Collections             *Collections      `json:",omitempty"`
 	InactiveMemberships     []Membership      `json:",omitempty"`

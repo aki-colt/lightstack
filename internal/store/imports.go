@@ -14,6 +14,8 @@ import (
 // Import is the published result of one upload. User is the same
 // library-scoped account key used by the rest of the library.
 type Import struct {
+	// Version is used only while publishing a visible disk receipt.
+	Version                                                     string
 	Library, User, Operation, Fingerprint, Item, Path, Metadata string
 }
 
@@ -115,6 +117,17 @@ func (s *Store) CommitImport(ctx context.Context, in Import, folders []string) (
 		}
 		if winner != attempt {
 			return nil
+		}
+		if in.Version != "" {
+			if err := validate(in.Version); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, s.bind("DELETE FROM ls_disk_versions WHERE library_id=? AND version_id=?"), in.Library, in.Version); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, s.bind("INSERT INTO ls_disk_versions(library_id,version_id,item_id) VALUES(?,?,?)"), in.Library, in.Version, in.Item); err != nil {
+				return err
+			}
 		}
 		for _, folder := range folders {
 			if err := s.addMembership(ctx, tx, in.User, folder, in.Item, ""); err != nil {

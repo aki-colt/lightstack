@@ -98,8 +98,27 @@ func (l *Library) appendAt(out []Item, names map[string]string) []Item {
 	if names == nil {
 		return append(out, l.Items...)
 	}
+	covers := make(map[string]string)
 	for _, it := range l.Items {
-		dir := filepath.ToSlash(filepath.Dir(l.files[it.ID].name))
+		if it.Kind == "image" {
+			name := l.files[it.ID].name
+			covers[strings.ToLower(strings.TrimSuffix(name, filepath.Ext(name)))] = it.ID
+		}
+	}
+	for _, it := range l.Items {
+		name := l.files[it.ID].name
+		dir := filepath.ToSlash(filepath.Dir(name))
+		if it.Kind == "image" || it.Kind == "comic" {
+			it.CoverID = it.ID
+		} else {
+			for _, base := range []string{strings.TrimSuffix(name, filepath.Ext(name)), filepath.Join(filepath.Dir(name), "cover"), filepath.Join(filepath.Dir(name), "folder")} {
+				if id := covers[strings.ToLower(base)]; id != "" {
+					it.CoverID = id
+					break
+				}
+			}
+		}
+		it.Unsorted = l.watched && filepath.Base(dir) != ".lightstack-uploads" && it.Year == 0 && it.Author == "" && it.Tags == "" && it.Kind != "comic" && !(it.CoverID != "" && it.CoverID != it.ID) && !strings.Contains(it.Title, " - ")
 		it.Directory = names[l.scope]
 		if dir != "." {
 			dir, _, _ = strings.Cut(dir, ".lightstack-uploads")
