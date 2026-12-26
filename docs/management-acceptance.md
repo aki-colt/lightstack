@@ -36,3 +36,13 @@ Configure three temporary sibling folders as separate `-watch-storage` grants an
 2. Select each destination in the upload screen. In the isolated arm64 browser run the server accepted a silent WAV, UTF-8 TXT, two PNG pages as one comic, a silent H.264 MP4, a text EPUB and a single PNG. Check both the resulting item types and object counts under the selected roots. A live-style browser WebM recording was rejected. WebM imports require a bounded container and duration as described in the movie format proposal.
 3. Run `go test -race -count=8 ./internal/app -run TestWatchStorage`. Test a named watch with saved progress, a restart without synchronous enumeration, recovered receipts and overlapping upload/refresh. This exercises the same scope prefix with a synthetic library, not the live profile.
 4. Production cutover checks remain separate. Verify exact alias spelling, original account, progress, the service account's actual write grants and remote copy behavior on the target filesystem.
+
+## Physical media acceptance
+
+Use sibling directories, a disposable database and the mounted Web app. Never run these write tests against a user's library.
+
+- With three writable watches and both permissions, select a text file before selecting a destination. Create two levels of Chinese directories in the picker. Keep its original case and extension. Enter a creator, two labels and two collections. Verify the bytes in the selected directory, a single work ID and two account memberships.
+- Retry with different bytes at the same name. Expect a conflict and unchanged contents. Rename the file, then move it with the narrow UI into another root on the same filesystem. Check the original location is empty and the destination has the same bytes. Check shared artwork, metadata and both memberships after the move.
+- Exercise file drop, a local folder containing media and non-media, a silent MP4, a WAV and a CBZ built from two pages. Check unmodified originals byte for byte, archive integrity and preservation of subdirectories. Hidden legacy receipts are checked separately in Go.
+- Test restart, stale identities, paths escaping the grant, a directory link, an occupied target, moving a folder and uploading identical bytes again at a freed path. Confirm progress, membership isolation and metadata. Exact tag combinations must filter across roots. Unmatched watch entries remain in the physical view.
+- Scope of acceptance is an isolated arm64 macOS server, SQLite and Chromium. Tests use actual local filesystem calls and HTTP. They do not measure throughput on an external drive or verify production SMB or OS access controls.

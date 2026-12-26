@@ -34,7 +34,7 @@ On Linux and macOS use `./desktop` and `./server` with the same options. The cli
 
 Switch libraries in **设置 → 切换资料库**. Enter the complete HTTPS service URL including its mount, choose **检查连接** and verify the instance before connecting. HTTP is allowed only on loopback. **返回本机库** reopens the initial local profile or the default one for a remote-only launch. Switching keeps any remembered device active. Choose **退出** to revoke it. Web clients stay on their original server.
 
-Desktop verifies the deployment ID and API version without sending cookies before each authenticated request. TLS authenticates the host. A database copy retains the same instance ID for the same library and mount. This preview uses schema 13 and scopes native credentials and device preferences by instance. Sign in once again if upgrading from an earlier desktop preview. Back up the database while the server is stopped before upgrading.
+Desktop verifies the deployment ID and API version without sending cookies before each authenticated request. TLS authenticates the host. A database copy retains the same instance ID for the same library and mount. This preview uses schema 14 and scopes native credentials and device preferences by instance. Sign in once again if upgrading from an earlier desktop preview. Back up the database while the server is stopped before upgrading.
 
 ## Connect a browser or remote desktop
 
@@ -134,7 +134,17 @@ The server can preselect dedicated read-only import trees and writable storage. 
 
 For a writable drive populated by other applications, replace the relevant grant with `-watch-storage name=directory`. Repeat it once per independent tree. For example, use `-watch-storage Audio=/mnt/media/audio -watch-storage Video=/mnt/media/video -watch-storage Files=/mnt/media/files -folder-manager viewer -uploader viewer`. Choose exactly one grant per physical directory. Keep `-media` on a separate, small profile directory.
 
-These grants appear as direct upload destinations on a new profile. No separate inbox is required. Lightstack stores managed objects inside each selected folder under `.lightstack-uploads` and restores committed uploads from database receipts. Back up these hidden directories with the database. Existing files are never moved. The server opens each watch without enumerating its contents at startup. Both kinds of watch rebuild their in-memory indexes in the background. The library may appear empty while files settle. Large files take time to validate. Retain the same watch names and paths to preserve version IDs. Saved folder choices take precedence, so enable uploads in Settings if the folder was previously scan-only.
+These grants appear as direct upload destinations on a new profile. No separate inbox is required. Existing managed objects under `.lightstack-uploads` remain readable through their original receipts. Back up these hidden directories with the database. Existing files are never moved. The server opens each watch without enumerating its contents at startup. Both kinds of watch rebuild their in-memory indexes in the background. The library may appear empty while files settle. Large files take time to validate. Retain the same watch names and paths to preserve version IDs. Saved folder choices take precedence, so enable uploads in Settings if the folder was previously scan-only.
+
+### Physical folders and works
+
+On macOS and Linux servers, use **上传** to select media first. Browse a granted writable storage tree, create or enter real folders and select the current directory. Each file keeps its original name and extension unless you supply another name. An existing name is a conflict. An explicit comic conversion produces one CBZ. Batch uploads commit per work. If one fails, earlier successes stay on disk. The Web client also accepts dropped files and supports directory selection in compatible browsers, preserving relative paths for up to 512 supported media files. Creating folders requires both manager and uploader grants.
+
+- **原始目录** shows the mounted filesystem under authorized storage roots. Rename and move with **整理**. Destinations must be on the same filesystem and cannot replace existing entries. Hidden, temporary and linked entries are excluded. Folders containing legacy managed objects cannot be moved as a unit.
+- **资源库** presents works. Local clues such as a parsed year, comic structure, artist separator or adjacent artwork can qualify a scanned item. Other loose watch files remain accessible in the directory. Edit their metadata to organize them. An indexed image or first comic page can serve as artwork. For sibling art use the same stem, `cover` or `folder`.
+- **收藏夹** organizes virtual memberships. A work may appear under several collections without copying its file. Tags are independent of paths. Separate labels with commas and enter multiple tags in the exact filter to require all of them.
+
+Use the app to move indexed media so it can retain work associations. External moves, edits during a move and a crash between filesystem publication and database commit can require reconciliation. Keep backups. Servers without exclusive rename support retain the original managed upload flow.
 
 ## One-time transfer utilities
 
@@ -165,7 +175,7 @@ In a local desktop library with persistent state, choose **上传**. To enable t
 - Uploads are off on the server until both a destination and an authorized account are configured. Repeat either flag for additional choices. Each destination is a label and an existing directory relative to the media root. Use forward slashes and avoid hidden directories and links. Local desktop defaults to the root and accepts the same destination flag.
 - Choose one work, or select 2–512 JPEG, PNG, still GIF or still WebP files for one CBZ in the order returned by the picker. Select the destination, confirm the title, add comma-separated collection names and expand **填写更多资料** for author, year, alias, tags and description. Choose **上传并入库**. All library users can see the work and metadata. Collections are private to the account.
 - Limits per upload are 4 GiB for a supported self-contained MP4, M4V, MOV, MKV or WebM movie ([container limits](openspec/changes/movie-formats/proposal.md)), 8 MiB for UTF-8 TXT or one still image, 64 MiB for text EPUB and 128 MiB for CBZ or a set of images including archive overhead. Image limits below also apply. The host checks structure and does not transcode. Actual playback depends on the device. Only one import can run at a time, with a 30-minute request limit.
-- The host copies media to random names in `.lightstack-uploads` under the selected directory. It never moves the original. Back up these directories with the matching database and keep the same absolute media root. After interruption, check the library before selecting files again. Uncommitted files may remain hidden on disk after a crash. A missing or replaced file is unavailable until restored and rechecked at startup. Windows flushes file contents without a separate directory sync.
+- For legacy fixed `-upload-to` targets the host copies media to random names in `.lightstack-uploads` under the selected directory. It never moves the original. Back up these directories with the matching database and keep the same absolute media root. After interruption, check the library before selecting files again. Uncommitted files may remain hidden on disk after a crash. A missing or replaced file is unavailable until restored and rechecked at startup. Windows flushes file contents without a separate directory sync.
 
 ## Reading and bookmarks
 
@@ -177,7 +187,7 @@ Choose **添加书签** in the reader or player. The editor captures the current
 
 - Text EPUB uses unencrypted linear UTF-8 XHTML in spine order. Maximum archive and declared expanded size are 64 MiB each, with up to 2,048 entries and 8 MiB of text. Complex styling, embedded audio and fixed layouts are unsupported.
 - CBZ displays JPEG, PNG, still GIF and still WebP pages in natural file order. Earlier mixed uploads keep their original pagination. Scanned mixed comics with newly recognized pages receive new version IDs. Supported archives are ordinary single-volume ZIP files up to 512 MiB with at most 4,096 entries and a 512 KiB central directory. Each page is limited to 8 MiB and 12 megapixels with neither dimension above 8,192 pixels.
-- This build upgrades a portable preview database to schema 13. Take a consistent snapshot first. Creation receipts keep only identifiers after deletion to reject delayed retries.
+- This build upgrades a portable preview database to schema 14. Take a consistent snapshot first. Creation receipts keep only identifiers after deletion to reject delayed retries.
 
 ## Library and storage
 
