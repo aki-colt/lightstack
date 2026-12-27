@@ -200,8 +200,18 @@ func (x *screen) withFeedback(work func() (wire.Reply, error), done func(wire.Re
 	}()
 }
 func (x *screen) send(c wire.Command, done func(wire.Reply)) {
+	switch c.Op {
+	case "add", "preview", "unlink":
+		c.Shelf = x.data.Shelf
+	}
 	x.async(func() (wire.Reply, error) {
 		result, err := x.api.Run(context.Background(), c)
+		if err != nil && c.Op == "library" && c.Shelf != "" && !errors.Is(err, client.ErrLogin) && !errors.Is(err, client.ErrStale) {
+			return x.api.Run(context.Background(), wire.Command{Op: "library"})
+		}
+		if err != nil && strings.HasPrefix(c.Op, "family.") && !errors.Is(err, client.ErrLogin) && !errors.Is(err, client.ErrStale) {
+			return result, errors.New("家庭操作未完成，请核对账号或刷新后重试")
+		}
 		if c.Op == "sources.search" && err != nil && !errors.Is(err, client.ErrLogin) && !errors.Is(err, client.ErrStale) {
 			return wire.Reply{}, errors.New("搜索未完成，请刷新并检查来源设置或连接")
 		}
@@ -254,9 +264,12 @@ func (x *screen) logout() {
 	})
 }
 func (x *screen) refresh() {
-	x.send(wire.Command{Op: "library"}, x.showLibrary)
+	x.send(wire.Command{Op: "library", Shelf: x.data.Shelf}, x.showLibrary)
 }
 func (x *screen) syncLibrary(r wire.Reply) {
+	if r.Shelf != x.data.Shelf {
+		x.collectionTrail = nil
+	}
 	if r.Account != x.data.Account {
 		x.covers.reset()
 		x.collectionTrail = nil
@@ -298,7 +311,14 @@ func (x *screen) library() {
 	directory := ui.NewSignal("")
 	discovery := newDiscoveryControls(x.data.Providers)
 	choose := func(t string) {
+		if x.busy {
+			return
+		}
 		x.tab = t
+		if x.data.Shelf != "" && t != "收藏夹" && t != "资源库" {
+			x.send(wire.Command{Op: "library"}, x.showLibrary)
+			return
+		}
 		tab.Set(t)
 	}
 	x.navigation(tab, choose)
@@ -332,11 +352,13 @@ func (x *screen) library() {
 		case "设置":
 			x.preferences()
 		default:
+			x.familyShelves()
 			x.libraryResults(filters)
 		}
 	})
 }
 func (x *screen) favorites() {
+	x.familyShelves()
 	x.collectionBrowser()
 }
 func mediaAction(kind string) (string, string) {
@@ -522,6 +544,7 @@ func (x *screen) workRow(it wire.Item, edge *wire.Membership, selected *ui.Signa
 	})
 }
 func (x *screen) preferences() {
+	x.familySettings()
 	x.connectionButton()
 	if x.data.CanManageFolders {
 		button("扫描与存储", func() {

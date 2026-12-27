@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/aki-colt/lightstack/internal/wire"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -66,6 +67,10 @@ func (x *screen) navigation(tab *ui.Signal[string], choose func(string)) {
 				primary("上传", func() {
 					if !x.busy {
 						x.notice.Set("")
+						if x.data.Shelf != "" {
+							x.send(wire.Command{Op: "library"}, func(r wire.Reply) { x.syncLibrary(r); x.page.Set("upload") })
+							return
+						}
 						x.page.Set("upload")
 					}
 				})

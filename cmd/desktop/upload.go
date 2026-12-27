@@ -257,7 +257,7 @@ func (x *screen) upload() {
 				})
 				line(func() {
 					primary("上传并入库", submit)
-					note("同名文件不会覆盖。收藏夹仅本人可见。")
+					note("同名文件不会覆盖。收藏夹会与家庭成员共享。")
 				})
 			})
 		})

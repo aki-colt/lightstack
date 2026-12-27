@@ -42,6 +42,7 @@ func (x *screen) titleAndMarks(q *progress, back func(), capture func() (int64, 
 	var selection wire.Bookmark
 	var operation string
 	var rows []wire.Bookmark
+	var peers []wire.FamilyMark
 	kind := x.current.Kind
 	open := func(m wire.Bookmark) {
 		feedback.Set("")
@@ -54,8 +55,8 @@ func (x *screen) titleAndMarks(q *progress, back func(), capture func() (int64, 
 		desc.Set(m.Description)
 		mode.Set("edit")
 	}
-	send := func(op string, b wire.Bookmark, done func(wire.Reply)) {
-		cmd := wire.Command{Op: op, Item: q.item, Bookmark: b}
+	send := func(op string, b wire.Bookmark, author string, done func(wire.Reply)) {
+		cmd := wire.Command{Op: op, Item: q.item, Bookmark: b, Target: author}
 		if op == "bookmark.put" {
 			cmd.Operation = operation
 		}
@@ -71,7 +72,7 @@ func (x *screen) titleAndMarks(q *progress, back func(), capture func() (int64, 
 		})
 	}
 	list := func() {
-		send("bookmarks", wire.Bookmark{}, func(r wire.Reply) { rows = r.Bookmarks; mode.Set("list") })
+		send("bookmarks", wire.Bookmark{}, "", func(r wire.Reply) { rows = r.Bookmarks; peers = r.FamilyMarks; mode.Set("list") })
 	}
 	closePanel := func() { mode.Set(""); feedback.Set(""); name.Set(""); desc.Set("") }
 	blocked := func() bool {
@@ -147,7 +148,7 @@ func (x *screen) titleAndMarks(q *progress, back func(), capture func() (int64, 
 							feedback.Set("请检查书签名称和描述长度")
 							return
 						}
-						send("bookmark.put", b, func(wire.Reply) { closePanel(); x.notice.Set("书签已保存") })
+						send("bookmark.put", b, "", func(wire.Reply) { closePanel(); x.notice.Set("书签已保存") })
 					})
 					button("取消", func() {
 						if !x.busy {
@@ -163,13 +164,13 @@ func (x *screen) titleAndMarks(q *progress, back func(), capture func() (int64, 
 							mode.Set("list")
 						}
 					})
-					button("确认删除", func() { send("bookmark.delete", selection, func(wire.Reply) { list() }) })
+					button("确认删除", func() { send("bookmark.delete", selection, "", func(wire.Reply) { list() }) })
 				})
 			case "list":
-				if len(rows) == 0 {
+				if len(rows) == 0 && len(peers) == 0 {
 					note("还没有书签。选择「添加书签」记下当前位置。")
 				}
-				for _, m := range rows {
+				render := func(m wire.Bookmark, author string) {
 					line(func() {
 						note(locationLabel(kind, m.Position))
 						ui.Text(m.Name).Style(s.Grow(1), s.FontSize(16), s.TextColor(ink), s.MaxLines(2))
@@ -178,7 +179,7 @@ func (x *screen) titleAndMarks(q *progress, back func(), capture func() (int64, 
 								return
 							}
 							version := q.navigation
-							send("bookmark.resolve", m, func(r wire.Reply) {
+							send("bookmark.resolve", m, author, func(r wire.Reply) {
 								if q.mayJump(version) && jump(r.Bookmark.Position) {
 									closePanel()
 								} else {
@@ -186,6 +187,9 @@ func (x *screen) titleAndMarks(q *progress, back func(), capture func() (int64, 
 								}
 							})
 						})
+						if author != "" {
+							return
+						}
 						button("编辑", func() {
 							if !x.busy {
 								open(m)
@@ -202,6 +206,21 @@ func (x *screen) titleAndMarks(q *progress, back func(), capture func() (int64, 
 						note(m.Description)
 					}
 				}
+				if len(peers) > 0 && len(rows) > 0 {
+					note("我的书签")
+				}
+				for _, m := range rows {
+					render(m, "")
+				}
+				author := ""
+				for _, peer := range peers {
+					if author != peer.Author {
+						author = peer.Author
+						note("家庭书签 · " + author)
+					}
+					render(peer.Mark, peer.Author)
+				}
+
 			}
 		})
 	})
