@@ -18,7 +18,7 @@ func (x *screen) collectionBrowser() {
 	snapshot := x.data.Collections
 	if snapshot == nil {
 		heading(title)
-		x.collectionItems("", "")
+		x.collectionItems(x.shelfIndex(), "", "")
 		return
 	}
 	g := indexCollections(snapshot.Folders)
@@ -68,6 +68,9 @@ func (x *screen) collectionBrowser() {
 				ui.Text(g.breadcrumb(x.collectionTrail)).Style(s.Grow(1), s.FontSize(16), s.TextColor(ink), s.MaxLines(2)).TooltipTruncated()
 			})
 		}
+		if parent != "" && len(g.children[parent]) > 0 {
+			note(fmt.Sprintf("共 %d 部作品（含子夹）", g.folders[parent].Count))
+		}
 		ui.Dynamic(func() {
 			cancel := func() { mode.Set("") }
 			switch mode.Get() {
@@ -112,14 +115,14 @@ func (x *screen) collectionBrowser() {
 					})
 				})
 			}
-			x.collectionItems(parent, q)
+			x.collectionItems(g, parent, q)
 		})
 	})
 }
 
 // Show the user's complete membership list at the root, including online
 // links and offline entries. Nested views only show their direct members.
-func (x *screen) collectionItems(parent, query string) {
+func (x *screen) collectionItems(g collectionIndex, parent, query string) {
 	byID := map[string]wire.Item{}
 	for _, it := range x.data.Links {
 		byID[it.ID] = it
@@ -127,7 +130,6 @@ func (x *screen) collectionItems(parent, query string) {
 	for _, it := range x.data.Items {
 		byID[it.ID] = it
 	}
-	g := x.shelfIndex()
 	var entries []wire.Membership
 	groups := map[string][]wire.Membership{}
 	for _, edge := range x.data.Memberships {
@@ -146,14 +148,14 @@ func (x *screen) collectionItems(parent, query string) {
 	if len(entries) == 0 {
 		if query != "" {
 			note("没有匹配的收藏作品。")
-		} else {
+		} else if parent == "" || g.folders[parent].Count == 0 {
 			note("在资源库的作品菜单中选择「收藏」即可添加。")
 		}
 		return
 	}
 	label := "全部收藏"
 	if parent != "" {
-		label = "夹内作品"
+		label = "本层作品"
 	}
 	note(fmt.Sprintf("%s  ·  %d 项", label, len(entries)))
 	selected := ui.NewSignal("")
@@ -247,7 +249,7 @@ func (x *screen) collectionFolder(g collectionIndex, f wire.CollectionFolder, pa
 				ui.Text(g.cardName(f.ID)).Style(full, s.FontSize(17), s.TextColor(ink), s.MaxLines(1)).TooltipTruncated()
 				summary := fmt.Sprintf("%d 部作品", f.Count)
 				if children > 0 {
-					summary += fmt.Sprintf("  ·  %d 个子夹", children)
+					summary = fmt.Sprintf("共 %d 部作品  ·  %d 个子夹", f.Count, children)
 				}
 				if len(f.Parents) > 1 {
 					summary += fmt.Sprintf("  ·  %d 个入口", len(f.Parents))

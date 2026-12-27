@@ -10,7 +10,7 @@ type CollectionFolder struct {
 	ID      string
 	Name    string
 	Parents []string // An empty string denotes the root.
-	Count   int      // Direct membership count across all paths to this folder.
+	Count   int      // Distinct saved works in this folder and all descendants.
 }
 
 type CollectionEdit struct {
