@@ -70,9 +70,10 @@ type prior struct {
 	row   *scanRow
 }
 type ScanPlan struct {
-	Watch func(*os.Root, string, os.FileInfo)
-	roots map[*Library]*FileIndex
-	files map[string]prior
+	Progress func(RefreshStats)
+	Watch    func(*os.Root, string, os.FileInfo)
+	roots    map[*Library]*FileIndex
+	files    map[string]prior
 }
 
 func PlanScan(roots map[*Library]*FileIndex) *ScanPlan {

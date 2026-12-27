@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	"github.com/aki-colt/lightstack/internal/media/epub"
@@ -118,7 +119,7 @@ func (l *Library) inspect(ctx context.Context, name, ext string, expected os.Fil
 	return l.inspectMode(ctx, name, ext, expected, receiptID, false, nil)
 }
 
-func (l *Library) inspectMode(ctx context.Context, name, ext string, expected os.FileInfo, receiptID string, quick bool, bytesRead *int64) (file, error) {
+func (l *Library) inspectMode(ctx context.Context, name, ext string, expected os.FileInfo, receiptID string, quick bool, meter *scanMeter) (file, error) {
 	f, e := l.root.Open(name)
 	if e != nil {
 		return file{}, e
@@ -142,8 +143,8 @@ func (l *Library) inspectMode(ctx context.Context, name, ext string, expected os
 	}
 	changed := changeTime(f, info)
 	var source io.ReaderAt = checkedReader{ctx, f}
-	if bytesRead != nil {
-		source = scanReader{source, bytesRead}
+	if meter != nil {
+		source = scanReader{source, meter, VideoMIME(ext) != ""}
 	}
 	h := sha256.New()
 	strict := expected != nil
@@ -202,6 +203,11 @@ func (l *Library) inspectMode(ctx context.Context, name, ext string, expected os
 	key := identity(f, info)
 	quick = quick && item.Kind == "video" && changed != 0 && key != ""
 	if !quick && ext != ".txt" && item.Kind != "image" {
+		if meter != nil && item.Kind == "video" {
+			meter.hashing = true
+			meter.stats.VideoHashes++
+			defer meter.endHash(time.Now())
+		}
 		if _, e = io.Copy(h, io.NewSectionReader(source, 0, info.Size())); e != nil {
 			return file{}, e
 		}

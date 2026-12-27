@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path"
 	"path/filepath"
@@ -43,6 +44,7 @@ type attachedFolder struct {
 	stats          media.RefreshStats
 }
 type folderPolicy struct {
+	logger      *slog.Logger
 	interval    time.Duration
 	watched     map[string]bool
 	readonly    map[string]bool
@@ -77,6 +79,7 @@ func (a *App) ConfigureFolders(ctx context.Context, mounts, managers []string, e
 
 // FolderGrants separates physical access granted at startup from editable scan selections.
 type FolderGrants struct {
+	ScanLogger                          *slog.Logger
 	ScanInterval                        time.Duration
 	Trees, Managers, Excluded, ReadOnly []string
 	WatchStorage                        []string
@@ -117,7 +120,7 @@ func (a *App) ConfigureManaged(ctx context.Context, g FolderGrants) error {
 	if len(mounts) > 64 || len(managers) == 0 || a.scan.trees != nil {
 		return store.ErrInvalid
 	}
-	p := folderPolicy{interval: g.ScanInterval, watched: map[string]bool{}, trees: map[string]tree{}, managers: map[string]bool{}, readonly: map[string]bool{}, scopePrefix: g.WatchPrefix}
+	p := folderPolicy{logger: g.ScanLogger, interval: g.ScanInterval, watched: map[string]bool{}, trees: map[string]tree{}, managers: map[string]bool{}, readonly: map[string]bool{}, scopePrefix: g.WatchPrefix}
 	for _, name := range g.ReadOnly {
 		p.readonly[name] = true
 		p.watched[name] = true

@@ -36,6 +36,9 @@ func audioMIME(ext string) string {
 }
 
 func (l *Library) inspectAudio(ctx context.Context, name, ext string, info os.FileInfo) (file, error) {
+	return l.inspectAudioMetered(ctx, name, ext, info, nil)
+}
+func (l *Library) inspectAudioMetered(ctx context.Context, name, ext string, info os.FileInfo, meter *scanMeter) (file, error) {
 	if err := ctx.Err(); err != nil {
 		return file{}, err
 	}
@@ -62,7 +65,11 @@ func (l *Library) inspectAudio(ctx context.Context, name, ext string, info os.Fi
 	if changed == 0 {
 		return file{}, nil
 	}
-	ms, ok := audioHeader(checkedReader{ctx, f}, st.Size(), ext)
+	var source io.ReaderAt = checkedReader{ctx, f}
+	if meter != nil {
+		source = scanReader{source, meter, false}
+	}
+	ms, ok := audioHeader(source, st.Size(), ext)
 	if !ok {
 		return file{}, ctx.Err()
 	}

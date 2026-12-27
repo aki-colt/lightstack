@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -165,7 +166,7 @@ func main() {
 	if a.ConfigureImports(targets, users) != nil {
 		log.Fatal("check -uploader and -upload-to")
 	}
-	if err := a.ConfigureManaged(ctx, app.FolderGrants{Trees: trees, Managers: managers, Excluded: []string{*ext}, ReadOnly: watched, WatchStorage: watchStorage, Initial: initial, WatchPrefix: "nas-", ScanInterval: *scanInterval}); err != nil {
+	if err := a.ConfigureManaged(ctx, app.FolderGrants{ScanLogger: slog.New(slog.NewJSONHandler(os.Stderr, nil)), Trees: trees, Managers: managers, Excluded: []string{*ext}, ReadOnly: watched, WatchStorage: watchStorage, Initial: initial, WatchPrefix: "nas-", ScanInterval: *scanInterval}); err != nil {
 		log.Fatal("check folder grants and -folder-manager")
 	}
 	if len(providers) > 0 && a.ConfigureSources(providers, sources.New()) != nil {

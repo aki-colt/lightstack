@@ -11,6 +11,9 @@ import (
 
 // RefreshStats describes the latest completed pass without exposing paths.
 type RefreshStats struct {
+	VideoHashTime                                    time.Duration
+	VideoHashBytes, VideoProbeBytes                  int64
+	VideoHashes, LegacyVideos, Visited               int
 	Recheck                                          time.Duration
 	ReadBytes                                        int64
 	Checked                                          time.Time
@@ -114,6 +117,10 @@ func (l *Library) RefreshIndexed(ctx context.Context, now time.Time, settle bool
 	}
 	l.mu.RUnlock()
 	r := RefreshStats{Checked: now.UTC()}
+	meter := scanMeter{stats: &r, next: time.Now().Add(30 * time.Second)}
+	if plan != nil {
+		meter.report = plan.Progress
+	}
 	root := l.root
 	origin, err := root.Stat(".")
 	if err != nil {
@@ -123,6 +130,10 @@ func (l *Library) RefreshIndexed(ctx context.Context, now time.Time, settle bool
 	var items []Item
 	next := make(map[string]observation)
 	err = fs.WalkDir(root.FS(), ".", func(path string, d fs.DirEntry, err error) error {
+		if path != "." {
+			r.Visited++
+		}
+		meter.tick()
 		if e := ctx.Err(); e != nil {
 			return e
 		}
@@ -223,7 +234,7 @@ func (l *Library) RefreshIndexed(ctx context.Context, now time.Time, settle bool
 		} else {
 			var x file
 			if settle && audioMIME(ext) != "" {
-				x, e = l.inspectAudio(ctx, name, ext, actual)
+				x, e = l.inspectAudioMetered(ctx, name, ext, actual, &meter)
 			} else {
 				expected := actual
 				if !settle {
@@ -233,7 +244,10 @@ func (l *Library) RefreshIndexed(ctx context.Context, now time.Time, settle bool
 				if plan != nil && plan.roots[l] != nil && plan.roots[l].LegacyUntil != 0 && actual.ModTime().UnixNano() <= plan.roots[l].LegacyUntil {
 					quick = false
 				}
-				x, e = l.scanOne(ctx, name, ext, expected, quick, &r.ReadBytes)
+				if settle && !quick && VideoMIME(ext) != "" {
+					r.LegacyVideos++
+				}
+				x, e = l.scanOne(ctx, name, ext, expected, quick, &meter)
 			}
 			if e != nil {
 				r.Errors++

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -84,7 +85,7 @@ func (a *App) RefreshFolders(ctx context.Context, now time.Time) error {
 func (a *App) refresh(ctx context.Context, now time.Time, watchedOnly bool) error {
 	return a.refreshRoots(ctx, now, watchedOnly, nil)
 }
-func (a *App) refreshRoots(ctx context.Context, now time.Time, watchedOnly bool, watch func(*os.Root, string, os.FileInfo)) error {
+func (a *App) refreshRoots(ctx context.Context, now time.Time, watchedOnly bool, watch func(*os.Root, string, os.FileInfo)) (result error) {
 	a.publishMu.Lock()
 	if a.scan.scanning {
 		a.publishMu.Unlock()
@@ -94,6 +95,8 @@ func (a *App) refreshRoots(ctx context.Context, now time.Time, watchedOnly bool,
 	active := append([]attachedFolder(nil), a.scan.active...)
 	a.publishMu.Unlock()
 	defer func() { a.publishMu.Lock(); a.scan.scanning = false; a.publishMu.Unlock() }()
+	round := startScanLog(a.scan.logger, watchedOnly)
+	defer func() { round.finish(result) }()
 	if !watchedOnly {
 		if _, err := a.Media.Refresh(ctx, now, false); err != nil {
 			return err
@@ -121,7 +124,7 @@ func (a *App) refreshRoots(ctx context.Context, now time.Time, watchedOnly bool,
 		go func() {
 			defer workers.Done()
 			for d := range work {
-				if err := a.refreshOne(ctx, now, d, plan); err != nil {
+				if err := a.refreshOne(ctx, now, d, plan, round); err != nil {
 					errs <- err
 				}
 			}
@@ -159,7 +162,11 @@ func (a *App) loadIndex(ctx context.Context, d *attachedFolder) error {
 	d.index = media.DecodeIndex(rows, cutoff)
 	return nil
 }
-func (a *App) refreshOne(ctx context.Context, now time.Time, d attachedFolder, plan *media.ScanPlan) error {
+func (a *App) refreshOne(ctx context.Context, now time.Time, d attachedFolder, plan *media.ScanPlan, round *scanLog) (result error) {
+	trace := rootLog{round: round, key: a.indexKey(d)[:12], stage: "resolve", start: time.Now()}
+	d.stats = media.RefreshStats{}
+	var scanError error
+	defer func() { trace.record("scan.root", d.stats, errors.Join(scanError, result)) }()
 	if e := ctx.Err(); e != nil {
 		return e
 	}
@@ -176,7 +183,10 @@ func (a *App) refreshOne(ctx context.Context, now time.Time, d attachedFolder, p
 		e = a.indexFolder(ctx, &d)
 	}
 	if e == nil && d.restorePending {
+		trace.stage = "receipts"
+		began := time.Now()
 		e = a.restoreFolder(ctx, &d, d.lib, plan)
+		trace.restore = time.Since(began)
 	}
 	if e == nil {
 		if watched && d.index == nil {
@@ -188,20 +198,32 @@ func (a *App) refreshOne(ctx context.Context, now time.Time, d attachedFolder, p
 			}
 			plan = media.PlanScan(map[*media.Library]*media.FileIndex{d.lib: d.index})
 		}
-		d.stats, e = d.lib.RefreshIndexed(ctx, now, watched, plan)
+		trace.stage = "inspect"
+		local := *plan
+		if round != nil {
+			local.Progress = func(s media.RefreshStats) { trace.record("scan.progress", s, nil) }
+		}
+		d.stats, e = d.lib.RefreshIndexed(ctx, now, watched, &local)
 		if e == nil && watched {
 			next, delta := d.index.Delta(d.lib, d.stats.Errors == 0 && d.stats.Pending == 0)
-			if err := a.writeScanDelta(ctx, d, before, delta); err != nil {
+			trace.stage = "index"
+			began := time.Now()
+			err := a.writeScanDelta(ctx, d, before, delta)
+			trace.write = time.Since(began)
+			if err != nil {
 				if before == nil {
 					d.lib.Close()
 				}
 				return err
 			}
+			trace.rows = len(delta)
 			d.index = next
 		}
 	}
 	if e != nil {
-		d.stats = media.RefreshStats{Checked: now, Errors: 1}
+		scanError = e
+		d.stats.Checked = now
+		d.stats.Errors++
 	}
 	if ctx.Err() != nil {
 		if before == nil && d.lib != nil {
@@ -211,6 +233,9 @@ func (a *App) refreshOne(ctx context.Context, now time.Time, d attachedFolder, p
 	}
 
 	a.finishRefresh(d, before, e)
+	if e == nil {
+		trace.stage = "complete"
+	}
 	return nil
 }
 

@@ -39,7 +39,10 @@ func TestLegacyWatchIdentityAndDelta(t *testing.T) {
 		return r
 	}
 	scan()
-	scan()
+	r := scan()
+	if r.LegacyVideos != 1 || r.VideoHashes != 1 || r.VideoHashBytes != int64(len(fixtureMovie())) || r.VideoProbeBytes <= 0 || r.ReadBytes != r.VideoHashBytes+r.VideoProbeBytes {
+		t.Fatal("unexpected legacy reads", r)
+	}
 	if len(l.Items) != 1 || l.Items[0].ID != id || l.files[id].digest == "" {
 		t.Fatal("old ID changed")
 	}
@@ -60,7 +63,35 @@ func TestLegacyWatchIdentityAndDelta(t *testing.T) {
 	if idx.LegacyUntil != 0 {
 		t.Fatal("legacy work was not checkpointed")
 	}
+	// A copied file can have an mtime older than the migration itself.
+	extra := filepath.Join(dir, "added.mp4")
+	if e = os.WriteFile(extra, fixtureMovie(), 0600); e != nil {
+		t.Fatal(e)
+	}
+	old := time.Unix(10000000, 0)
+	if e = os.Chtimes(extra, old, old); e != nil {
+		t.Fatal(e)
+	}
+	scan()
+	if r := scan(); r.LegacyVideos != 0 || r.VideoHashes != 0 || r.VideoHashBytes != 0 || r.VideoProbeBytes == 0 || r.Indexed != 1 || r.Reused != 1 {
+		t.Fatal("new file triggered legacy read", r)
+	}
+
 }
+func TestProgressRateLimit(t *testing.T) {
+	var seen []int64
+	var stats RefreshStats
+	meter := scanMeter{stats: &stats, report: func(s RefreshStats) { seen = append(seen, s.ReadBytes) }}
+	meter.tick()
+	stats.ReadBytes = 42
+	meter.tick()
+	meter.next = time.Now().Add(-1 * time.Second)
+	meter.tick()
+	if len(seen) != 2 || seen[0] != 0 || seen[1] != 42 {
+		t.Fatal(seen)
+	}
+}
+
 func TestWatchedVideoSkipsContentDigest(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "movie.mp4")
