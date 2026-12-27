@@ -146,7 +146,7 @@ func (x *screen) connections() {
 			return
 		}
 		base := strings.TrimSuffix(r.Base, "api/v1/")
-		note("Lightstack  ·  " + base)
+		note("LightStack  ·  " + base)
 		note("实例编号  " + r.InstanceID())
 		if x.remote != nil && x.remote.Base == r.Base && x.remote.InstanceID() != r.InstanceID() {
 			note("同一地址的服务器已更换。请核对实例编号，旧设备凭据不会用于此实例。")

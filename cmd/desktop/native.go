@@ -58,7 +58,7 @@ func setup() *screen {
 	flag.Func("source", "repeatable approved catalog (openlibrary, crossref or artic)", func(id string) error { providers = append(providers, id); return nil })
 	flag.Func("upload-to", "repeatable label=existing/relative/directory", func(v string) error { targets = append(targets, v); return nil })
 	dir := flag.String("media", "", "local media folder")
-	remote := flag.String("server", "", "remote Lightstack address")
+	remote := flag.String("server", "", "remote LightStack address")
 	profile := flag.String("state", "", "local SQLite file outside media")
 	ext := flag.String("extensions", "", "local extension directory")
 	flag.Parse()

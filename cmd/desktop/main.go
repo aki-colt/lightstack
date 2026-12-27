@@ -12,6 +12,7 @@ import (
 	"github.com/aki-colt/lightstack/internal/client"
 	"github.com/aki-colt/lightstack/internal/extensions/settings"
 	"github.com/aki-colt/lightstack/internal/wire"
+	"github.com/aki-colt/lightstack/web"
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -55,7 +56,7 @@ func main() {
 		defer x.close()
 	}
 	mygo.App.WhenReady(func() {
-		mygo.NewWindow(mygo.WindowOptions{Title: "光栈  Lightstack", Width: 960, Height: 740, Content: ui.View(x.view)})
+		mygo.NewWindow(mygo.WindowOptions{Title: "LightStack", Width: 960, Height: 740, Content: ui.View(x.view)})
 	})
 	if e := mygo.App.Run(); e != nil {
 		log.Fatal(e)
@@ -72,6 +73,9 @@ func note(text string)    { ui.Text(text).Style(s.FontSize(14), s.TextColor(quie
 func line(body func()) {
 	ui.Row().Style(full, s.Align(s.Center), s.Wrap(true), s.Gap(10)).Children(body)
 }
+
+var brandMark = ui.MustParseSVG([]byte(web.Logo))
+
 func (x *screen) view() {
 	x.cinema = ui.NewSignal(false)
 	x.context = ui.Current()
@@ -87,8 +91,7 @@ func (x *screen) view() {
 				return
 			}
 			ui.Row().Style(full, s.Background(surface), s.Padding(18), s.Align(s.Center), s.Gap(12)).Children(func() {
-				ui.Box().Style(s.Width(5), s.Height(22), s.Background(accent))
-				ui.Text("光栈  Lightstack").Style(s.FontSize(18), s.TextColor(ink))
+				ui.Image(brandMark).Style(s.Width(34), s.Height(34)).Label("LightStack").Tooltip("LightStack")
 				ui.Box().Style(s.Grow(1))
 				ui.Dynamic(func() {
 					p := x.page.Get()

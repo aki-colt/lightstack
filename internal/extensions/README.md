@@ -1,4 +1,4 @@
-# Lightstack extensions
+# LightStack extensions
 
 The host supports a collection page with a single-work membership menu, a discovery page and a library palette. The host owns authentication, selection and confirmation. A package cannot add deletion, arbitrary commands, credentials, scripts or paths.
 

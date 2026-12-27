@@ -81,13 +81,16 @@ func MountAccounts(raw string, a *app.App, web string, entries map[string]accoun
 		}
 	}
 	mux := http.NewServeMux()
-	for _, name := range []string{"index.html", "app.wasm", "wasm_exec.js", "THIRD-PARTY.txt"} {
+	for _, name := range []string{"index.html", "lightstack.svg", "app.wasm", "wasm_exec.js", "THIRD-PARTY.txt"} {
 		path := "/" + name
 		if name == "index.html" {
 			path = "/{$}"
 		}
 		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
-			if name == "app.wasm" {
+			switch name {
+			case "lightstack.svg":
+				w.Header().Set("Content-Type", "image/svg+xml")
+			case "app.wasm":
 				w.Header().Set("Content-Type", "application/wasm")
 			}
 			http.ServeFile(w, r, filepath.Join(web, name))

@@ -1,6 +1,6 @@
-# Lightstack notices
+# LightStack notices
 
-Lightstack is distributed under the [project MIT license](LICENSE). Third-party libraries and data retain their own licenses. [THIRD-PARTY.txt](third_party/notices/THIRD-PARTY.txt) includes license texts, copyright notices and source availability. Keep it with the desktop, server and Web distributions.
+LightStack is distributed under the [project MIT license](LICENSE). Third-party libraries and data retain their own licenses. [THIRD-PARTY.txt](third_party/notices/THIRD-PARTY.txt) includes license texts, copyright notices and source availability. Keep it with the desktop, server and Web distributions.
 
 ## MPL 2.0 source availability
 

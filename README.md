@@ -1,8 +1,10 @@
-# Lightstack
+<img src="web/lightstack.svg" width="84" height="84" alt="">
+
+# LightStack
 
 [简体中文](README.zh-CN.md)
 
-Lightstack is a personal media library. Play a video, read a book and keep your place across devices. A single MyGo interface runs in native windows and in the browser. The Go server works without a desktop environment.
+LightStack is a personal media library. Play a video, read a book and keep your place across devices. A single MyGo interface runs in native windows and in the browser. The Go server works without a desktop environment.
 
 **Developer preview.** This build supports uploads, JPEG, PNG, still GIF, still WebP, MP4, WebM, MKV, MOV, M4V, UTF-8 TXT, text EPUB, CBZ, named bookmarks, collections and progress. The interface is currently in Chinese. Use a separate test directory and a fresh database. The previous application remains the reference for features awaiting migration. An offline importer can preview a supported subset of a legacy snapshot. Keep the previous installation intact.
 

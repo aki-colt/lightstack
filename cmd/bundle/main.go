@@ -55,7 +55,7 @@ func bundle(target, arch string) error {
 	if err := build("js", "wasm", "web/app.wasm", "./cmd/desktop"); err != nil {
 		return err
 	}
-	for _, name := range []string{"LICENSE", "README.md", "README.zh-CN.md", "docs/PRD.md", "openspec/changes/native-desktop-server/proposal.md", "openspec/changes/portable-library/tasks.md", "openspec/changes/movie-formats/proposal.md", "NOTICE.md", "web/index.html", "third_party/notices/THIRD-PARTY.txt", "internal/extensions/README.md", "internal/extensions/manifest.json", "internal/extensions/discovery.json", "internal/extensions/theme.json"} {
+	for _, name := range []string{"LICENSE", "README.md", "README.zh-CN.md", "docs/PRD.md", "openspec/changes/native-desktop-server/proposal.md", "openspec/changes/portable-library/tasks.md", "openspec/changes/movie-formats/proposal.md", "NOTICE.md", "web/index.html", "web/lightstack.svg", "third_party/notices/THIRD-PARTY.txt", "internal/extensions/README.md", "internal/extensions/manifest.json", "internal/extensions/discovery.json", "internal/extensions/theme.json"} {
 		if err := copyFile(name, filepath.Join(dir, name)); err != nil {
 			return err
 		}

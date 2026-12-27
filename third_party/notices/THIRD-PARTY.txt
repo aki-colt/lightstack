@@ -1,8 +1,8 @@
-Lightstack | Third-party software, data and notices
+LightStack | Third-party software, data and notices
 
 This inventory covers Go 1.27.5, including its runtime, standard library and wasm_exec.js, plus the modules below. Packages differ by target. Some extra attributions cover platform variants or optional subpackages. The upstream copyright and permission notices follow. Repeated texts are grouped.
 
-Lightstack project license
+LightStack project license
 
 MIT License
 

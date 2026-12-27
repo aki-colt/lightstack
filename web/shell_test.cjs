@@ -7,6 +7,13 @@ const vm = require("node:vm")
 const html = fs.readFileSync(__dirname + "/index.html", "utf8")
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1]
 
+test("the loading screen and favicon share a mount-relative mark", () => {
+  assert.ok(html.includes("<title>LightStack</title>"))
+  assert.doesNotMatch(html, /光栈|Lightstack/)
+  assert.match(html, /<link rel="icon"[^>]+href="\.\/lightstack\.svg"/)
+  assert.match(html, /<img [^>]*src="\.\/lightstack\.svg"/)
+})
+
 async function boot(options = {}) {
   const elements = new Map()
   for (const match of html.matchAll(/<[^>]*\bid="([^"]+)"[^>]*>/g)) {

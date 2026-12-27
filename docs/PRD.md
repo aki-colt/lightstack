@@ -1,4 +1,4 @@
-# Lightstack · portable library acceptance
+# LightStack · portable library acceptance
 
 The existing React application remains the production reference until parity testing passes. It stays in its original workspace. Do not import its runtime directories, personal catalogs, provider sessions or development history.
 

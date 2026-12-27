@@ -1,8 +1,10 @@
-# 光栈 Lightstack
+<img src="web/lightstack.svg" width="84" height="84" alt="">
+
+# LightStack
 
 [English](README.md)
 
-光栈是个人媒体库。你可以在电脑上看视频、读小说，也可以从另一台设备继续上次的进度。原生桌面和浏览器共用一套 MyGo 界面，Go 服务端可在没有桌面环境的系统上独立运行。
+LightStack 是个人媒体库。你可以在电脑上看视频、读小说，也可以从另一台设备继续上次的进度。原生桌面和浏览器共用一套 MyGo 界面，Go 服务端可在没有桌面环境的系统上独立运行。
 
 **开发预览版。** 已支持上传、JPEG、PNG、静态 GIF 和静态 WebP 单图、MP4、WebM、MKV、MOV、M4V、UTF-8 TXT、文字 EPUB、CBZ 漫画、命名书签、收藏夹和进度。请用独立测试目录和空数据库体验。旧版仍作为功能验收基线，当前可离线预览迁移旧版快照中的部分数据，请保留原安装。
 
