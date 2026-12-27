@@ -30,16 +30,17 @@ func (x *screen) collectionBrowser() {
 	location := ui.NewSignal(current)
 	ui.Dynamic(func() {
 		parent := location.Get()
-		navigate := func(name string) {
+		trail := x.collectionTrail
+		open := func(path []string) {
 			if x.busy {
 				return
 			}
-			if name == "" {
-				x.collectionTrail = nil
-			} else {
-				x.collectionTrail = append(x.collectionTrail, name)
+			x.collectionTrail = path
+			id := ""
+			if len(path) > 0 {
+				id = path[len(path)-1]
 			}
-			location.Set(name)
+			location.Set(id)
 		}
 		mode := ui.NewSignal("")
 		query := ui.NewSignal("")
@@ -54,19 +55,7 @@ func (x *screen) collectionBrowser() {
 			tool("新建收藏夹", func() { mode.Set("create") })
 		})
 		if parent != "" {
-			line(func() {
-				tool("全部收藏", func() { navigate("") })
-				if len(x.collectionTrail) > 1 {
-					tool("返回上一级", func() {
-						if x.busy {
-							return
-						}
-						x.collectionTrail = x.collectionTrail[:len(x.collectionTrail)-1]
-						location.Set(x.collectionTrail[len(x.collectionTrail)-1])
-					})
-				}
-				ui.Text(g.breadcrumb(x.collectionTrail)).Style(s.Grow(1), s.FontSize(16), s.TextColor(ink), s.MaxLines(2)).TooltipTruncated()
-			})
+			g.collectionPath(trail, open)
 		}
 		if parent != "" && len(g.children[parent]) > 0 {
 			note(fmt.Sprintf("共 %d 部作品（含子夹）", g.folders[parent].Count))
@@ -111,12 +100,34 @@ func (x *screen) collectionBrowser() {
 				line(func() {
 					collectionPages(len(children), func(i int) {
 						child := g.folders[children[i]]
-						x.collectionFolder(g, child, parent, func() { navigate(child.ID) }, covers[child.ID], selected)
+						x.collectionFolder(g, child, parent, func() { open(append(trail, child.ID)) }, covers[child.ID], selected)
 					})
 				})
 			}
 			x.collectionItems(g, parent, q)
 		})
+	})
+}
+
+// Keep each separator with its label when a long path wraps. Use the actual
+// trail because the same folder can be reached through several parents.
+func (g collectionIndex) collectionPath(trail []string, open func([]string)) {
+	ui.Row().Style(full, s.Align(s.Center), s.Wrap(true), s.Gap(3)).Children(func() {
+		link := func(label string, path []string) {
+			tool(label, func() { open(path) }).Style(s.TextColor(accent), s.MaxWidth(230), s.MaxLines(1)).TooltipTruncated()
+		}
+		link("全部收藏", nil)
+		for i, id := range trail {
+			ui.Row().Style(s.Align(s.Center), s.Gap(3)).Children(func() {
+				note("›")
+				name := g.cardName(id)
+				if i == len(trail)-1 {
+					ui.Text(name).Style(s.PaddingX(8), s.PaddingY(8), s.MaxWidth(230), s.FontSize(16), s.TextColor(ink), s.MaxLines(1)).TooltipTruncated()
+					return
+				}
+				link(name, trail[:i+1])
+			})
+		}
 	})
 }
 

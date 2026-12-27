@@ -3,8 +3,8 @@ package main
 import (
 	"crypto/sha256"
 	"fmt"
+
 	"github.com/aki-colt/lightstack/internal/wire"
-	"strings"
 )
 
 // Snapshots from older servers do not carry separate identifiers.
@@ -26,14 +26,6 @@ func (g collectionIndex) label(id string) string {
 		return label
 	}
 	return id
-}
-
-func (g collectionIndex) breadcrumb(ids []string) string {
-	var parts []string
-	for _, id := range ids {
-		parts = append(parts, g.cardName(id))
-	}
-	return strings.Join(parts, "  /  ")
 }
 
 func (g collectionIndex) cardName(id string) string {

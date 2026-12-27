@@ -115,7 +115,7 @@ func TestCollectionView(t *testing.T) {
 		t.Fatal("cancel sent mutation")
 	}
 	click("History")
-	click("返回上一级")
+	click("Archive")
 	wait("History")
 	click("全部收藏")
 	if win.HasText("History") {
@@ -124,6 +124,46 @@ func TestCollectionView(t *testing.T) {
 	win.Resize(1024, 760)
 	click("Archive")
 	wait("History")
+}
+
+func TestCollectionPathJumps(t *testing.T) {
+	b := &collectionViewTest{snapshot: wire.Reply{Collections: &wire.Collections{Folders: []wire.CollectionFolder{
+		{ID: "a", Name: "First", Parents: []string{""}},
+		{ID: "b", Name: "Second", Parents: []string{""}},
+		{ID: "s", Name: "Series", Parents: []string{"a", "b"}},
+		{ID: "v", Name: "Volume", Parents: []string{"s"}},
+		{ID: "c", Name: "Chapter", Parents: []string{"v"}},
+	}}}}
+	x := &screen{api: b, instance: t.TempDir()}
+	win := ui.NewTester(x.view, 375, 860)
+	defer win.Close()
+	wait, click := viewActions(t, x, win)
+	click("收藏夹")
+	click("Second")
+	click("Series")
+	click("Volume")
+	click("Chapter")
+	if win.HasText("返回上一级") {
+		t.Fatal("obsolete back control")
+	}
+	click("新建收藏夹")
+	click("Series")
+	wait("Volume")
+	if !slices.Equal(x.collectionTrail, []string{"b", "s"}) || win.HasText("确认新建") {
+		t.Fatal("wrong branch or stale form", x.collectionTrail)
+	}
+	win.Resize(1024, 760)
+	click("Volume")
+	click("Second")
+	wait("Series")
+	if !slices.Equal(x.collectionTrail, []string{"b"}) {
+		t.Fatal(x.collectionTrail)
+	}
+	click("全部收藏")
+	wait("First")
+	if len(x.collectionTrail) != 0 || len(b.edits) != 0 {
+		t.Fatal("navigation changed the collection", x.collectionTrail, b.edits)
+	}
 }
 
 func TestCollectionItemRecovery(t *testing.T) {
