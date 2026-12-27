@@ -21,6 +21,7 @@ type backend interface {
 	Run(context.Context, wire.Command) (wire.Reply, error)
 }
 type screen struct {
+	covers          coverCache
 	cinema          *ui.Signal[bool]
 	collectionTrail []string
 	switcher        *librarySwitcher
@@ -250,10 +251,12 @@ func (x *screen) logout() {
 	})
 }
 func (x *screen) refresh() {
+	x.covers.reset()
 	x.send(wire.Command{Op: "library"}, x.showLibrary)
 }
 func (x *screen) syncLibrary(r wire.Reply) {
 	if r.Account != x.data.Account {
+		x.covers.reset()
 		x.collectionTrail = nil
 	}
 	r.Memberships = append(r.Memberships, r.InactiveMemberships...)
