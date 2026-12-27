@@ -148,6 +148,12 @@ try {
 - 在「原始目录」查看已入库文件的目录结构。管理者或上传者可在「资料 → 编辑资料」修正全库共享的资料，原文件保持不变。「收藏夹」支持新建空夹、嵌套、关联、改名、移动和移除单个关系。只有空夹可以删除。
 - 音频支持导入可识别的 WAV、MP3、FLAC、M4A、AAC、OGG、OGA、Opus 文件。实际播放取决于设备解码能力。建议用 WAV 检查基本播放。
 
+### 扫描日志
+
+服务端向标准错误流输出逐行 JSON，按 `scan_id` 查看同一轮的 `scan.start`、各目录的 `scan.root` 和 `scan.finish`。长任务推进时每个目录最多每 30 秒输出一次 `scan.progress`。磁盘调用阻塞会推迟进度日志。日志仅记录目录代号。
+
+重点看 `elapsed_ms`、`reused`、`pending`、`errors`、`db_rows` 和 `db_ms`。`read_bytes` 是扫描解析器请求的逻辑读取量，不含上传回执恢复、目录属性、播放等，也不等于物理读盘量。`video_probe_bytes` 为视频格式探测，`legacy_videos` 为兼容候选数，`video_hash_bytes` 为视频整片摘要读取量，`video_hash_ms` 累计已完成的摘要耗时。无变化且稳定的目录应为零读取、零索引写入。
+
 要让其他设备写入的目录自动入库并同时接收上传，可用 `-watch-storage 名称=目录` 替换对应授权。每个物理目录只配置一种授权。例如 `-watch-storage Audio=/mnt/media/audio -watch-storage Video=/mnt/media/video -watch-storage Files=/mnt/media/files -folder-manager viewer -uploader viewer`。将 `-media` 指向单独的小型固定资料库。
 
 首次配置可直接选择上述三个目录上传，无需另配收件目录。旧版 `.lightstack-uploads` 文件仍按原记录恢复。请连同数据库备份这些隐藏目录。已有文件留在原处。服务启动只打开监控目录，不遍历其内容。只读和可写监控目录都在后台建立内存索引，等待文件稳定时列表可能暂时为空，大文件校验也需要时间。请保留原有监控名称和路径，以便沿用版本标识。已有选择优先，如果目录原来仅扫描，请在设置中启用上传。
