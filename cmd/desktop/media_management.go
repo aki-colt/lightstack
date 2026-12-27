@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/aki-colt/lightstack/internal/locale"
 	"github.com/aki-colt/lightstack/internal/wire"
 	"github.com/egoist/mygo/ui"
 	"path"
@@ -41,7 +42,7 @@ func (x *screen) byDirectory(at *ui.Signal[string]) {
 				at.Set(parent)
 			})
 		}
-		note("/" + current)
+		note("/" + displayDirectory(current))
 	})
 	var folders []string
 	for k := range parts {
@@ -55,7 +56,11 @@ func (x *screen) byDirectory(at *ui.Signal[string]) {
 	collectionPages(len(rows)+len(folders), func(i int) {
 		if i < len(folders) {
 			name := folders[i]
-			button(name, func() { at.Set(path.Join(current, name)) })
+			label := name
+			if current == "" {
+				label = locale.Builtin(name, "library.main")
+			}
+			button(label, func() { at.Set(path.Join(current, name)) })
 			return
 		}
 		x.row(rows[i-len(folders)], nil)
@@ -96,4 +101,13 @@ func (x *screen) editPanel(it wire.Item, cancel func()) {
 		})
 		button(tr("common.cancel"), cancel)
 	})
+}
+
+func displayDirectory(dir string) string {
+	head, tail, ok := strings.Cut(dir, "/")
+	label := locale.Builtin(head, "library.main")
+	if ok {
+		return label + "/" + tail
+	}
+	return label
 }

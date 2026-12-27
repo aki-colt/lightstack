@@ -511,7 +511,7 @@ func (x *screen) workRow(it wire.Item, edge *wire.Membership, selected *ui.Signa
 				x.editPanel(it, func() { mode.Set("") })
 			case "info":
 				if it.Directory != "" {
-					note(tr("library.folder") + it.Directory)
+					note(tr("library.folder") + displayDirectory(it.Directory))
 				}
 				if x.data.CanEditMedia && it.Kind != "online" && it.ID != "" {
 					button(tr("metadata.editDetails"), func() { mode.Set("edit") })

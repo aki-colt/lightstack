@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/aki-colt/lightstack/internal/locale"
 	"slices"
 	"strings"
 
@@ -24,9 +25,9 @@ func (x *screen) sourcePreferences() {
 	}
 	line(func() {
 		for _, p := range x.data.Providers {
-			label := tr("discover.enable") + p.Label
+			label := tr("discover.enable") + locale.Builtin(p.Label, "discover.artic")
 			if p.Enabled {
-				label = tr("discover.disable") + p.Label
+				label = tr("discover.disable") + locale.Builtin(p.Label, "discover.artic")
 			}
 			button(label, func() { change(p.ID, !p.Enabled) })
 		}
@@ -53,7 +54,7 @@ func newDiscoveryControls(providers []wire.Provider) discoveryControls {
 	for _, p := range providers {
 		if p.Enabled {
 			d.selected[p.ID] = ui.NewSignal(true)
-			d.labels[p.ID] = p.Label
+			d.labels[p.ID] = locale.Builtin(p.Label, "discover.artic")
 		}
 	}
 	return d
@@ -112,7 +113,7 @@ func (x *screen) discovery(d discoveryControls, settings func()) {
 	line(func() {
 		for _, p := range x.data.Providers {
 			if picked := selected[p.ID]; picked != nil {
-				ui.Checkbox(picked, p.Label)
+				ui.Checkbox(picked, locale.Builtin(p.Label, "discover.artic"))
 			}
 		}
 	})

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"github.com/aki-colt/lightstack/internal/locale"
 	"slices"
 	"time"
 
@@ -169,7 +170,7 @@ func (p *downloadPanel) row(job wire.Download) {
 		})
 		note(tr("artwork.destination") + job.Destination)
 		if job.Message != "" {
-			note(job.Message)
+			note(locale.Builtin(locale.Builtin(job.Message, "downloads.error"), "downloads.busy"))
 		}
 		line(func() {
 			if activeDownload(job.Status) {
