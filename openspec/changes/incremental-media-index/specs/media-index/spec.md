@@ -1,4 +1,13 @@
 ## ADDED Requirements
+### Requirement: Configurable reconciliation
+The server SHALL use native directory notifications on macOS, Linux and Windows and a startup-configurable fallback interval.
+#### Scenario: Idle library
+- **WHEN** no interval is configured and no event or pending copy exists
+- **THEN** wait ten minutes between passes and report the active interval to settings
+#### Scenario: Settling a new file
+- **WHEN** a filesystem event reports an addition
+- **THEN** schedule a stability check independently of the fallback interval
+
 ### Requirement: Incremental watched files
 The server SHALL use a persistent index for watched media without maintaining a physical directory mirror.
 #### Scenario: Restart
