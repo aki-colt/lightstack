@@ -34,7 +34,7 @@ On Linux and macOS use `./desktop` and `./server` with the same options. The cli
 
 Switch libraries in **设置 → 切换资料库**. Enter the complete HTTPS service URL including its mount, choose **检查连接** and verify the instance before connecting. HTTP is allowed only on loopback. **返回本机库** reopens the initial local profile or the default one for a remote-only launch. Switching keeps any remembered device active. Choose **退出** to revoke it. Web clients stay on their original server.
 
-Desktop verifies the deployment ID and API version without sending cookies before each authenticated request. TLS authenticates the host. A database copy retains the same instance ID for the same library and mount. This preview uses schema 14 and scopes native credentials and device preferences by instance. Sign in once again if upgrading from an earlier desktop preview. Back up the database while the server is stopped before upgrading.
+Desktop verifies the deployment ID and API version without sending cookies before each authenticated request. TLS authenticates the host. A database copy retains the same instance ID for the same library and mount. This preview uses schema 15 and scopes native credentials and device preferences by instance. Sign in once again if upgrading from an earlier desktop preview. Back up the database while the server is stopped before upgrading.
 
 ## Connect a browser or remote desktop
 
@@ -75,6 +75,14 @@ For a path such as `/apps/library/`, start the server with `-base-path /apps/lib
 Click the picture or press Space or K to play or pause. Click the timeline or drag and release to seek. Left and Right move five seconds, J and L move ten, and 0 through 9 jump to 0% through 90%. Home and End go to the start and end. Returning saves the confirmed position.
 
 Double-click the picture or press F for full screen. Escape exits. Use Up and Down for video volume, M for mute, and the speed menu for 0.5× to 2× playback. Browser and system support varies.
+
+## Covers and collection names
+
+The client keeps the last 128 decoded thumbnails in memory. Paging and saving a favorite reuse them. Use **刷新** to reload changed images. Signing out or changing libraries clears the cache.
+
+Collections may share a name, even under the same parent. Pick an existing collection by its path and, when needed, the short identifier next to its name. Choose **新建收藏夹** to create a separate one. Renaming a collection preserves its links and items.
+
+Upgrade the server and Web assets together. Stop the service and save a consistent snapshot of the database (including any SQLite sidecars) with the old release. Schema 15 retains existing folder keys and adds display labels. To roll back, restore the matching release and snapshot together. Later changes will be lost.
 
 ## Filter the library
 
@@ -193,7 +201,7 @@ Choose **添加书签** in the reader or player. The editor captures the current
 
 - Text EPUB uses unencrypted linear UTF-8 XHTML in spine order. Maximum archive and declared expanded size are 64 MiB each, with up to 2,048 entries and 8 MiB of text. Complex styling, embedded audio and fixed layouts are unsupported.
 - CBZ displays JPEG, PNG, still GIF and still WebP pages in natural file order. Earlier mixed uploads keep their original pagination. Scanned mixed comics with newly recognized pages receive new version IDs. Supported archives are ordinary single-volume ZIP files up to 512 MiB with at most 4,096 entries and a 512 KiB central directory. Each page is limited to 8 MiB and 12 megapixels with neither dimension above 8,192 pixels.
-- This build upgrades a portable preview database to schema 14. Take a consistent snapshot first. Creation receipts keep only identifiers after deletion to reject delayed retries.
+- This build upgrades a portable preview database to schema 15. Take a consistent snapshot first. Creation receipts keep only identifiers after deletion to reject delayed retries.
 
 ## Library and storage
 
