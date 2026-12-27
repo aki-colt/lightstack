@@ -11,6 +11,8 @@ import (
 
 // RefreshStats describes the latest completed pass without exposing paths.
 type RefreshStats struct {
+	Recheck                                          time.Duration
+	ReadBytes                                        int64
 	Checked                                          time.Time
 	Indexed, Reused, Pending, Ignored, Links, Errors int
 }
@@ -131,6 +133,9 @@ func (l *Library) RefreshIndexed(ctx context.Context, now time.Time, settle bool
 			return nil
 		}
 		if path == "." {
+			if settle && plan != nil && plan.Watch != nil {
+				plan.Watch(root, ".", origin)
+			}
 			return nil
 		}
 		if Temporary(d.Name()) {
@@ -161,6 +166,9 @@ func (l *Library) RefreshIndexed(ctx context.Context, now time.Time, settle bool
 			return nil
 		}
 		if info.IsDir() {
+			if settle && plan != nil && plan.Watch != nil {
+				plan.Watch(root, name, info)
+			}
 			return nil
 		}
 		ext := strings.ToLower(filepath.Ext(name))
@@ -200,6 +208,10 @@ func (l *Library) RefreshIndexed(ctx context.Context, now time.Time, settle bool
 			}
 		}
 		if !old.indexed && settle && (now.Sub(obs.first) < 3*time.Second || now.Sub(actual.ModTime()) < time.Minute) {
+			delay := max(3*time.Second-now.Sub(obs.first), time.Minute-now.Sub(actual.ModTime()), time.Second)
+			if r.Recheck == 0 || r.Recheck > delay {
+				r.Recheck = delay
+			}
 			next[name] = obs
 			r.Pending++
 			return nil
@@ -217,10 +229,10 @@ func (l *Library) RefreshIndexed(ctx context.Context, now time.Time, settle bool
 					expected = nil
 				}
 				quick := settle
-				if plan != nil && plan.roots[l] != nil && actual.ModTime().UnixNano() <= plan.roots[l].LegacyUntil {
+				if plan != nil && plan.roots[l] != nil && plan.roots[l].LegacyUntil != 0 && actual.ModTime().UnixNano() <= plan.roots[l].LegacyUntil {
 					quick = false
 				}
-				x, e = l.inspectMode(ctx, name, ext, expected, "", quick)
+				x, e = l.inspectMode(ctx, name, ext, expected, "", quick, &r.ReadBytes)
 			}
 			if e != nil {
 				r.Errors++

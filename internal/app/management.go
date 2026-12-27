@@ -82,6 +82,9 @@ func (a *App) RefreshFolders(ctx context.Context, now time.Time) error {
 	return a.refresh(ctx, now, false)
 }
 func (a *App) refresh(ctx context.Context, now time.Time, watchedOnly bool) error {
+	return a.refreshRoots(ctx, now, watchedOnly, nil)
+}
+func (a *App) refreshRoots(ctx context.Context, now time.Time, watchedOnly bool, watch func(*os.Root, string, os.FileInfo)) error {
 	a.publishMu.Lock()
 	if a.scan.scanning {
 		a.publishMu.Unlock()
@@ -108,6 +111,7 @@ func (a *App) refresh(ctx context.Context, now time.Time, watchedOnly bool) erro
 		roots[d.lib] = d.index
 	}
 	plan := media.PlanScan(roots)
+	plan.Watch = watch
 	// Each worker owns a root. Only the coordinator constructs the shared read-only plan.
 	var workers sync.WaitGroup
 	work := make(chan attachedFolder)
@@ -247,30 +251,44 @@ func (a *App) finishRefresh(d attachedFolder, before *media.Library, scanErr err
 
 // WatchFolders never uses an external source or the download queue.
 func (a *App) WatchFolders(ctx context.Context, after func([]wire.ScanRoot) error) error {
-	interval := 30 * time.Second
-	timer := time.NewTicker(interval)
-	defer timer.Stop()
 	for ctx.Err() == nil {
-		e := a.refresh(ctx, time.Now(), true)
-		if e != nil && e != ErrBusy {
-			return e
-		}
-		if e == nil && after != nil {
+		watch := newDirectoryWatch()
+		delay := 30 * time.Second
+		e := a.refreshRoots(ctx, time.Now(), true, watch.add)
+		if e == nil {
 			a.publishMu.RLock()
 			var roots []wire.ScanRoot
 			for _, d := range a.scan.active {
-				roots = append(roots, a.scanRoot(d))
+				if d.stats.Recheck > 0 {
+					delay = min(delay, d.stats.Recheck)
+				}
+				if after != nil {
+					roots = append(roots, a.scanRoot(d))
+				}
 			}
 			a.publishMu.RUnlock()
-			if e := after(roots); e != nil {
-				return e
+			if after != nil {
+				if err := after(roots); err != nil {
+					watch.wait(ctx, 0)
+					return err
+				}
 			}
+		} else {
+			// Transient database failures must not permanently stop the watcher.
+			delay = 5 * time.Second
 		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-timer.C:
-		}
+		watch.wait(ctx, delay)
 	}
 	return ctx.Err()
+}
+func waitScan(ctx context.Context, delay time.Duration) {
+	if delay <= 0 {
+		return
+	}
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+	case <-timer.C:
+	}
 }

@@ -44,6 +44,7 @@ type prior struct {
 	row   *scanRow
 }
 type ScanPlan struct {
+	Watch func(*os.Root, string, os.FileInfo)
 	roots map[*Library]*FileIndex
 	files map[string]prior
 }

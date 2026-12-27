@@ -114,10 +114,10 @@ func (l *Library) isPrivate(info os.FileInfo) bool {
 	return false
 }
 func (l *Library) inspect(ctx context.Context, name, ext string, expected os.FileInfo, receiptID string) (file, error) {
-	return l.inspectMode(ctx, name, ext, expected, receiptID, false)
+	return l.inspectMode(ctx, name, ext, expected, receiptID, false, nil)
 }
 
-func (l *Library) inspectMode(ctx context.Context, name, ext string, expected os.FileInfo, receiptID string, quick bool) (file, error) {
+func (l *Library) inspectMode(ctx context.Context, name, ext string, expected os.FileInfo, receiptID string, quick bool, bytesRead *int64) (file, error) {
 	f, e := l.root.Open(name)
 	if e != nil {
 		return file{}, e
@@ -140,7 +140,10 @@ func (l *Library) inspectMode(ctx context.Context, name, ext string, expected os
 		return file{}, nil
 	}
 	changed := changeTime(f, info)
-	source := checkedReader{ctx, f}
+	var source io.ReaderAt = checkedReader{ctx, f}
+	if bytesRead != nil {
+		source = scanReader{source, bytesRead}
+	}
 	h := sha256.New()
 	strict := expected != nil
 	item := Item{}
