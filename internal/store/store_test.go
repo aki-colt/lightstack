@@ -43,6 +43,22 @@ func TestContract(t *testing.T) {
 			peer := mustStore(t, tc.driver, dsn)
 			ctx := t.Context()
 			user := rand.Text()
+			const family = "{\"demo\":{}}"
+			if err := s.SaveFamilyState(ctx, user, family, ""); err != nil {
+				t.Fatal(err)
+			}
+			payload, revision, err := peer.FamilyState(ctx, user)
+			if err != nil || payload != family || revision == "" {
+				t.Fatal("family not persisted", err)
+			}
+			if err = s.SaveFamilyState(ctx, user, "{}", revision); err != nil {
+				t.Fatal(err)
+			}
+			for _, stale := range []string{"", revision} {
+				if err := peer.SaveFamilyState(ctx, user, family, stale); !errors.Is(err, ErrConflict) {
+					t.Fatal("stale household write", err)
+				}
+			}
 			const item = "册/一"
 			initial, err := s.Read(ctx, user, item)
 			if err != nil || initial != (Progress{}) {

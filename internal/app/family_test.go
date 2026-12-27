@@ -85,3 +85,56 @@ func TestFamilySharing(t *testing.T) {
 		t.Fatal("revocation")
 	}
 }
+
+// Family relationships may change while a second device has an invitation open.
+func TestFamilyInvitationLifecycle(t *testing.T) {
+	d := households{}
+	change := func(actor, op, target, id string) error {
+		return d.change(actor, wire.Command{Op: "family." + op, Target: target, Invitation: id})
+	}
+	must := func(actor, op, target, id string) {
+		t.Helper()
+		if err := change(actor, op, target, id); err != nil {
+			t.Fatal(actor, op, err)
+		}
+	}
+	must("owner", "create", "", "")
+	must("other", "create", "", "")
+	invite := func() string {
+		t.Helper()
+		must("owner", "invite", "reader", "")
+		return d.view("reader").Incoming[0].ID
+	}
+	first := invite()
+	must("owner", "cancel", "", first)
+	if change("reader", "accept", "", first) == nil {
+		t.Fatal("canceled invitation")
+	}
+	second := invite()
+	must("reader", "decline", "", second)
+	if change("reader", "accept", "", second) == nil {
+		t.Fatal("declined invitation")
+	}
+	current := invite()
+	must("other", "invite", "reader", "")
+	if len(d.view("stranger").Incoming) != 0 {
+		t.Fatal("inbox leak")
+	}
+	must("reader", "accept", "", current)
+	if len(d.view("other").Outgoing) > 0 {
+		t.Fatal("left old invitations pending")
+	}
+	if change("reader", "remove", "owner", "") == nil || change("reader", "disband", "", "") == nil {
+		t.Fatal("member took ownership")
+	}
+	must("owner", "remove", "reader", "")
+	if d.owner("reader") != "" {
+		t.Fatal("remove failed")
+	}
+	id := invite()
+	must("reader", "accept", "", id)
+	must("owner", "disband", "", "")
+	if d.owner("reader") != "" || d.owner("owner") != "" || d.owner("other") != "other" {
+		t.Fatal("disband crossed households")
+	}
+}
