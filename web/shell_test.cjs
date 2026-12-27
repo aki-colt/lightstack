@@ -24,7 +24,7 @@ async function boot(options = {}) {
   const env = {
     document: {getElementById, createElement: () => ({ getContext: type => !(options.blocked || []).includes(type) ? {} : null })},
     location: {reload() {reloads++}},
-    window: {},
+    window: {localStorage:{getItem:()=>options.language},lightStackMessages:{"zh-CN":require("../internal/locale/messages/zh-CN.json"),en:require("../internal/locale/messages/en.json")}},
     Go: class {
       async run() {
         for (const id of ["reader-position", "reader-text", "media-time"]) {
@@ -84,4 +84,10 @@ test("a failed runtime exposes recovery and clears reading data", async () => {
       assert.equal(app.get(id).hidden, true)
     }
   }
+})
+
+test("the shell uses the saved language before starting WebAssembly", async () => {
+  const app = await boot({language:"en",failure:true})
+  assert.equal(app.get("retry").textContent,"Reload")
+  assert.match(app.get("message").textContent,/connection/)
 })

@@ -4,7 +4,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
+	"github.com/aki-colt/lightstack/internal/locale"
+
 	"fmt"
 	"io"
 	"mime"
@@ -16,14 +17,14 @@ import (
 	"github.com/aki-colt/lightstack/internal/wire"
 )
 
-var ErrInstance = errors.New("无法核对服务器身份或版本，请检查地址、证书与连接后重新验证")
+var ErrInstance = locale.Error("client.checkTheAddressCertificateAndConnection")
 var instancePattern = regexp.MustCompile("^[A-Z2-7]{26}$")
 
 // Inspect builds a fresh native connection. Never probe through the session jar.
 func Inspect(ctx context.Context, address string) (*Remote, error) {
 	r, err := Connect(address)
 	if err != nil {
-		return nil, errors.New("请输入 HTTPS 地址或本机回环地址，可包含服务子路径")
+		return nil, locale.Error("client.useHttpsOrALoopbackAddress")
 	}
 	p := &pinned{transport: http.DefaultTransport, base: r.Base}
 	p.id, err = p.check(ctx)

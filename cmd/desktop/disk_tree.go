@@ -33,7 +33,7 @@ func (p *diskPanel) target(el ui.Element, dir string, over *ui.Signal[bool]) {
 		if to := d.destination(dir); to != "" {
 			p.move(d.dir, d.entry, to)
 		} else {
-			p.notice.Set("请选择其他目标目录")
+			p.notice.Set(tr("disk.chooseADifferentDestination"))
 		}
 	})
 }
@@ -84,7 +84,7 @@ func (p *diskPanel) branch(current, dir, label string, depth int) {
 			if expanded.Get() {
 				mark = "⌄"
 			}
-			tool(mark, toggle).Label("展开或折叠 "+label).Style(s.FontSize(17), s.Width(26))
+			tool(mark, toggle).Label(tr("disk.expandOrCollapse")+label).Style(s.FontSize(17), s.Width(26))
 		})
 		ui.Row().Style(s.Width(0), s.Grow(1), s.Gap(7), s.PaddingY(8), s.Align(s.Center), s.Hover(s.Background(wash))).Focusable().OnClick(func() { p.open(dir) }).Children(func() {
 			fileGlyph(true)
@@ -106,7 +106,7 @@ func (p *diskPanel) branch(current, dir, label string, depth int) {
 			}
 		}
 		if len(children) == 0 {
-			ui.Text("没有子目录").Style(s.PaddingLeft(34), s.FontSize(12), s.TextColor(quiet))
+			ui.Text(tr("disk.noSubfolders")).Style(s.PaddingLeft(34), s.FontSize(12), s.TextColor(quiet))
 		}
 		collectionPages(len(children), func(i int) {
 			name := children[i]

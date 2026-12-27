@@ -37,21 +37,21 @@ type artworkDownloads map[string]artworkAttempt
 func (m artworkDownloads) prepare(c wire.Command, target, folder string) (wire.Command, error) {
 	folder = strings.TrimSpace(folder)
 	if target == "" {
-		return wire.Command{}, errors.New("请先选择存放位置")
+		return wire.Command{}, errors.New(tr("artwork.selectADestinationFirst"))
 	}
 	if len(folder) > 96 {
-		return wire.Command{}, errors.New("收藏夹名称过长，最多 96 字节")
+		return wire.Command{}, errors.New(tr("artwork.collectionNamesHaveA96Byte"))
 	}
 	rec := m[c.ImageID]
 	if rec.jobID != "" {
-		return wire.Command{}, errors.New("此图已提交，请查看下载任务。")
+		return wire.Command{}, errors.New(tr("artwork.imageSubmittedCheckDownloads"))
 	}
 	if prior := rec.request; prior != nil {
 		if prior.FolderRevision != c.FolderRevision {
-			return wire.Command{}, errors.New("存储位置已变更，请先核对资源库，再刷新并重新选择。")
+			return wire.Command{}, errors.New(tr("artwork.storageChangedCheckTheLibraryRefresh"))
 		}
 		if prior.Destination != target || prior.Folder != folder || prior.CollectionID != c.CollectionID {
-			return wire.Command{}, errors.New("此图有待确认的入库操作，请收起详情后重新打开。")
+			return wire.Command{}, errors.New(tr("artwork.importPendingCloseAndReopenDetails"))
 		}
 		// The same image may also appear on a different search page.
 		// Retrying must reproduce the original selection exactly.
@@ -78,7 +78,7 @@ func (x *screen) artworkActions(c wire.Command, title string, downloads artworkD
 		if x.busy || closed {
 			return
 		}
-		message.Set("正在读取预览图…")
+		message.Set(tr("artwork.loadingPreview"))
 		x.withFeedback(func() (wire.Reply, error) {
 			return x.api.Run(context.Background(), c)
 		}, func(r wire.Reply) {
@@ -87,30 +87,30 @@ func (x *screen) artworkActions(c wire.Command, title string, downloads artworkD
 			}
 			b, err := pageBitmap(r)
 			if err != nil {
-				message.Set("无法显示此图像，请重新搜索。")
+				message.Set(tr("artwork.canTDisplayThisImageSearch"))
 				return
 			}
 			message.Set("")
 			image.Set(b)
 		}, func(error) {
 			if !closed {
-				message.Set("预览失败，请稍后重试或重新搜索。")
+				message.Set(tr("artwork.previewFailedRetryLaterOrSearch"))
 			}
 		})
 	}
 	line(func() {
-		note("公版图像  ·  JPEG")
+		note(tr("artwork.publicDomainJpeg"))
 		ui.Dynamic(func() {
 			if image.Get() != nil {
-				button("收起预览", func() { image.Set(nil) })
+				button(tr("artwork.hidePreview"), func() { image.Set(nil) })
 			} else {
-				button("预览图片", preview)
+				button(tr("artwork.previewImage"), preview)
 			}
 		})
 	})
 	ui.Dynamic(func() {
 		if b := image.Get(); b != nil {
-			ui.Image(b).Fit(ui.Contain).Style(full, s.Height(300)).Label(title + " 预览图")
+			ui.Image(b).Fit(ui.Contain).Style(full, s.Height(300)).Label(title + tr("artwork.preview"))
 		}
 	})
 	ui.Dynamic(func() {
@@ -151,7 +151,7 @@ func (x *screen) artworkImport(c wire.Command, downloads artworkDownloads) {
 			} else if strings.TrimSpace(name) != "" {
 				_, ids, ok := g.resolveUpload([]string{strings.TrimSpace(name)}, nil)
 				if !ok {
-					message.Set("请选择具体的同名收藏夹")
+					message.Set(tr("artwork.selectASpecificCollectionWithThis"))
 					return
 				}
 				if len(ids) == 1 {
@@ -179,11 +179,11 @@ func (x *screen) artworkImport(c wire.Command, downloads artworkDownloads) {
 				state.Set(downloads[c.ImageID])
 				pending.Set(false)
 			} else {
-				x.notice.Set("已提交，请在下载任务中查看进度。")
+				x.notice.Set(tr("artwork.submittedTrackProgressInDownloads"))
 			}
 		}, func(error) {
 			if closed {
-				x.notice.Set("提交未确认，请先检查下载任务。")
+				x.notice.Set(tr("artwork.submissionUnconfirmedCheckDownloadsFirst"))
 				return
 			}
 			state.Set(downloads[c.ImageID])
@@ -192,7 +192,7 @@ func (x *screen) artworkImport(c wire.Command, downloads artworkDownloads) {
 	}
 	ui.Dynamic(func() {
 		if pending.Get() {
-			note("正在提交下载任务…")
+			note(tr("artwork.submittingDownload"))
 			return
 		}
 		if text := message.Get(); text != "" {
@@ -201,8 +201,8 @@ func (x *screen) artworkImport(c wire.Command, downloads artworkDownloads) {
 		rec := state.Get()
 		if rec.jobID != "" {
 			line(func() {
-				note("已提交  ·  " + rec.request.Destination)
-				button("查看下载任务", func() {
+				note(tr("artwork.submitted") + rec.request.Destination)
+				button(tr("artwork.viewDownloads"), func() {
 					if !x.busy && !closed {
 						x.notice.Set("")
 						x.page.Set("downloads")
@@ -212,17 +212,17 @@ func (x *screen) artworkImport(c wire.Command, downloads artworkDownloads) {
 			return
 		}
 		if prior := rec.request; prior != nil {
-			note("提交未确认。请检查下载任务，重试将沿用原请求，保存到 " + prior.Destination + "。")
+			note(tr("artwork.submissionUnconfirmedCheckDownloadsRetryingUses") + prior.Destination + tr("common.period"))
 			if prior.CollectionID != "" {
-				note("收藏夹  ·  " + g.label(prior.CollectionID))
+				note(tr("artwork.collection") + g.label(prior.CollectionID))
 			} else if prior.Folder != "" {
-				note("收藏夹  ·  " + prior.Folder)
+				note(tr("artwork.collection") + prior.Folder)
 			}
-			button("重试提交", submit)
+			button(tr("artwork.retrySubmission"), submit)
 			return
 		}
 		current := target.Get()
-		note("存放位置  ·  " + current)
+		note(tr("artwork.destination") + current)
 		if len(targets) > 1 {
 			line(func() {
 				for _, label := range targets {
@@ -242,17 +242,17 @@ func (x *screen) artworkImport(c wire.Command, downloads artworkDownloads) {
 			if len(g.ids) > 0 {
 				ui.SelectNamed(selected, append([]string{""}, g.ids...), func(id string) string {
 					if id == "" {
-						return "不指定 / 新建"
+						return tr("artwork.noneNew")
 					}
 					return g.label(id)
-				}).Label("已有收藏夹").Style(s.Width(200))
+				}).Label(tr("collections.existingCollections")).Style(s.Width(200))
 			}
 			ui.Dynamic(func() {
 				if selected.Get() == "" {
-					ui.TextInput(folder).Label("入库收藏夹").Placeholder("收藏夹（可选）").Style(s.MinWidth(140), s.Grow(1))
+					ui.TextInput(folder).Label(tr("artwork.importCollection")).Placeholder(tr("artwork.collectionOptional")).Style(s.MinWidth(140), s.Grow(1))
 				}
 			})
-			primary("下载入库", submit)
+			primary(tr("artwork.downloadToLibrary"), submit)
 		})
 	})
 }

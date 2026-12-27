@@ -23,7 +23,7 @@ type downloadPanel struct {
 func (x *screen) downloads() {
 	p := &downloadPanel{screen: x, reply: ui.NewSignal[*wire.Reply](nil), message: ui.NewSignal("")}
 	line(func() {
-		button("返回", func() {
+		button(tr("common.back"), func() {
 			if x.busy {
 				return
 			}
@@ -31,17 +31,17 @@ func (x *screen) downloads() {
 			x.page.Set("loading")
 			x.refresh()
 		})
-		heading("下载任务")
+		heading(tr("nav.downloads"))
 		if x.data.DownloadsEnabled {
 			ui.Box().Style(s.Grow(1))
-			button("刷新任务", p.refreshList)
+			button(tr("downloads.refreshDownloads"), p.refreshList)
 		}
 	})
 	if !x.data.DownloadsEnabled {
-		note("此账号当前无法使用下载任务。")
+		note(tr("downloads.downloadsUnavailableForThisAccount"))
 		return
 	}
-	note("任务记录仅本账号可见，重启服务后清空。移除记录会保留作品文件。")
+	note(tr("downloads.onlyYouSeeThisListRestarting"))
 	ui.Dynamic(func() {
 		if msg := p.message.Get(); msg != "" {
 			note(msg)
@@ -53,7 +53,7 @@ func (x *screen) downloads() {
 			return
 		}
 		if len(r.Downloads) == 0 {
-			note("暂无下载任务。在发现页打开作品详情后可选择下载入库。")
+			note(tr("downloads.noDownloadsOpenAResultIn"))
 		}
 		for _, job := range r.Downloads {
 			p.row(job)
@@ -76,7 +76,7 @@ func (p *downloadPanel) stop() {
 
 func (p *downloadPanel) refreshList() {
 	if !p.busy {
-		p.message.Set("正在读取任务…")
+		p.message.Set(tr("downloads.loadingDownloads"))
 		p.poll()
 	}
 }
@@ -106,7 +106,7 @@ func (p *downloadPanel) poll() {
 					return
 				}
 				p.reply.Set(nil)
-				p.message.Set("无法读取下载任务，请检查权限与连接后刷新。")
+				p.message.Set(tr("downloads.canTLoadDownloadsCheckPermissions"))
 				return
 			}
 			p.message.Set("")
@@ -128,11 +128,11 @@ func (p *downloadPanel) act(op, id string) {
 		return
 	}
 	p.stop()
-	p.message.Set("正在更新任务…")
+	p.message.Set(tr("downloads.updatingDownloads"))
 	p.withFeedback(func() (wire.Reply, error) {
 		return p.api.Run(context.Background(), wire.Command{Op: op, Item: id})
 	}, func(wire.Reply) { p.poll() }, func(error) {
-		p.notice.Set("操作未确认，请核对最新任务状态。")
+		p.notice.Set(tr("downloads.actionUnconfirmedCheckTheLatestStatus"))
 		p.poll()
 	})
 }
@@ -140,24 +140,24 @@ func (p *downloadPanel) act(op, id string) {
 func downloadStatus(status string) string {
 	switch status {
 	case "queued":
-		return "排队中"
+		return tr("downloads.queued")
 	case "running":
-		return "下载中"
+		return tr("downloads.downloading")
 	case "done":
-		return "已入库"
+		return tr("downloads.imported")
 	case "canceled":
-		return "已取消"
+		return tr("downloads.canceled")
 	case "failed":
-		return "下载失败"
+		return tr("downloads.downloadFailed")
 	default:
-		return "状态未知"
+		return tr("downloads.unknownStatus")
 	}
 }
 
 func (p *downloadPanel) row(job wire.Download) {
 	title := job.Title
 	if title == "" {
-		title = "未命名作品"
+		title = tr("downloads.untitled")
 	}
 	ui.Column().Style(full, s.Padding(14), s.Gap(8), s.Background(surface)).Children(func() {
 		name := ui.Text(title).Style(full, s.FontSize(16), s.TextColor(ink), s.MaxLines(2)).TooltipTruncated()
@@ -167,21 +167,21 @@ func (p *downloadPanel) row(job wire.Download) {
 				note(deviceTime(job.Created))
 			}
 		})
-		note("存放位置  ·  " + job.Destination)
+		note(tr("artwork.destination") + job.Destination)
 		if job.Message != "" {
 			note(job.Message)
 		}
 		line(func() {
 			if activeDownload(job.Status) {
-				button("取消下载", func() { p.act("downloads.cancel", job.ID) }).DescribedBy(name)
+				button(tr("downloads.cancelDownload"), func() { p.act("downloads.cancel", job.ID) }).DescribedBy(name)
 				return
 			}
 			retry := job.Status == "failed" || job.Status == "canceled"
 			if retry {
-				button("重试", func() { p.act("downloads.retry", job.ID) }).DescribedBy(name)
+				button(tr("downloads.retry"), func() { p.act("downloads.retry", job.ID) }).DescribedBy(name)
 			}
 			if retry || job.Status == "done" {
-				button("清除记录", func() { p.act("downloads.clear", job.ID) }).DescribedBy(name)
+				button(tr("downloads.clearHistory"), func() { p.act("downloads.clear", job.ID) }).DescribedBy(name)
 			}
 		})
 	})

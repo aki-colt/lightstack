@@ -14,8 +14,8 @@ func (x *screen) familySettings() {
 		return
 	}
 	rule()
-	heading("家庭")
-	note("加入后，家庭成员可共同整理彼此的收藏夹，并查看和跳转到彼此的书签。观看与阅读进度仅自己可见。")
+	heading(tr("family.title"))
+	note(tr("family.info"))
 	pending := ui.NewSignal[*wire.Command](nil)
 	send := func(c wire.Command) {
 		if !x.busy {
@@ -25,12 +25,12 @@ func (x *screen) familySettings() {
 	if f.Owner == "" {
 		for _, inv := range f.Incoming {
 			line(func() {
-				note("来自 " + inv.From + " 的家庭邀请")
-				primary("接受邀请", func() { send(wire.Command{Op: "family.accept", Invitation: inv.ID}) })
-				tool("拒绝", func() { send(wire.Command{Op: "family.decline", Invitation: inv.ID}) })
+				note(tr("family.inviter") + inv.From + tr("family.inviteSuffix"))
+				primary(tr("family.accept"), func() { send(wire.Command{Op: "family.accept", Invitation: inv.ID}) })
+				tool(tr("family.decline"), func() { send(wire.Command{Op: "family.decline", Invitation: inv.ID}) })
 			})
 		}
-		button("创建家庭", func() { send(wire.Command{Op: "family.create"}) })
+		button(tr("family.create"), func() { send(wire.Command{Op: "family.create"}) })
 		return
 	}
 	owner := f.Owner == x.data.Account
@@ -38,49 +38,49 @@ func (x *screen) familySettings() {
 		line(func() {
 			ui.Text(member).Style(s.TextColor(ink), s.MaxLines(1)).TooltipTruncated()
 			if member == f.Owner {
-				note("家庭创建者")
+				note(tr("family.owner"))
 			} else if owner {
-				tool("移出家庭", func() { pending.Set(&wire.Command{Op: "family.remove", Target: member}) })
+				tool(tr("family.remove"), func() { pending.Set(&wire.Command{Op: "family.remove", Target: member}) })
 			}
 		})
 	}
 	if owner {
 		for _, inv := range f.Outgoing {
 			line(func() {
-				note("等待接受 · " + inv.To)
-				tool("撤回邀请", func() { send(wire.Command{Op: "family.cancel", Invitation: inv.ID}) })
+				note(tr("family.pending") + inv.To)
+				tool(tr("family.cancel"), func() { send(wire.Command{Op: "family.cancel", Invitation: inv.ID}) })
 			})
 		}
 		target := ui.NewSignal("")
 		invite := func() {
 			name := strings.TrimSpace(target.Peek())
 			if name == "" || name == x.data.Account {
-				x.notice.Set("请输入另一位成员的服务器账号")
+				x.notice.Set(tr("family.invalid"))
 				return
 			}
 			send(wire.Command{Op: "family.invite", Target: name})
 		}
 		line(func() {
-			ui.TextInput(target).OnSubmit(invite).Label("受邀账号").Placeholder("输入本服务器上的账号").Style(s.Width(204))
-			primary("邀请成员", invite)
+			ui.TextInput(target).OnSubmit(invite).Label(tr("family.target")).Placeholder(tr("family.account")).Style(s.Width(204))
+			primary(tr("family.invite"), invite)
 		})
 	}
 	ui.Dynamic(func() {
 		if c := pending.Get(); c != nil {
-			note("将停止共享，保留各自的收藏夹、进度和书签。")
+			note(tr("family.confirmStop"))
 			line(func() {
 				if c.Target != "" {
 					note(c.Target)
 				}
-				tool("取消", func() { pending.Set(nil) })
-				button("确认", func() { send(*c) })
+				tool(tr("common.cancel"), func() { pending.Set(nil) })
+				button(tr("common.confirm"), func() { send(*c) })
 			})
 			return
 		}
 		if owner {
-			tool("解散家庭", func() { pending.Set(&wire.Command{Op: "family.disband"}) })
+			tool(tr("family.disband"), func() { pending.Set(&wire.Command{Op: "family.disband"}) })
 		} else {
-			tool("退出家庭", func() { pending.Set(&wire.Command{Op: "family.leave"}) })
+			tool(tr("family.leave"), func() { pending.Set(&wire.Command{Op: "family.leave"}) })
 		}
 	})
 }
@@ -91,11 +91,11 @@ func (x *screen) familyShelves() {
 		return
 	}
 	line(func() {
-		note("家庭收藏夹")
+		note(tr("family.shelves"))
 		for _, member := range f.Members {
 			target, label := member, member
 			if member == x.data.Account {
-				target, label = "", "我的收藏夹"
+				target, label = "", tr("family.mine")
 			}
 			if target == x.data.Shelf {
 				ui.Text(label).Style(s.TextColor(ink), s.MaxLines(1)).TooltipTruncated()

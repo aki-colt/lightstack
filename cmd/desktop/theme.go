@@ -52,18 +52,18 @@ func (x *screen) themeSelector() {
 		enabled := ui.NewSignal(d.UsePalette())
 		ui.Dynamic(func() {
 			use := enabled.Get()
-			label := "使用资料库配色"
+			label := tr("theme.useLibraryColors")
 			if use {
-				label = "恢复内置配色"
+				label = tr("theme.restoreDefaultColors")
 			}
 			line(func() {
-				note("资料库配色  " + p.Version)
+				note(tr("theme.libraryColors") + p.Version)
 				button(label, func() {
 					if x.busy {
 						return
 					}
 					if d.SetPalette(!use) != nil {
-						x.notice.Set("无法保存设备配色")
+						x.notice.Set(tr("theme.couldNotSaveDeviceColors"))
 						return
 					}
 					x.applyTheme(selected.Peek())
@@ -75,8 +75,8 @@ func (x *screen) themeSelector() {
 	ui.Dynamic(func() {
 		current := selected.Get()
 		line(func() {
-			note("当前设备的外观")
-			for _, choice := range []struct{ id, title string }{{"system", "跟随系统"}, {"light", "浅色"}, {"dark", "深色"}} {
+			note(tr("theme.appearanceOnThisDevice"))
+			for _, choice := range []struct{ id, title string }{{"system", tr("theme.system")}, {"light", tr("theme.light")}, {"dark", tr("theme.dark")}} {
 				label := choice.title
 				if current == choice.id {
 					label = "✓ " + label
@@ -86,7 +86,7 @@ func (x *screen) themeSelector() {
 						return
 					}
 					if d.SaveAppearance(choice.id) != nil {
-						x.notice.Set("无法保存设备外观，请检查本机存储")
+						x.notice.Set(tr("theme.couldNotSaveAppearanceCheckLocal"))
 						return
 					}
 					x.applyTheme(choice.id)

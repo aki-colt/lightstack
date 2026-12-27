@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/aki-colt/lightstack/internal/locale"
 	"log"
 	"strings"
 	"time"
@@ -22,6 +23,7 @@ type backend interface {
 	Run(context.Context, wire.Command) (wire.Reply, error)
 }
 type screen struct {
+	language        *ui.Signal[string]
 	covers          coverCache
 	cinema          *ui.Signal[bool]
 	collectionTrail []string
@@ -51,6 +53,7 @@ var (
 )
 
 func main() {
+	initLanguage()
 	x := setup()
 	if x.close != nil {
 		defer x.close()
@@ -77,16 +80,18 @@ func line(body func()) {
 var brandMark = ui.MustParseSVG([]byte(web.Logo))
 
 func (x *screen) view() {
+	x.language = ui.NewSignal("")
 	x.cinema = ui.NewSignal(false)
 	x.context = ui.Current()
 	x.applyTheme("system")
 	x.page = ui.NewSignal("loading")
-	x.notice = ui.NewSignal("正在读取资料库…")
+	x.notice = ui.NewSignal(tr("connections.loadingLibrary"))
 	if x.remote != nil {
 		x.watchSessions()
 	}
 	ui.Column().Style(full, s.Height(s.Fill), s.Background(paper)).Children(func() {
 		ui.Dynamic(func() {
+			x.language.Get()
 			if x.cinema.Get() {
 				return
 			}
@@ -99,10 +104,10 @@ func (x *screen) view() {
 						if x.remote != nil {
 							x.accountLabel()
 						} else {
-							note("本机资料库")
+							note(tr("account.localLibrary"))
 						}
 						if (p == "library" || p == "devices") && x.remote != nil {
-							button("退出", x.logout)
+							button(tr("nav.signOut"), x.logout)
 						}
 					}
 				})
@@ -126,6 +131,7 @@ func (x *screen) view() {
 				return 16
 			})).Children(func() {
 				ui.Dynamic(func() {
+					x.language.Get()
 					switch x.page.Get() {
 					case "login":
 						x.login()
@@ -146,7 +152,7 @@ func (x *screen) view() {
 					case "movie":
 						x.player()
 					case "error":
-						button("重新连接", x.start)
+						button(tr("account.reconnect"), x.start)
 						x.connectionButton()
 					}
 				})
@@ -182,7 +188,7 @@ func (x *screen) withFeedback(work func() (wire.Reply, error), done func(wire.Re
 				if errors.Is(e, client.ErrLogin) || errors.Is(e, client.ErrStale) || errors.Is(e, client.ErrLogoutUnconfirmed) {
 					x.signedOut()
 					if errors.Is(e, client.ErrLogoutUnconfirmed) && x.remote.StorageWarning() {
-						x.notice.Set("本机已关闭会话，凭据清除和服务器撤销均未确认。请在其他设备检查并撤销。")
+						x.notice.Set(tr("account.signedOutLocallyCredentialDeletionAnd"))
 						return
 					}
 				} else if failed != nil {
@@ -210,13 +216,13 @@ func (x *screen) send(c wire.Command, done func(wire.Reply)) {
 			return x.api.Run(context.Background(), wire.Command{Op: "library"})
 		}
 		if err != nil && strings.HasPrefix(c.Op, "family.") && !errors.Is(err, client.ErrLogin) && !errors.Is(err, client.ErrStale) {
-			return result, errors.New("家庭操作未完成，请核对账号或刷新后重试")
+			return result, errors.New(tr("family.failed"))
 		}
 		if c.Op == "sources.search" && err != nil && !errors.Is(err, client.ErrLogin) && !errors.Is(err, client.ErrStale) {
-			return wire.Reply{}, errors.New("搜索未完成，请刷新并检查来源设置或连接")
+			return wire.Reply{}, errors.New(tr("account.searchFailedRefreshAndCheckYour"))
 		}
 		if c.Op == "sources.set" && err != nil && !errors.Is(err, client.ErrLogin) && !errors.Is(err, client.ErrStale) {
-			return wire.Reply{}, errors.New("来源设置未确认，请刷新后核对并重试")
+			return wire.Reply{}, errors.New(tr("account.sourceUpdateUnconfirmedRefreshAndCheck"))
 		}
 		return result, err
 	}, done)
@@ -225,20 +231,20 @@ func (x *screen) login() {
 	name, key := ui.NewSignal(""), ui.NewSignal("")
 	remember, deviceName := ui.NewSignal(false), ui.NewSignal("")
 	ui.Column().Style(s.MaxWidth(380), full, s.Gap(16), s.PaddingTop(45)).Children(func() {
-		heading("连接资料库")
+		heading(tr("account.connectToLibrary"))
 		if x.remote != nil {
 			note(strings.TrimSuffix(x.remote.Base, "/api/v1/"))
 		}
-		ui.TextInput(name).Label("账号").Placeholder("账号").Style(full)
-		ui.TextInput(key).Password(true).Label("访问密钥").Placeholder("访问密钥").Style(full)
-		ui.Checkbox(remember, "记住此设备 30 天")
+		ui.TextInput(name).Label(tr("account.account")).Placeholder(tr("account.account")).Style(full)
+		ui.TextInput(key).Password(true).Label(tr("account.accessKey")).Placeholder(tr("account.accessKey")).Style(full)
+		ui.Checkbox(remember, tr("account.rememberThisDeviceFor30Days"))
 		ui.Dynamic(func() {
 			if remember.Get() {
-				ui.TextInput(deviceName).Label("设备名称").Placeholder("设备名称（可选）").Style(full)
+				ui.TextInput(deviceName).Label(tr("account.deviceName")).Placeholder(tr("account.deviceNameOptional")).Style(full)
 				note(deviceHint())
 			}
 		})
-		primary("登录", func() {
+		primary(tr("account.signIn"), func() {
 			if x.busy {
 				return
 			}
@@ -246,15 +252,16 @@ func (x *screen) login() {
 			if v.Remember {
 				v.DeviceName = strings.TrimSpace(deviceName.Peek())
 				if len([]rune(v.DeviceName)) > 64 {
-					x.notice.Set("设备名称最多 64 字")
+					x.notice.Set(tr("account.useUpTo64Characters"))
 					return
 				}
 			}
 			key.Set("")
 			x.async(func() (wire.Reply, error) { return wire.Reply{}, x.remote.Login(context.Background(), v) }, x.signedIn)
 		})
-		button("使用已记住的设备", x.renew)
+		button(tr("account.useRememberedDevice"), x.renew)
 		x.connectionButton()
+		x.languages()
 	})
 }
 func (x *screen) logout() {
@@ -287,7 +294,7 @@ func (x *screen) showLibrary(r wire.Reply) {
 	}
 	x.page.Set("library")
 	if x.remote != nil && x.remote.StorageWarning() {
-		x.notice.Set("系统凭据管理器不可用。本次仅在内存保留登录，重启可能恢复之前的账号，请检查设备列表。")
+		x.notice.Set(tr("account.credentialManagerUnavailableSessionKeptIn"))
 	}
 }
 func (x *screen) update(c wire.Command) { x.send(c, func(wire.Reply) { x.refresh() }) }
@@ -315,7 +322,7 @@ func (x *screen) library() {
 			return
 		}
 		x.tab = t
-		if x.data.Shelf != "" && t != "收藏夹" && t != "资源库" {
+		if x.data.Shelf != "" && t != "nav.collections" && t != "nav.library" {
 			x.send(wire.Command{Op: "library"}, x.showLibrary)
 			return
 		}
@@ -324,32 +331,32 @@ func (x *screen) library() {
 	x.navigation(tab, choose)
 	ui.Dynamic(func() {
 		if x.data.SourceWarning {
-			note("来源设置暂时不可用，外部检索已关闭。请刷新或重新选择来源。")
+			note(tr("library.sourceSettingsUnavailableExternalSearchDisabled"))
 		}
 		if x.data.Unavailable > 0 {
-			note(fmt.Sprintf("有 %d 件已入库作品不可用，请检查存储位置或文件版本。", x.data.Unavailable))
+			note(fmt.Sprintf(tr("library.unavailableWorksDCheckStorageAnd"), x.data.Unavailable))
 		}
 		switch tab.Get() {
 		case discoveryTab:
-			x.discovery(discovery, func() { choose("设置") })
-		case "原始目录":
+			x.discovery(discovery, func() { choose("nav.settings") })
+		case "nav.folders":
 			if len(x.data.DiskRoots) == 0 {
 				x.byDirectory(directory)
 			} else {
 				legacy := ui.NewSignal(false)
 				ui.Dynamic(func() {
 					if legacy.Get() {
-						button("返回磁盘目录", func() { legacy.Set(false) })
+						button(tr("library.backToDiskFolders"), func() { legacy.Set(false) })
 						x.byDirectory(directory)
 					} else {
 						x.diskPanel(nil).render()
-						tool("其他目录与旧版托管作品", func() { legacy.Set(true) })
+						tool(tr("library.otherFoldersAndManagedFiles"), func() { legacy.Set(true) })
 					}
 				})
 			}
-		case "收藏夹":
+		case "nav.collections":
 			x.favorites()
-		case "设置":
+		case "nav.settings":
 			x.preferences()
 		default:
 			x.familyShelves()
@@ -364,15 +371,15 @@ func (x *screen) favorites() {
 func mediaAction(kind string) (string, string) {
 	switch kind {
 	case "image":
-		return "单图", "查看"
+		return tr("library.image"), tr("library.view")
 	case "comic":
-		return "漫画", "阅读"
+		return tr("library.comic"), tr("library.read")
 	case "book":
-		return "文稿", "阅读"
+		return tr("library.text"), tr("library.read")
 	case "audio":
-		return "音频", "播放"
+		return tr("library.audio"), tr("library.play")
 	default:
-		return "视频", "播放"
+		return tr("library.video"), tr("library.play")
 	}
 }
 func (x *screen) row(it wire.Item, edge *wire.Membership) {
@@ -423,25 +430,25 @@ func (x *screen) workRow(it wire.Item, edge *wire.Membership, selected *ui.Signa
 			if it.Kind != "online" {
 				m.Item(op).OnClick(func() { x.open(it) })
 			}
-			m.Item("资料").OnClick(info)
+			m.Item(tr("library.details")).OnClick(info)
 		}
 		if edge == nil {
-			m.Item("收藏").OnClick(func() { mode.Set("add") })
+			m.Item(tr("library.save")).OnClick(func() { mode.Set("add") })
 			return
 		}
 		commands := func(m *ui.Menu, member wire.Membership) {
 			choose := func() { mode.Set(""); edge = &member; action = wire.Command{} }
 			if x.data.Collections != nil && len(x.data.Collections.Folders) > 1 {
-				m.Item("整理作品").OnClick(func() { choose(); mode.Set("organize") })
+				m.Item(tr("library.organize")).OnClick(func() { choose(); mode.Set("organize") })
 			}
 			if x.data.Extension.ID != "" {
-				m.Item(x.data.Extension.Label).OnClick(func() {
+				m.Item(locale.Builtin(x.data.Extension.Label, "collections.removeHere")).OnClick(func() {
 					choose()
 					action = wire.Command{Op: "preview", Edge: edge.ID, Revision: x.data.Extension.Revision}
 					x.send(action, func(r wire.Reply) { action.Preview = r.Preview; action.Op = "unlink"; mode.Set("remove") })
 				})
 			} else if x.data.Collections != nil {
-				m.Item("从这个收藏夹移除").OnClick(func() { choose(); mode.Set("remove") })
+				m.Item(tr("collections.removeHere")).OnClick(func() { choose(); mode.Set("remove") })
 			}
 		}
 		if len(memberships) < 2 {
@@ -449,7 +456,7 @@ func (x *screen) workRow(it wire.Item, edge *wire.Membership, selected *ui.Signa
 			return
 		}
 		for _, member := range memberships {
-			m.Submenu("收藏夹 · "+member.Folder, func(sub *ui.Menu) { commands(sub, member) })
+			m.Submenu(tr("library.collection")+member.Folder, func(sub *ui.Menu) { commands(sub, member) })
 		}
 	}
 	ui.Column().Style(full, s.Padding(gap), s.Gap(8), s.Background(func() s.Color {
@@ -458,7 +465,7 @@ func (x *screen) workRow(it wire.Item, edge *wire.Membership, selected *ui.Signa
 		}
 		return surface
 	})).Children(func() {
-		card := ui.Row().Style(full, s.Wrap(true), s.Align(s.Center), s.Gap(10)).Focusable().Label("作品操作").PopoverMenu(menu)
+		card := ui.Row().Style(full, s.Wrap(true), s.Align(s.Center), s.Gap(10)).Focusable().Label(tr("library.workActions")).PopoverMenu(menu)
 		if edge != nil {
 			card.OnClick(pick)
 			if x.data.Collections != nil {
@@ -482,20 +489,20 @@ func (x *screen) workRow(it wire.Item, edge *wire.Membership, selected *ui.Signa
 		if it.Resume > 0 {
 			switch it.Kind {
 			case "video", "audio":
-				prefix := "上次看到"
+				prefix := tr("library.watchedTo")
 				if it.Kind == "audio" {
-					prefix = "上次听到"
+					prefix = tr("library.listenedTo")
 				}
 				label := prefix + " " + timestamp(it.Resume)
 				if it.Resume < 1000 {
-					label = prefix + "不足 1 秒"
+					label = prefix + tr("library.under1S")
 				}
 				if it.DurationMS > 0 {
 					label += " / " + timestamp(it.DurationMS)
 				}
 				note(label)
 			case "book", "comic":
-				note(fmt.Sprintf("上次读到第 %d 页  ·  共 %d 页", it.Resume+1, it.Pages))
+				note(fmt.Sprintf(tr("library.lastReadPageDOfD"), it.Resume+1, it.Pages))
 			}
 		}
 		ui.Dynamic(func() {
@@ -504,21 +511,21 @@ func (x *screen) workRow(it wire.Item, edge *wire.Membership, selected *ui.Signa
 				x.editPanel(it, func() { mode.Set("") })
 			case "info":
 				if it.Directory != "" {
-					note("目录  /" + it.Directory)
+					note(tr("library.folder") + it.Directory)
 				}
 				if x.data.CanEditMedia && it.Kind != "online" && it.ID != "" {
-					button("编辑资料", func() { mode.Set("edit") })
+					button(tr("metadata.editDetails"), func() { mode.Set("edit") })
 				}
 				if it.Kind == "online" {
 					ui.Text(it.ExternalURL).Style(full, s.TextColor(accent), s.FontSize(14)).Selectable()
 				}
-				for _, pair := range [][2]string{{"作者", it.Author}, {"别名", it.Alias}, {"标签", it.Tags}, {"简介", it.Summary}} {
+				for _, pair := range [][2]string{{tr("metadata.author"), it.Author}, {tr("metadata.alias"), it.Alias}, {tr("metadata.tags"), it.Tags}, {tr("metadata.summary"), it.Summary}} {
 					if pair[1] != "" {
 						note(pair[0] + "  " + pair[1])
 					}
 				}
 			case "add":
-				x.collectionPicker(it.ID, "收藏夹名称", "保存", func(folder, id string, create bool) {
+				x.collectionPicker(it.ID, tr("collections.collectionName"), tr("metadata.save"), func(folder, id string, create bool) {
 					cmd := wire.Command{CollectionID: id, NewCollection: create, Op: "add", Item: it.ID, Folder: folder}
 					if c := x.data.Collections; c != nil {
 						cmd.Revision = c.Revision
@@ -529,43 +536,44 @@ func (x *screen) workRow(it wire.Item, edge *wire.Membership, selected *ui.Signa
 				x.organizeMembership(*edge, func() { mode.Set("") })
 			case "remove":
 				line(func() {
-					note("仅从「" + edge.Folder + "」移除，保留文件和其他收藏。")
-					primary("确认移除", func() {
+					note(tr("metadata.removeFrom") + edge.Folder + tr("metadata.onlyFilesAndOtherCollectionsWill"))
+					primary(tr("metadata.remove"), func() {
 						if action.Op == "unlink" {
 							x.update(action)
 						} else {
 							x.editCollection(wire.CollectionEdit{Action: "unlinkItem", Edge: edge.ID})
 						}
 					})
-					button("取消", func() { mode.Set("") })
+					button(tr("common.cancel"), func() { mode.Set("") })
 				})
 			}
 		})
 	})
 }
 func (x *screen) preferences() {
+	x.languages()
 	x.familySettings()
 	x.connectionButton()
 	if x.data.CanManageFolders {
-		button("扫描与存储", func() {
+		button(tr("scan.scanAndStorage"), func() {
 			if !x.busy {
 				x.notice.Set("")
 				x.page.Set("folders")
 			}
 		})
 	}
-	heading("显示和收藏")
+	heading(tr("settings.displayAndCollections"))
 	x.themeSelector()
 	line(func() {
-		note("当前设备的列表密度")
-		for _, p := range []struct{ id, title string }{{"compact", "紧凑"}, {"comfortable", "宽松"}} {
+		note(tr("settings.listDensityOnThisDevice"))
+		for _, p := range []struct{ id, title string }{{"compact", tr("settings.compact")}, {"comfortable", tr("settings.spacious")}} {
 			label := p.title
 			if x.density == p.id {
 				label = "✓ " + label
 			}
 			button(label, func() {
 				if settings.NewDevice(x.instance, x.data.Account).Save(p.id) != nil {
-					x.notice.Set("设备设置保存失败")
+					x.notice.Set(tr("settings.couldNotSaveDeviceSettings"))
 					return
 				}
 				x.refresh()
@@ -573,9 +581,9 @@ func (x *screen) preferences() {
 		}
 	})
 	line(func() {
-		note("账号收藏排序")
+		note(tr("settings.collectionOrder"))
 		for _, v := range []string{"recent", "title"} {
-			label := map[string]string{"recent": "最近添加", "title": "标题"}[v]
+			label := map[string]string{"recent": tr("settings.recentlyAdded"), "title": tr("settings.title")}[v]
 			if x.data.Sort == v {
 				label = "✓ " + label
 			}
@@ -583,15 +591,15 @@ func (x *screen) preferences() {
 		}
 	})
 	line(func() {
-		label := "开启收藏整理"
+		label := tr("settings.enableCollectionTools")
 		if x.data.Enabled {
-			label = "停用收藏整理"
+			label = tr("settings.disableCollectionTools")
 		}
 		button(label, func() { x.update(wire.Command{Op: "preferences", Enabled: !x.data.Enabled, Sort: x.data.Sort}) })
 		note(x.data.Extension.Version)
 	})
 	if x.remote != nil {
-		button("管理登录设备", func() {
+		button(tr("settings.manageDevices"), func() {
 			if !x.busy {
 				x.page.Set("devices")
 			}

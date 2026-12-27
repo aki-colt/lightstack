@@ -12,28 +12,28 @@ import (
 )
 
 func (x *screen) sourcePreferences() {
-	heading("搜索来源")
-	note("仅对当前账号生效。搜索时，服务器会将关键词发送至所选的公开目录。")
+	heading(tr("discover.searchSources"))
+	note(tr("discover.onlyAffectsThisAccountSearchTerms"))
 	change := func(id string, on bool) {
 		if x.busy {
 			return
 		}
 		cmd := sourceSettings(x.data, id, on)
-		x.notice.Set("正在保存来源设置…")
+		x.notice.Set(tr("discover.savingSourceSettings"))
 		x.update(cmd)
 	}
 	line(func() {
 		for _, p := range x.data.Providers {
-			label := "启用 " + p.Label
+			label := tr("discover.enable") + p.Label
 			if p.Enabled {
-				label = "停用 " + p.Label
+				label = tr("discover.disable") + p.Label
 			}
 			button(label, func() { change(p.ID, !p.Enabled) })
 		}
 		if len(x.data.Providers) > 1 {
 			ui.Box().Style(s.Grow(1))
-			button("全部启用", func() { change("", true) })
-			button("全部停用", func() { change("", false) })
+			button(tr("discover.enableAll"), func() { change("", true) })
+			button(tr("discover.disableAll"), func() { change("", false) })
 		}
 	})
 }
@@ -63,8 +63,8 @@ func (x *screen) discovery(d discoveryControls, settings func()) {
 	heading(discoveryLabel(x.data.DiscoveryTitle))
 	selected, labels := d.selected, d.labels
 	if len(selected) == 0 {
-		note("尚未启用搜索来源。请在设置中选择要检索的公开目录。")
-		button("前往设置", settings)
+		note(tr("discover.noSourcesEnabledChoosePublicCatalogs"))
+		button(tr("discover.goToSettings"), settings)
 		return
 	}
 	query, downloads, output := d.query, d.downloads, d.output
@@ -74,7 +74,7 @@ func (x *screen) discovery(d discoveryControls, settings func()) {
 		if closed || x.busy {
 			return
 		}
-		x.notice.Set("正在搜索…")
+		x.notice.Set(tr("discover.searching"))
 		x.send(cmd, func(r wire.Reply) {
 			if closed {
 				return
@@ -105,9 +105,9 @@ func (x *screen) discovery(d discoveryControls, settings func()) {
 		run(cmd, nil)
 	}
 	if selected["artic"] != nil {
-		note("关键词仅发送给勾选的来源。打开详情可按需预览公版图像。")
+		note(tr("discover.yourQueryGoesOnlyToSelected"))
 	} else {
-		note("关键词仅发送给勾选的来源。当前目录仅提供出版信息。")
+		note(tr("discover.yourQueryGoesOnlyToSelectedLabel"))
 	}
 	line(func() {
 		for _, p := range x.data.Providers {
@@ -117,8 +117,8 @@ func (x *screen) discovery(d discoveryControls, settings func()) {
 		}
 	})
 	line(func() {
-		ui.TextInput(query).Placeholder("作品名、作者或关键词").OnSubmit(search).Label("搜索关键词").Style(s.Grow(1), s.MinWidth(170))
-		primary("搜索", search)
+		ui.TextInput(query).Placeholder(tr("discover.titleAuthorOrKeyword")).OnSubmit(search).Label(tr("discover.keywords")).Style(s.Grow(1), s.MinWidth(170))
+		primary(tr("discover.search"), search)
 	})
 	ui.Dynamic(func() {
 		if output.Get() != nil && x.notice.Get() != "" {
@@ -130,7 +130,7 @@ func (x *screen) discovery(d discoveryControls, settings func()) {
 		if current == nil {
 			return
 		}
-		note("搜索结果  ·  " + current.query)
+		note(tr("discover.results") + current.query)
 		line(func() {
 			for i, row := range current.rows {
 				label := fmt.Sprintf("%s · %d", labels[row.ID], len(row.Hits))
@@ -157,13 +157,13 @@ func (x *screen) discovery(d discoveryControls, settings func()) {
 			}
 		}
 		if !enabled {
-			note("已取消勾选此来源。重新勾选后可继续翻页或重试。")
+			note(tr("discover.reselectThisSourceToChangePages"))
 		}
 		if row.failure != "" {
 			line(func() {
-				note(fmt.Sprintf("第 %d 页%s。", row.retry, sourceFailure(row.failure)))
+				note(fmt.Sprintf(tr("discover.pageDS"), row.retry, sourceFailure(row.failure)))
 				if enabled {
-					button("重试此来源", func() { load(row.retry) })
+					button(tr("discover.retrySource"), func() { load(row.retry) })
 				}
 			})
 		}
@@ -171,16 +171,16 @@ func (x *screen) discovery(d discoveryControls, settings func()) {
 			return
 		}
 		line(func() {
-			note(fmt.Sprintf("第 %d 页", row.Page))
+			note(fmt.Sprintf(tr("bookmarks.pageD"), row.Page))
 			if enabled && row.Page > 1 {
-				button("上一页", func() { load(row.Page - 1) })
+				button(tr("collections.previous"), func() { load(row.Page - 1) })
 			}
 			if enabled && row.More && row.Page < 10 {
-				button("下一页", func() { load(row.Page + 1) })
+				button(tr("collections.next"), func() { load(row.Page + 1) })
 			}
 		})
 		if len(row.Hits) == 0 {
-			note("此来源没有匹配的结果。")
+			note(tr("discover.noResultsFromThisSource"))
 			return
 		}
 		catalogRows(row.Hits, func(i int, hit wire.Hit) {
@@ -199,13 +199,13 @@ func (x *screen) discovery(d discoveryControls, settings func()) {
 func sourceFailure(status string) string {
 	switch status {
 	case "timeout":
-		return "请求超时"
+		return tr("discover.timedOut")
 	case "busy":
-		return "来源繁忙"
+		return tr("discover.sourceBusy")
 	case "invalid":
-		return "数据无效"
+		return tr("discover.invalidData")
 	default:
-		return "暂不可用"
+		return tr("discover.unavailable")
 	}
 }
 
@@ -216,10 +216,10 @@ func (x *screen) discoveryHit(hit wire.Hit, actions func()) {
 			ui.Dynamic(func() {
 				if expanded.Get() {
 					ui.Text(hit.Title).Style(s.Grow(1), s.TextColor(ink), s.FontSize(17)).Selectable()
-					button("收起", func() { expanded.Set(false) })
+					button(tr("discover.collapse"), func() { expanded.Set(false) })
 				} else {
 					ui.Text(hit.Title).Style(s.Grow(1), s.MaxLines(2), s.TextColor(ink), s.FontSize(17))
-					button("详情", func() { expanded.Set(true) })
+					button(tr("common.details"), func() { expanded.Set(true) })
 				}
 			})
 		})
@@ -238,10 +238,10 @@ func (x *screen) discoveryHit(hit wire.Hit, actions func()) {
 				return
 			}
 			if hit.Tags != "" {
-				note("标签  " + hit.Tags)
+				note(tr("discover.tags") + hit.Tags)
 			}
 			if hit.Publisher != "" {
-				note("出版方  " + hit.Publisher)
+				note(tr("discover.publisher") + hit.Publisher)
 			}
 			actions()
 			if cataloglink.Valid(hit.URL) {

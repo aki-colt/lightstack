@@ -59,14 +59,14 @@ func (x *screen) upload() {
 			return
 		}
 		if err != nil {
-			problem.Set("无法读取文件，请重新选择")
+			problem.Set(tr("upload.canTReadFileSelectIt"))
 			return
 		}
 		if len(selected) == 0 {
 			return
 		}
 		if len(selected) > 512 {
-			problem.Set("一次最多选择 512 个文件")
+			problem.Set(tr("upload.selectUpTo512Files"))
 			return
 		}
 		files = selected
@@ -92,7 +92,7 @@ func (x *screen) upload() {
 		name := files[0].name
 		title.Set(strings.TrimSuffix(name, path.Ext(name)))
 		if len(files) > 1 {
-			name = fmt.Sprintf("已选 %d 个文件，首个为 %s", len(files), name)
+			name = fmt.Sprintf(tr("upload.selectedDFilesStartingWithS"), len(files), name)
 		}
 		fileInfo.Set(name)
 		problem.Set("")
@@ -110,26 +110,26 @@ func (x *screen) upload() {
 		}
 		y, ok := parseYear(year.Peek())
 		if !ok {
-			problem.Set("年份应为 1 到 9999 的整数")
+			problem.Set(tr("upload.yearMustBeAnIntegerFrom"))
 			return
 		}
 		if len(files) == 0 {
-			problem.Set("请先选择文件")
+			problem.Set(tr("upload.selectFilesFirst"))
 			return
 		}
 		if target.Peek() == "" {
-			problem.Set("请选择存放目录")
+			problem.Set(tr("upload.chooseADestination"))
 			return
 		}
 		newNames, existing, ok := x.shelfIndex().resolveUpload(folderNames(folders.Peek()), selectedShelves.Peek())
 		if !ok {
-			problem.Set("存在同名收藏夹，请从已有收藏夹中选择，再移除手填的重复名称。")
+			problem.Set(tr("upload.duplicateCollectionNamePickAnExisting"))
 			return
 		}
 		bundle := comic.Peek()
 		m := wire.Upload{Physical: slices.ContainsFunc(x.data.DiskRoots, func(root string) bool { return target.Peek() == root || strings.HasPrefix(target.Peek(), root+"/") }), OutputName: output.Peek(), FolderRevision: x.data.FolderRevision, Operation: operation, Destination: target.Peek(), Count: len(files), Title: title.Peek(), Year: y, Author: author.Peek(), Tags: tags.Peek(), Alias: alias.Peek(), Summary: summary.Peek(), CollectionIDs: existing, Folders: newNames}
 		if files[0].relative != "" && !m.Physical {
-			problem.Set("请选择磁盘目录")
+			problem.Set(tr("upload.chooseADiskFolder"))
 			return
 		}
 		m.Relative = files[0].relative
@@ -150,13 +150,13 @@ func (x *screen) upload() {
 					m.Relative = file.relative
 					r, e = x.uploadFiles(ctx, m, []chosenFile{file})
 					if e != nil {
-						e = fmt.Errorf("已完成 %d 项，%s：%w", i, file.name, e)
+						e = fmt.Errorf(tr("upload.completedDSW"), i, file.name, e)
 						break
 					}
 				}
 			}
 			if ctx.Err() != nil {
-				return wire.Reply{}, errors.New("上传已中断，入库状态请在资料库核对")
+				return wire.Reply{}, errors.New(tr("upload.uploadInterruptedCheckTheLibraryTo"))
 			}
 			return r, e
 		}, func(r wire.Reply) {
@@ -166,12 +166,12 @@ func (x *screen) upload() {
 		}, func(e error) { pending.Set(false); problem.Set(e.Error()) })
 	}
 	line(func() {
-		button("返回", func() {
+		button(tr("common.back"), func() {
 			if !x.busy {
 				x.page.Set("library")
 			}
 		})
-		heading("上传作品")
+		heading(tr("upload.uploadMedia"))
 	})
 	ui.Dynamic(func() {
 		if msg := problem.Get(); msg != "" {
@@ -181,8 +181,8 @@ func (x *screen) upload() {
 	ui.Dynamic(func() {
 		if pending.Get() {
 			line(func() {
-				note("正在上传并校验文件…")
-				button("取消上传", func() {
+				note(tr("upload.uploadingAndVerifyingFiles"))
+				button(tr("upload.cancelUpload"), func() {
 					if cancel != nil {
 						cancel()
 					}
@@ -192,9 +192,9 @@ func (x *screen) upload() {
 		}
 		ui.Column().Style(full, s.Padding(18), s.Gap(12), s.Background(surface)).Children(func() {
 			line(func() {
-				primary("选择文件", choose)
+				primary(tr("upload.chooseFiles"), choose)
 				if canPickDirectory && x.data.CanManageFolders && len(x.data.DiskRoots) > 0 {
-					button("选择文件夹", func() {
+					button(tr("upload.chooseFolder"), func() {
 						if !x.busy {
 							x.chooseFiles(true, selectedFiles)
 						}
@@ -204,14 +204,14 @@ func (x *screen) upload() {
 			})
 			ui.Dynamic(func() {
 				if fileInfo.Get() == "" {
-					note("选择视频、音频、图片、TXT、EPUB 或 CBZ。多张图片可合成漫画。")
+					note(tr("upload.chooseVideoAudioImagesTxtEpub"))
 					if canPickDirectory {
-						note("可拖入媒体文件。选择文件夹时保留子目录，跳过非媒体文件。")
+						note(tr("upload.dropMediaHereFoldersRetainSubfolders"))
 					}
 					return
 				}
 				if images.Get() {
-					ui.Checkbox(comic, "将所选图片按顺序合成一部 CBZ 漫画")
+					ui.Checkbox(comic, tr("upload.combineImagesIntoACbzIn"))
 				}
 				if browsing.Get() {
 					pick := func(dir string) { target.Set(dir); problem.Set(""); browsing.Set(false) }
@@ -225,39 +225,42 @@ func (x *screen) upload() {
 					}
 					return
 				}
-				line(func() { note("存入 /" + target.Get()); button("更换目录", func() { browsing.Set(true) }) })
+				line(func() {
+					note(tr("upload.saveTo") + target.Get())
+					button(tr("scan.changeFolder"), func() { browsing.Set(true) })
+				})
 				if len(files) == 1 || comic.Get() {
 					hint := files[0].name
 					if comic.Get() {
 						hint = strings.TrimSuffix(hint, path.Ext(hint)) + ".cbz"
 					}
 					if slices.ContainsFunc(x.data.DiskRoots, func(root string) bool { return target.Get() == root || strings.HasPrefix(target.Get(), root+"/") }) {
-						ui.TextInput(output).Label("磁盘文件名").Placeholder("保留原名 · " + hint).Style(full)
+						ui.TextInput(output).Label(tr("upload.fileNameOnDisk")).Placeholder(tr("upload.keepOriginal") + hint).Style(full)
 					}
 				} else {
-					note("各文件按原名分别入库，共用下方可选资料。")
+					note(tr("upload.importFilesUnderTheirOriginalNames"))
 				}
 				ui.Dynamic(func() {
 					if !more.Get() {
-						button("作品资料和收藏夹（可选）", func() { more.Set(true) })
+						button(tr("upload.detailsAndCollectionsOptional"), func() { more.Set(true) })
 						return
 					}
 					if len(files) == 1 || comic.Get() {
-						ui.TextInput(title).Label("作品标题").Placeholder("作品标题").Style(full)
+						ui.TextInput(title).Label(tr("upload.title")).Placeholder(tr("upload.title")).Style(full)
 					}
 					x.uploadCollections(selectedShelves)
-					ui.TextInput(folders).Label("收藏夹").Placeholder("收藏夹，多个名称用逗号分隔").Style(full)
+					ui.TextInput(folders).Label(tr("nav.collections")).Placeholder(tr("upload.collectionsSeparatedByCommas")).Style(full)
 					line(func() {
-						ui.TextInput(author).Label("作者").Placeholder("作者").Style(s.Grow(1))
-						ui.TextInput(year).Label("年份").Placeholder("年份").Style(s.Width(112))
+						ui.TextInput(author).Label(tr("metadata.author")).Placeholder(tr("metadata.author")).Style(s.Grow(1))
+						ui.TextInput(year).Label(tr("editor.year")).Placeholder(tr("editor.year")).Style(s.Width(112))
 					})
-					ui.TextInput(alias).Label("别名").Placeholder("别名").Style(full)
-					ui.TextInput(tags).Label("标签").Placeholder("标签").Style(full)
-					ui.TextArea(summary).Label("简介").Placeholder("简介").Style(full, s.Height(66))
+					ui.TextInput(alias).Label(tr("metadata.alias")).Placeholder(tr("metadata.alias")).Style(full)
+					ui.TextInput(tags).Label(tr("metadata.tags")).Placeholder(tr("metadata.tags")).Style(full)
+					ui.TextArea(summary).Label(tr("metadata.summary")).Placeholder(tr("metadata.summary")).Style(full, s.Height(66))
 				})
 				line(func() {
-					primary("上传并入库", submit)
-					note("同名文件不会覆盖。收藏夹会与家庭成员共享。")
+					primary(tr("upload.uploadAndImport"), submit)
+					note(tr("upload.existingFilesAreKeptCollectionsAre"))
 				})
 			})
 		})

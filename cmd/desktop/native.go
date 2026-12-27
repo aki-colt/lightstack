@@ -44,7 +44,7 @@ func (l local) Run(ctx context.Context, c wire.Command) (wire.Reply, error) {
 		return r, client.ErrConflict
 	}
 	if e != nil {
-		return r, errors.New("无法读取或保存，请检查文件是否已变化")
+		return r, errors.New(tr("editor.canTLoadOrSaveCheck"))
 	}
 	return r, nil
 }
@@ -208,3 +208,5 @@ func (s *screen) movie(id string) (*ui.VideoPlayer, func(), error) {
 	}
 	return p, stop, e
 }
+
+func syncDocumentLanguage(string) {}

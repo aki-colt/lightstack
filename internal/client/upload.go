@@ -2,7 +2,7 @@ package client
 
 import (
 	"encoding/json"
-	"errors"
+	"github.com/aki-colt/lightstack/internal/locale"
 
 	"github.com/aki-colt/lightstack/internal/wire"
 )
@@ -17,13 +17,13 @@ func UploadReply(status int, data []byte) (wire.Reply, error) {
 	case 401:
 		return r, ErrLogin
 	case 403:
-		return r, errors.New("当前账号不能上传")
+		return r, locale.Error("client.thisAccountCanTUpload")
 	case 400, 413:
-		return r, errors.New("请检查文件格式、大小、目标目录和作品资料")
+		return r, locale.Error("client.checkFileFormatSizeDestinationAnd")
 	case 409:
-		return r, errors.New("存在同名文件或目录已变更。请改名或更换目录后重试，已有文件不会覆盖。")
+		return r, locale.Error("client.nameConflictOrFolderChangedRename")
 	case 429:
-		return r, errors.New("正在处理其他上传，请稍后重试")
+		return r, locale.Error("client.anotherUploadIsRunningPleaseRetry")
 	}
-	return r, errors.New("入库结果尚未确认，请核对资料库或重试本次上传")
+	return r, locale.Error("client.importUnconfirmedCheckYourLibraryOr")
 }

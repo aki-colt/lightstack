@@ -33,7 +33,7 @@ func (x *screen) byDirectory(at *ui.Signal[string]) {
 	}
 	line(func() {
 		if current != "" {
-			button("上一级", func() {
+			button(tr("disk.up"), func() {
 				parent := path.Dir(current)
 				if parent == "." {
 					parent = ""
@@ -49,7 +49,7 @@ func (x *screen) byDirectory(at *ui.Signal[string]) {
 	}
 	slices.Sort(folders)
 	if len(rows)+len(folders) == 0 {
-		note("此处没有已索引的作品。")
+		note(tr("editor.noIndexedWorksHere"))
 		return
 	}
 	collectionPages(len(rows)+len(folders), func(i int) {
@@ -68,17 +68,17 @@ func (x *screen) editPanel(it wire.Item, cancel func()) {
 		ui.TextInput(v).Label(label).Placeholder(label).Style(full)
 		return v
 	}
-	note("修改资料对库内所有账号可见，原文件不变。")
-	title := val("标题", it.Title)
-	author := val("作者", it.Author)
-	alias := val("别名", it.Alias)
+	note(tr("editor.allAccountsSeeTheseChangesOriginal"))
+	title := val(tr("settings.title"), it.Title)
+	author := val(tr("metadata.author"), it.Author)
+	alias := val(tr("metadata.alias"), it.Alias)
 	y := ""
 	if it.Year != 0 {
 		y = strconv.Itoa(it.Year)
 	}
-	year := val("年份", y)
-	tags := val("标签（用逗号分隔）", it.Tags)
-	summary := val("简介", it.Summary)
+	year := val(tr("editor.year"), y)
+	tags := val(tr("editor.tagsCommaSeparated"), it.Tags)
+	summary := val(tr("metadata.summary"), it.Summary)
 	problem := ui.NewSignal("")
 	ui.Dynamic(func() {
 		if msg := problem.Get(); msg != "" {
@@ -86,14 +86,14 @@ func (x *screen) editPanel(it wire.Item, cancel func()) {
 		}
 	})
 	line(func() {
-		primary("保存资料", func() {
+		primary(tr("editor.saveDetails"), func() {
 			n, ok := parseYear(year.Peek())
 			if !ok || strings.TrimSpace(title.Peek()) == "" {
-				problem.Set("请填写标题，年份可为空或 1 至 9999。")
+				problem.Set(tr("editor.enterATitleLeaveYearBlank"))
 				return
 			}
 			x.update(wire.Command{Op: "metadata.set", Item: it.ID, Revision: it.MetadataRevision, Upload: wire.Upload{Title: title.Peek(), Author: author.Peek(), Alias: alias.Peek(), Year: n, Tags: tags.Peek(), Summary: summary.Peek()}})
 		})
-		button("取消", cancel)
+		button(tr("common.cancel"), cancel)
 	})
 }

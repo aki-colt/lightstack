@@ -13,9 +13,9 @@ func (x *screen) linkButton(address string) {
 	if !cataloglink.Valid(address) {
 		return
 	}
-	button("打开原站详情", func() {
+	button(tr("links.openOriginalPage"), func() {
 		if err := openCatalogLink(address); err != nil {
-			x.notice.Set("未能打开浏览器，请在详情中复制原站地址。")
+			x.notice.Set(tr("links.couldnTOpenTheBrowserCopy"))
 		}
 	})
 }
@@ -31,13 +31,13 @@ func (x *screen) favoriteLink(d *discoveryState, index int, hit wire.Hit) {
 		}
 		name = strings.TrimSpace(name)
 		if (name == "" && id == "") || len(name) > 96 {
-			message.Set("请填写收藏夹名称，最多 96 字节。")
+			message.Set(tr("links.enterACollectionNameUpTo"))
 			return
 		}
 		cmd := d.request(d.rows[d.active].Page)
 		cmd.CollectionID, cmd.NewCollection = id, create
 		cmd.Op, cmd.HitIndex, cmd.Item, cmd.Folder = "sources.favorite", index, hit.URL, name
-		message.Set("正在保存…")
+		message.Set(tr("links.saving"))
 		api := x.api
 		x.withFeedback(func() (wire.Reply, error) {
 			if _, err := api.Run(context.Background(), cmd); err != nil {
@@ -56,25 +56,25 @@ func (x *screen) favoriteLink(d *discoveryState, index int, hit wire.Hit) {
 				if id != "" {
 					name = x.shelfIndex().label(id)
 				}
-				message.Set("已保存到「" + name + "」")
+				message.Set(tr("links.savedTo") + name + tr("common.quote"))
 			}
 		}, func(error) {
 			if !closed {
-				message.Set("未确认保存，请刷新收藏夹核对，或重新搜索后再试。")
+				message.Set(tr("links.saveUnconfirmedRefreshCollectionsOrSearch"))
 			}
 		})
 	}
 	ui.Dynamic(func() {
 		if editing.Get() {
-			x.collectionPicker("", "在线收藏夹名称", "保存收藏", save, func() {
+			x.collectionPicker("", tr("links.onlineCollectionName"), tr("links.saveToCollection"), save, func() {
 				if !x.busy {
 					editing.Set(false)
 					message.Set("")
 				}
 			})
-			note("只保存原站链接与资料，不下载文件。")
+			note(tr("links.savesTheLinkAndDetailsWithout"))
 		} else {
-			button("收藏原站条目", func() { editing.Set(true); message.Set("") })
+			button(tr("links.saveOriginalLink"), func() { editing.Set(true); message.Set("") })
 		}
 	})
 	ui.Dynamic(func() {

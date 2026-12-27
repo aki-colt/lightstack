@@ -37,18 +37,18 @@ func (b *transportBar) videoOptions() {
 	ui.Shortcut(0, ui.KeyDown, func() { adjust(volume.Peek() - .05) })
 	ui.Dynamic(func() {
 		if muted.Get() {
-			b.icon("取消静音", "M", muteIcon, mute)
+			b.icon(tr("player.unmute"), "M", muteIcon, mute)
 		} else {
-			b.icon("静音", "M", soundIcon, mute)
+			b.icon(tr("player.mute"), "M", soundIcon, mute)
 		}
 	})
-	ui.Slider(volume, 0, 1).Style(s.Width(82)).Label("音量").OnChange(func() { adjust(volume.Peek()) }).OnPointer(func(e ui.PointerEvent) {
+	ui.Slider(volume, 0, 1).Style(s.Width(82)).Label(tr("player.volume")).OnChange(func() { adjust(volume.Peek()) }).OnPointer(func(e ui.PointerEvent) {
 		if e.Kind == ui.PointerRelease {
 			b.focus.Focus()
 		}
 	})
 	ui.Dynamic(func() {
-		ui.Button(fmt.Sprintf("%g×", rate.Get())).Style(s.BorderWidth(0), s.Background(s.Transparent), s.TextColor(barText), s.Hover(s.Background(wash)), s.Pressed(s.Background(wash)), s.Padding(8)).Label("倍速").PopoverMenuButton(func(menu *ui.Menu) {
+		ui.Button(fmt.Sprintf("%g×", rate.Get())).Style(s.BorderWidth(0), s.Background(s.Transparent), s.TextColor(barText), s.Hover(s.Background(wash)), s.Pressed(s.Background(wash)), s.Padding(8)).Label(tr("player.speed")).PopoverMenuButton(func(menu *ui.Menu) {
 			for _, v := range []float64{.5, .75, 1, 1.25, 1.5, 1.75, 2} {
 				menu.Item(fmt.Sprintf("%g×", v)).OnClick(func() { m.SetRate(v); rate.Set(v); b.focus.Focus() })
 			}
@@ -76,9 +76,9 @@ func (b *transportBar) screenMode() {
 	watchFullscreen(b.wide)
 	ui.Dynamic(func() {
 		if b.wide.Get() {
-			b.icon("退出全屏", "F / Esc", shrinkIcon, b.fullscreen)
+			b.icon(tr("player.exitFullScreen"), "F / Esc", shrinkIcon, b.fullscreen)
 		} else {
-			b.icon("全屏", "F", expandIcon, b.fullscreen)
+			b.icon(tr("player.fullScreen"), "F", expandIcon, b.fullscreen)
 		}
 	})
 	ui.OnCleanup(func() {

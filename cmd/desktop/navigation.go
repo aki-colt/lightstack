@@ -19,7 +19,7 @@ func rule() {
 func (x *screen) navigation(tab *ui.Signal[string], choose func(string)) {
 	ui.Row().Style(full, s.Align(s.Center), s.Wrap(true), s.Gap(10)).Children(func() {
 		link := func(label, key string) {
-			active := func() bool { return tab.Get() == key || (tab.Get() == "" && key == "资源库") }
+			active := func() bool { return tab.Get() == key || (tab.Get() == "" && key == "nav.library") }
 			ui.Column().Style(s.Gap(4)).Children(func() {
 				tool(label, func() { choose(key) }).Style(s.FontSize(16), s.TextColor(func() s.Color {
 					if active() {
@@ -35,8 +35,8 @@ func (x *screen) navigation(tab *ui.Signal[string], choose func(string)) {
 				}))
 			})
 		}
-		for _, t := range []string{"原始目录", "资源库", "收藏夹"} {
-			link(t, t)
+		for _, t := range []string{"nav.folders", "nav.library", "nav.collections"} {
+			link(tr(t), t)
 		}
 		if hasDiscovery(x.data) {
 			link(discoveryLabel(x.data.DiscoveryTitle), discoveryTab)
@@ -44,27 +44,27 @@ func (x *screen) navigation(tab *ui.Signal[string], choose func(string)) {
 		ui.Box().Style(s.Grow(1))
 		ui.Row().Style(s.Align(s.Center), s.Gap(4)).Children(func() {
 			if x.data.DownloadsEnabled {
-				tool("下载任务", func() {
+				tool(tr("nav.downloads"), func() {
 					if !x.busy {
 						x.notice.Set("")
 						x.page.Set("downloads")
 					}
 				})
 			}
-			tool("刷新", func() {
+			tool(tr("nav.refresh"), func() {
 				if !x.busy {
 					x.covers.reset()
 					x.refresh()
 				}
 			})
-			tool("设置", func() { choose("设置") }).Style(s.TextColor(func() s.Color {
-				if tab.Get() == "设置" {
+			tool(tr("nav.settings"), func() { choose("nav.settings") }).Style(s.TextColor(func() s.Color {
+				if tab.Get() == "nav.settings" {
 					return accent
 				}
 				return quiet
 			}))
 			if len(x.data.Destinations) > 0 {
-				primary("上传", func() {
+				primary(tr("nav.upload"), func() {
 					if !x.busy {
 						x.notice.Set("")
 						if x.data.Shelf != "" {
@@ -80,5 +80,5 @@ func (x *screen) navigation(tab *ui.Signal[string], choose func(string)) {
 }
 
 func moreMenu(menu func(*ui.Menu)) {
-	ui.Button("···").Label("更多").Style(s.Background(s.Transparent), s.TextColor(quiet), s.BorderWidth(0), s.FontSize(17), s.Padding(10), s.Hover(s.Background(wash))).PopoverMenuButton(menu)
+	ui.Button("···").Label(tr("disk.more")).Style(s.Background(s.Transparent), s.TextColor(quiet), s.BorderWidth(0), s.FontSize(17), s.Padding(10), s.Hover(s.Background(wash))).PopoverMenuButton(menu)
 }

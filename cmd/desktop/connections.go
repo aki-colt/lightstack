@@ -44,7 +44,7 @@ func (x *screen) initialConnection() {
 	x.switcher.previous = ""
 	x.page.Set("connections")
 	if x.switcher.address == "" {
-		x.notice.Set("地址不可用，请输入不含账号、密码或查询参数的 HTTPS 地址，或本机回环地址。")
+		x.notice.Set(tr("connections.useHttpsWithoutCredentialsOrQuery"))
 	} else {
 		x.notice.Set("")
 	}
@@ -62,7 +62,7 @@ func (x *screen) connectionButton() {
 	if x.switcher == nil {
 		return
 	}
-	button("切换资料库", func() {
+	button(tr("connections.switchLibrary"), func() {
 		if x.busy {
 			return
 		}
@@ -81,7 +81,7 @@ func (x *screen) selectLibrary(api backend, r *client.Remote, identity string) {
 	x.tab, x.density = "", ""
 	x.applyTheme("system")
 	x.page.Set("loading")
-	x.notice.Set("正在读取资料库…")
+	x.notice.Set(tr("connections.loadingLibrary"))
 	x.start()
 }
 
@@ -96,7 +96,7 @@ func (x *screen) useLocal() {
 		return
 	}
 	var lib *screen
-	x.notice.Set("正在打开本机资料库…")
+	x.notice.Set(tr("connections.openingLocalLibrary"))
 	x.async(func() (wire.Reply, error) {
 		var err error
 		lib, err = openLocal("", "", "", nil, nil, nil)
@@ -106,10 +106,10 @@ func (x *screen) useLocal() {
 
 func (x *screen) connections() {
 	sw := x.switcher
-	heading("切换资料库")
+	heading(tr("connections.switchLibrary"))
 	line(func() {
 		if sw.previous != "" {
-			button("取消", func() {
+			button(tr("common.cancel"), func() {
 				if !x.busy {
 					x.notice.Set("")
 					x.page.Set(sw.previous)
@@ -117,13 +117,13 @@ func (x *screen) connections() {
 			})
 		}
 		if x.remote != nil || x.api == nil {
-			button("返回本机库", x.useLocal)
+			button(tr("connections.backToLocalLibrary"), x.useLocal)
 		}
 	})
-	note("切换不会撤销已记住的设备。要撤销当前登录，请先退出。")
+	note(tr("connections.switchingKeepsRememberedDevicesSignOut"))
 	address := ui.NewSignal(sw.address)
 	candidate := ui.NewSignal[*client.Remote](nil)
-	ui.TextInput(address).Label("服务器地址").Placeholder("https://server.example/lightstack/").Style(full)
+	ui.TextInput(address).Label(tr("connections.serverAddress")).Placeholder("https://server.example/lightstack/").Style(full)
 	var checked string
 	check := func() {
 		if x.busy {
@@ -131,7 +131,7 @@ func (x *screen) connections() {
 		}
 		target := strings.TrimSpace(address.Peek())
 		candidate.Set(nil)
-		x.notice.Set("正在匿名检查服务版本与实例…")
+		x.notice.Set(tr("connections.checkingServerVersionAndIdentity"))
 		var r *client.Remote
 		x.async(func() (wire.Reply, error) {
 			var err error
@@ -139,7 +139,7 @@ func (x *screen) connections() {
 			return wire.Reply{}, err
 		}, func(wire.Reply) { checked = target; candidate.Set(r) })
 	}
-	button("检查连接", check)
+	button(tr("connections.checkConnection"), check)
 	ui.Dynamic(func() {
 		r := candidate.Get()
 		if r == nil || strings.TrimSpace(address.Get()) != checked {
@@ -147,11 +147,11 @@ func (x *screen) connections() {
 		}
 		base := strings.TrimSuffix(r.Base, "api/v1/")
 		note("LightStack  ·  " + base)
-		note("实例编号  " + r.InstanceID())
+		note(tr("connections.instanceId") + r.InstanceID())
 		if x.remote != nil && x.remote.Base == r.Base && x.remote.InstanceID() != r.InstanceID() {
-			note("同一地址的服务器已更换。请核对实例编号，旧设备凭据不会用于此实例。")
+			note(tr("connections.theServerAtThisAddressChanged"))
 		}
-		primary("连接此服务器", func() {
+		primary(tr("connections.connect"), func() {
 			if x.busy || candidate.Peek() != r || strings.TrimSpace(address.Peek()) != checked {
 				return
 			}

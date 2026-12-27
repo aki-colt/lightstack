@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"github.com/aki-colt/lightstack/internal/locale"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -16,10 +17,10 @@ func hasDiscovery(r wire.Reply) bool {
 }
 
 func discoveryLabel(title string) string {
-	title = strings.TrimSpace(title)
+	title = locale.Builtin(strings.TrimSpace(title), "nav.discovery")
 	switch title {
-	case "资源库", "原始目录", "收藏夹", "设置", "上传", "刷新", "退出", "下载任务":
-		return title + "（发现）"
+	case tr("nav.library"), tr("nav.folders"), tr("nav.collections"), tr("nav.settings"), tr("nav.upload"), tr("nav.refresh"), tr("nav.signOut"), tr("nav.downloads"):
+		return title + tr("nav.discover")
 	}
 	return title
 }
@@ -41,7 +42,7 @@ func sourceSettings(r wire.Reply, id string, enabled bool) wire.Command {
 func discoverySearch(providers []wire.Provider, query string, selected map[string]bool) (wire.Command, error) {
 	q := strings.TrimSpace(query)
 	if q == "" || utf8.RuneCountInString(q) > 120 {
-		return wire.Command{}, errors.New("请输入 1 至 120 字的关键词")
+		return wire.Command{}, errors.New(tr("nav.enter1To120Characters"))
 	}
 	c := wire.Command{Op: "sources.search", Query: q, Page: 1}
 	// Send the visible selection explicitly. A newly enabled provider in
@@ -52,7 +53,7 @@ func discoverySearch(providers []wire.Provider, query string, selected map[strin
 		}
 	}
 	if len(c.Sources) == 0 {
-		return wire.Command{}, errors.New("请至少选择一个来源")
+		return wire.Command{}, errors.New(tr("nav.chooseAtLeastOneSource"))
 	}
 	return c, nil
 }

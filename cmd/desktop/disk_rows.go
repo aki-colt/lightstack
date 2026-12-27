@@ -41,11 +41,11 @@ func diskSize(n int64) string {
 
 func diskType(e wire.DiskEntry) string {
 	if e.Directory {
-		return "文件夹"
+		return tr("disk.folder")
 	}
 	ext := strings.TrimPrefix(path.Ext(e.Name), ".")
 	if ext == "" {
-		return "文件"
+		return tr("disk.file")
 	}
 	return strings.ToUpper(ext)
 }
@@ -58,8 +58,8 @@ func cells(kind, size, modified string) {
 
 func columns() {
 	ui.Row().Style(full, s.PaddingX(14), s.PaddingY(10), s.Background(wash), s.Gap(10)).Children(func() {
-		ui.Text("名称").Style(s.Grow(1), s.FontSize(13), s.TextColor(quiet))
-		cells("类型", "大小", "修改时间")
+		ui.Text(tr("disk.name")).Style(s.Grow(1), s.FontSize(13), s.TextColor(quiet))
+		cells(tr("disk.type"), tr("disk.size"), tr("disk.modified"))
 	})
 }
 
@@ -79,7 +79,7 @@ func (p *diskPanel) entry(dir string, e wire.DiskEntry, small bool) {
 	}
 	ui.Dynamic(func() {
 		if p.mode.Get() == "rename/"+e.Name {
-			p.nameForm(e.Name, "确认改名", e.Directory, func(name string) { p.move(dir, e, dir+"/"+name) })
+			p.nameForm(e.Name, tr("disk.rename"), e.Directory, func(name string) { p.move(dir, e, dir+"/"+name) })
 			return
 		}
 		var clicks int
@@ -155,7 +155,7 @@ func (p *diskPanel) entry(dir string, e wire.DiskEntry, small bool) {
 			if p.pick != nil {
 				note("›")
 			} else if small {
-				ui.Button("···").Label("更多").Style(s.Background(s.Transparent), s.BorderWidth(0), s.FontSize(18), s.Padding(10)).PopoverMenuButton(menu)
+				ui.Button("···").Label(tr("disk.more")).Style(s.Background(s.Transparent), s.BorderWidth(0), s.FontSize(18), s.Padding(10)).PopoverMenuButton(menu)
 			} else {
 				cells(kind, size, modified)
 			}

@@ -87,7 +87,7 @@ func (x *screen) workCover(it wire.Item) {
 		return
 	}
 	show := func(b *ui.Bitmap) {
-		ui.Image(b).Fit(ui.Contain).Style(s.Width(54), s.Height(68)).Label(it.Title + " 封面")
+		ui.Image(b).Fit(ui.Contain).Style(s.Width(54), s.Height(68)).Label(it.Title + tr("connections.cover"))
 	}
 	if b := x.covers.get(id); b != nil {
 		show(b)

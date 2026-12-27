@@ -15,7 +15,7 @@ type folderEdit struct {
 // Build a replacement list from the displayed revision. Offline status
 // belongs to the host and is never part of a requested change.
 func (e folderEdit) command(v wire.FolderView) (wire.Command, error) {
-	stale := errors.New("目录设置已变化，请刷新后重试")
+	stale := errors.New(tr("scan.folderSettingsChangedRefreshAndRetryLabel"))
 	if v.Revision == "" && len(v.Roots) > 0 || e.before == "" && e.after == "" {
 		return wire.Command{}, stale
 	}
@@ -32,7 +32,7 @@ func (e folderEdit) command(v wire.FolderView) (wire.Command, error) {
 			continue
 		}
 		if e.after != "" && (root.Path == e.after || strings.HasPrefix(root.Path, e.after+"/") || strings.HasPrefix(e.after, root.Path+"/")) {
-			return wire.Command{}, errors.New("与现有扫描目录重叠，请选择其他位置")
+			return wire.Command{}, errors.New(tr("scan.overlapsAScanFolderChooseA"))
 		}
 		cmd.Roots = append(cmd.Roots, wire.ScanRoot{Path: root.Path, Storage: root.Storage, Primary: root.Primary})
 	}

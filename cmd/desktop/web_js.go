@@ -33,7 +33,7 @@ func (s *screen) watchSessions() {
 				return
 			}
 			s.signedOut()
-			s.notice.Set("其他页面已更改登录状态，请重新连接。")
+			s.notice.Set(tr("client.sessionChangedInAnotherTabReconnect"))
 		})
 		return nil
 	})
@@ -43,4 +43,8 @@ func (s *screen) watchSessions() {
 func (s *screen) movie(id string) (*ui.VideoPlayer, func(), error) {
 	v, e := video.OpenURL(s.remote.Base + "stream/" + id + "?view=" + s.remote.ViewID())
 	return v, func() {}, e
+}
+
+func syncDocumentLanguage(tag string) {
+	js.Global().Get("document").Get("documentElement").Set("lang", tag)
 }

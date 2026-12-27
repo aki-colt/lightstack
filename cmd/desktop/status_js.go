@@ -41,7 +41,7 @@ func readingStatus(item wire.Item, pos *ui.Signal[int64], text *ui.Signal[string
 		return
 	}
 	ui.Effect(func() {
-		status(fmt.Sprintf("%s，第 %d 页，共 %d 页", item.Title, pos.Get()+1, item.Pages))
+		status(fmt.Sprintf(tr("player.sPageDOfD"), item.Title, pos.Get()+1, item.Pages))
 		if item.Kind == "book" {
 			body(text.Get())
 		}
@@ -59,9 +59,9 @@ func playbackStatus(item wire.Item, clock *ui.Signal[int64]) {
 			return
 		}
 		lastSecond = at / 1000
-		label := "播放位置 " + timestamp(at)
+		label := tr("player.playbackPosition") + timestamp(at)
 		if item.DurationMS > 0 {
-			label += "，共 " + timestamp(item.DurationMS)
+			label += tr("player.of") + timestamp(item.DurationMS)
 		}
 		timer(label)
 	})

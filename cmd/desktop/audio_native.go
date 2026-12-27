@@ -68,11 +68,11 @@ func (x *screen) audioPlayer(q *progress) {
 	}()
 	ui.Dynamic(func() {
 		if !loaded.Get() {
-			button("返回", q.discard)
-			note("正在载入音频…")
+			button(tr("common.back"), q.discard)
+			note(tr("common.loadingAudio"))
 		} else if p == nil {
-			button("返回", q.discard)
-			note("音频不可用，请检查连接和解码支持，或使用网页版。")
+			button(tr("common.back"), q.discard)
+			note(tr("common.audioUnavailableCheckYourConnectionAnd"))
 		} else {
 			x.playbackControls(q, nativeAudio{p}, cancel)
 		}

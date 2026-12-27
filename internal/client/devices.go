@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"errors"
+	"github.com/aki-colt/lightstack/internal/locale"
 	"net/http"
 	"strings"
 	"time"
@@ -10,8 +11,8 @@ import (
 	"github.com/aki-colt/lightstack/internal/wire"
 )
 
-var ErrLogoutUnconfirmed = errors.New("已退出本机，服务器撤销未确认。请联网后在其他设备检查并撤销。")
-var ErrWebLogoutUnconfirmed = errors.New("服务器未确认退出，浏览器仍可能保持登录。请联网重试或清除此站点的数据。")
+var ErrLogoutUnconfirmed = locale.Error("client.signedOutLocallyCheckRevocationFrom")
+var ErrWebLogoutUnconfirmed = locale.Error("client.signOutUnconfirmedReconnectOrClear")
 
 // Only the opaque refresh value may cross this interface. The browser has
 // no credential store here: the user agent exclusively owns HttpOnly cookies.
@@ -62,7 +63,7 @@ func (r *Remote) Devices(ctx context.Context) (wire.Reply, error) {
 
 func (r *Remote) Revoke(ctx context.Context, id string) (wire.Reply, error) {
 	if id == "" {
-		return wire.Reply{}, errors.New("请选择设备")
+		return wire.Reply{}, locale.Error("client.chooseADevice")
 	}
 	return r.transition(ctx, "devices/revoke", wire.RevokeDevice{ID: id})
 }

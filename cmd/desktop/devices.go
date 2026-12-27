@@ -13,11 +13,11 @@ import (
 func deviceHint() string {
 	switch runtime.GOOS {
 	case "js":
-		return "仅在私人浏览器中使用。退出后会撤销此设备。"
+		return tr("devices.useOnlyInAPrivateBrowser")
 	case "windows":
-		return "续期凭据保存在 Windows 凭据管理器中。退出后会撤销此设备。"
+		return tr("devices.storedInWindowsCredentialManagerSigning")
 	default:
-		return "此系统仅在程序运行期间保留登录，关闭后需要重新登录。"
+		return tr("devices.thisSystemKeepsTheSessionIn")
 	}
 }
 
@@ -69,65 +69,65 @@ func (x *screen) devices() {
 		x.async(func() (wire.Reply, error) { return x.remote.Devices(context.Background()) }, show)
 	}
 	line(func() {
-		button("返回", func() {
+		button(tr("common.back"), func() {
 			if !x.busy {
 				x.page.Set("library")
 			}
 		})
-		heading("登录设备")
+		heading(tr("devices.signedInDevices"))
 		ui.Box().Style(s.Grow(1))
-		button("刷新列表", list)
+		button(tr("devices.refreshList"), list)
 	})
 	ui.Dynamic(func() {
 		reply := result.Get()
 		if reply == nil {
-			note("正在读取设备列表…")
+			note(tr("devices.loadingDevices"))
 			return
 		}
 		if reply.DeviceID != "" {
 			line(func() {
-				button("续期登录", x.renew)
-				note("仅更新当前登录，不延长 30 天期限。")
+				button(tr("devices.renewSession"), x.renew)
+				note(tr("devices.renewsThisSessionWithoutExtendingThe"))
 			})
 		}
 		if len(reply.Devices) == 0 {
-			note("没有已记住的设备。登录时可选择记住此设备 30 天。")
+			note(tr("devices.noRememberedDevicesSelectRememberThis"))
 		}
 		for _, d := range reply.Devices {
 			title := d.Name
 			if title == "" {
-				title = "未命名设备"
+				title = tr("devices.unnamedDevice")
 			}
 			if d.Current {
-				title += "  ·  当前设备"
+				title += tr("devices.thisDevice")
 			}
 			ui.Column().Style(full, s.Padding(14), s.Gap(8), s.Background(surface)).Children(func() {
 				line(func() {
 					ui.Text(title).Style(s.Grow(1), s.FontSize(16), s.TextColor(ink))
-					button("撤销", func() {
+					button(tr("devices.revoke"), func() {
 						if !x.busy {
 							pending.Set(d.ID)
 						}
 					})
 				})
-				note("上次使用 " + deviceTime(d.LastUsedAt) + "   到期 " + deviceTime(d.ExpiresAt))
+				note(tr("devices.lastUsed") + deviceTime(d.LastUsedAt) + tr("devices.expires") + deviceTime(d.ExpiresAt))
 				ui.Dynamic(func() {
 					if pending.Get() != d.ID {
 						return
 					}
 					line(func() {
-						note("撤销后，此设备需要重新登录。")
-						button("取消", func() {
+						note(tr("devices.revokingThisDeviceWillRequireA"))
+						button(tr("common.cancel"), func() {
 							if !x.busy {
 								pending.Set("")
 							}
 						})
-						primary("确认撤销", func() {
+						primary(tr("devices.confirmRevocation"), func() {
 							x.async(func() (wire.Reply, error) { return x.remote.Revoke(context.Background(), d.ID) }, func(r wire.Reply) {
 								if d.Current || x.remote.ViewID() == "" {
 									x.broadcast()
 									x.signedOut()
-									x.notice.Set("此设备已撤销")
+									x.notice.Set(tr("devices.deviceRevoked"))
 									return
 								}
 								show(r)

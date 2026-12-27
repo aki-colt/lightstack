@@ -17,6 +17,7 @@ import (
 
 	"github.com/aki-colt/lightstack/internal/accounts"
 	"github.com/aki-colt/lightstack/internal/app"
+	"github.com/aki-colt/lightstack/internal/locale"
 	"github.com/aki-colt/lightstack/internal/mount"
 	"github.com/aki-colt/lightstack/internal/store"
 	"github.com/aki-colt/lightstack/internal/wire"
@@ -81,6 +82,15 @@ func MountAccounts(raw string, a *app.App, web string, entries map[string]accoun
 		}
 	}
 	mux := http.NewServeMux()
+	labels, err := json.Marshal(locale.Shell())
+	if err != nil {
+		return nil, err
+	}
+	mux.HandleFunc("GET /messages.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Write([]byte("window.lightStackMessages="))
+		w.Write(labels)
+	})
 	for _, name := range []string{"index.html", "lightstack.svg", "app.wasm", "wasm_exec.js", "THIRD-PARTY.txt"} {
 		path := "/" + name
 		if name == "index.html" {

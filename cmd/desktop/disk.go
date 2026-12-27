@@ -27,13 +27,13 @@ func (x *screen) diskPanel(pick func(string)) *diskPanel {
 }
 func (p *diskPanel) request(c wire.Command, done func(wire.Reply)) {
 	c.Revision = p.data.FolderRevision
-	p.notice.Set("正在读取目录…")
+	p.notice.Set(tr("disk.loadingFolder"))
 	p.withFeedback(func() (wire.Reply, error) { return p.api.Run(context.Background(), c) }, func(r wire.Reply) {
 		p.notice.Set("")
 		p.mode.Set("")
 		done(r)
 	}, func(e error) {
-		p.notice.Set("操作未完成，请检查权限、同名文件或刷新目录。" + e.Error())
+		p.notice.Set(tr("disk.checkPermissionsAndNameConflictsOr") + e.Error())
 	})
 }
 func diskParent(roots []string, dir string) string {
@@ -83,10 +83,10 @@ func (p *diskPanel) navigate(dir string, back bool) {
 func (p *diskPanel) pathBar(dir string) {
 	ui.Row().Style(full, s.Align(s.Center), s.Wrap(true), s.Padding(6), s.Gap(3)).Children(func() {
 		if len(p.history) > 0 {
-			tool("←", func() { p.navigate(p.history[len(p.history)-1], true) }).Label("返回").Style(s.FontSize(19))
+			tool("←", func() { p.navigate(p.history[len(p.history)-1], true) }).Label(tr("common.back")).Style(s.FontSize(19))
 		}
 		if dir != "" {
-			tool("↑", func() { p.open(diskParent(p.data.DiskRoots, dir)) }).Label("上一级").Style(s.FontSize(19))
+			tool("↑", func() { p.open(diskParent(p.data.DiskRoots, dir)) }).Label(tr("disk.up")).Style(s.FontSize(19))
 		}
 		var trail []string
 		for d := dir; d != ""; d = diskParent(p.data.DiskRoots, d) {
@@ -94,10 +94,10 @@ func (p *diskPanel) pathBar(dir string) {
 		}
 		slices.Reverse(trail)
 		if dir == "" {
-			note("存储位置")
+			note(tr("disk.storage"))
 			return
 		}
-		tool("存储位置", func() { p.open("") }).Style(s.TextColor(quiet))
+		tool(tr("disk.storage"), func() { p.open("") }).Style(s.TextColor(quiet))
 		for _, target := range trail {
 			note("›")
 			label := path.Base(target)
@@ -115,7 +115,7 @@ func (p *diskPanel) pathBar(dir string) {
 
 func (p *diskPanel) render() {
 	if p.pick != nil {
-		note("选择存放位置")
+		note(tr("disk.chooseDestination"))
 	}
 	panel := ui.Column().Style(full, s.Background(surface))
 	size := panel.Size()
@@ -155,9 +155,9 @@ func (p *diskPanel) render() {
 					}
 					if len(items) == 0 {
 						if p.pick != nil {
-							note("没有子目录，可直接选择当前位置。")
+							note(tr("disk.noSubfoldersYouCanSelectThis"))
 						} else {
-							note("目录为空")
+							note(tr("disk.emptyFolder"))
 						}
 					}
 					collectionPages(len(items), func(i int) { p.entry(v.Path, items[i], small) })
@@ -165,12 +165,12 @@ func (p *diskPanel) render() {
 						ui.Box().Style(full, s.Height(52)).OnClick(p.clear)
 						rule()
 						ui.Row().Style(full, s.Padding(12), s.Gap(14)).OnClick(p.clear).Children(func() {
-							note(fmt.Sprintf("%d 个项目", len(items)))
+							note(fmt.Sprintf(tr("disk.itemsD"), len(items)))
 							if !small {
 								if p.data.CanManageFolders {
-									note("双击打开   ·   拖到文件夹移动   ·   右键更多操作")
+									note(tr("disk.doubleClickToOpenDragTo"))
 								} else {
-									note("双击打开   ·   右键更多操作")
+									note(tr("disk.doubleClickToOpenRightClick"))
 								}
 							}
 						})

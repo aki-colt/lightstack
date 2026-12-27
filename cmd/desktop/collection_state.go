@@ -107,7 +107,7 @@ func (x *screen) collectionIDs(excludeItem string) []string {
 func collectionNameError(value string) string {
 	name := strings.TrimSpace(value)
 	if name == "" || len(name) > 96 {
-		return "请输入收藏夹名称，最多 96 字节。"
+		return tr("collections.enterACollectionNameUpTo")
 	}
 	return ""
 }

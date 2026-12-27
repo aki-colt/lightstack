@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"github.com/aki-colt/lightstack/internal/locale"
 	"strings"
 
 	"github.com/aki-colt/lightstack/internal/wire"
@@ -11,9 +12,9 @@ import (
 )
 
 func (x *screen) collectionBrowser() {
-	title := "收藏夹"
+	title := tr("nav.collections")
 	if x.data.Extension.ID != "" {
-		title = x.data.Extension.Title
+		title = locale.Builtin(x.data.Extension.Title, "collections.tools")
 	}
 	snapshot := x.data.Collections
 	if snapshot == nil {
@@ -47,18 +48,18 @@ func (x *screen) collectionBrowser() {
 		options := g.linkOptions(parent)
 		line(func() {
 			heading(title)
-			ui.TextInput(query).Placeholder("搜索收藏夹、作品或标签").Label("搜索收藏").Style(s.Width(210))
+			ui.TextInput(query).Placeholder(tr("collections.searchCollectionsTitlesOrTags")).Label(tr("collections.searchCollections")).Style(s.Width(210))
 			ui.Box().Style(s.Grow(1))
 			if len(options) > 0 {
-				tool("关联已有", func() { mode.Set("link") })
+				tool(tr("collections.linkExisting"), func() { mode.Set("link") })
 			}
-			tool("新建收藏夹", func() { mode.Set("create") })
+			tool(tr("collections.newCollectionLabel"), func() { mode.Set("create") })
 		})
 		if parent != "" {
 			g.collectionPath(trail, open)
 		}
 		if parent != "" && len(g.children[parent]) > 0 {
-			note(fmt.Sprintf("共 %d 部作品（含子夹）", g.folders[parent].Count))
+			note(fmt.Sprintf(tr("collections.worksIncludingSubcollectionsD"), g.folders[parent].Count))
 		}
 		ui.Dynamic(func() {
 			cancel := func() { mode.Set("") }
@@ -68,8 +69,8 @@ func (x *screen) collectionBrowser() {
 					x.editCollection(wire.CollectionEdit{Action: "create", Name: name, Parent: parent})
 				})
 			case "link":
-				note("添加一个指向已有收藏夹的入口。各入口共享其中的作品。")
-				g.collectionDestination(options, "确认关联", cancel, func(name string) {
+				note(tr("collections.addAShortcutToAnExisting"))
+				g.collectionDestination(options, tr("collections.confirmLink"), cancel, func(name string) {
 					x.editCollection(wire.CollectionEdit{Action: "link", ID: name, Parent: parent})
 				})
 			}
@@ -116,7 +117,7 @@ func (g collectionIndex) collectionPath(trail []string, open func([]string)) {
 		link := func(label string, path []string) {
 			tool(label, func() { open(path) }).Style(s.TextColor(accent), s.MaxWidth(230), s.MaxLines(1)).TooltipTruncated()
 		}
-		link("全部收藏", nil)
+		link(tr("collections.allCollections"), nil)
 		for i, id := range trail {
 			ui.Row().Style(s.Align(s.Center), s.Gap(3)).Children(func() {
 				note("›")
@@ -158,23 +159,23 @@ func (x *screen) collectionItems(g collectionIndex, parent, query string) {
 	}
 	if len(entries) == 0 {
 		if query != "" {
-			note("没有匹配的收藏作品。")
+			note(tr("collections.noMatchingFavorites"))
 		} else if parent == "" || g.folders[parent].Count == 0 {
-			note("在资源库的作品菜单中选择「收藏」即可添加。")
+			note(tr("collections.useSaveInTheLibraryMenu"))
 		}
 		return
 	}
-	label := "全部收藏"
+	label := tr("collections.allCollections")
 	if parent != "" {
-		label = "本层作品"
+		label = tr("collections.savedHere")
 	}
-	note(fmt.Sprintf("%s  ·  %d 项", label, len(entries)))
+	note(fmt.Sprintf(tr("collections.sItemsD"), label, len(entries)))
 	selected := ui.NewSignal("")
 	collectionPages(len(entries), func(i int) {
 		edge := entries[i]
 		it, ok := byID[edge.Item]
 		if !ok {
-			it.Title = "当前版本不可用"
+			it.Title = tr("collections.versionUnavailable")
 		}
 		x.workRow(it, &edge, selected, groups[edge.Item]...)
 	})
@@ -187,12 +188,12 @@ func collectionPages(count int, row func(int)) {
 		pages := (count + libraryPageSize - 1) / libraryPageSize
 		if pages > 1 {
 			line(func() {
-				note(fmt.Sprintf("第 %d / %d 页", p+1, pages))
+				note(fmt.Sprintf(tr("collections.pageDOfD"), p+1, pages))
 				if p > 0 {
-					button("上一页", func() { page.Set(p - 1) })
+					button(tr("collections.previous"), func() { page.Set(p - 1) })
 				}
 				if p+1 < pages {
-					button("下一页", func() { page.Set(p + 1) })
+					button(tr("collections.next"), func() { page.Set(p + 1) })
 				}
 			})
 		}
@@ -216,16 +217,16 @@ func (x *screen) collectionFolder(g collectionIndex, f wire.CollectionFolder, pa
 	children := len(g.children[f.ID])
 	menu := func(m *ui.Menu) {
 		selected.Set(f.ID)
-		m.Item("打开").OnClick(enter)
-		m.Item("重命名").OnClick(func() { mode.Set("rename") })
+		m.Item(tr("collections.open")).OnClick(enter)
+		m.Item(tr("collections.rename")).OnClick(func() { mode.Set("rename") })
 		if len(g.moveOptions(f.ID)) > 0 {
-			m.Item("移动到").OnClick(func() { mode.Set("move") })
+			m.Item(tr("collections.moveTo")).OnClick(func() { mode.Set("move") })
 		}
 		if len(f.Parents) > 1 || parent != "" {
-			m.Item("移除入口").OnClick(func() { mode.Set("unlink") })
+			m.Item(tr("collections.removeShortcut")).OnClick(func() { mode.Set("unlink") })
 		}
 		if f.Count == 0 && children == 0 {
-			m.Item("删除空夹").OnClick(func() { mode.Set("delete") })
+			m.Item(tr("collections.deleteEmptyCollection")).OnClick(func() { mode.Set("delete") })
 		}
 	}
 	over := ui.NewSignal(false)
@@ -243,7 +244,7 @@ func (x *screen) collectionFolder(g collectionIndex, f wire.CollectionFolder, pa
 		card.OnDrop(func(edge wire.Membership, _ ui.Point) {
 			edit := favoriteDrop(edge, f.ID, x.collectionIDs(edge.Item))
 			if edit.Action == "" {
-				x.notice.Set("该作品已在这个收藏夹中。")
+				x.notice.Set(tr("collections.alreadyInThisCollection"))
 				return
 			}
 			x.editCollection(edit)
@@ -258,12 +259,12 @@ func (x *screen) collectionFolder(g collectionIndex, f wire.CollectionFolder, pa
 			}
 			ui.Column().Style(s.Width(0), s.Grow(1), s.Gap(5)).Children(func() {
 				ui.Text(g.cardName(f.ID)).Style(full, s.FontSize(17), s.TextColor(ink), s.MaxLines(1)).TooltipTruncated()
-				summary := fmt.Sprintf("%d 部作品", f.Count)
+				summary := fmt.Sprintf(tr("collections.worksD"), f.Count)
 				if children > 0 {
-					summary = fmt.Sprintf("共 %d 部作品  ·  %d 个子夹", f.Count, children)
+					summary = fmt.Sprintf(tr("collections.worksDSubcollectionsD"), f.Count, children)
 				}
 				if len(f.Parents) > 1 {
-					summary += fmt.Sprintf("  ·  %d 个入口", len(f.Parents))
+					summary += fmt.Sprintf(tr("collections.linksD"), len(f.Parents))
 				}
 				note(summary)
 			})
@@ -274,17 +275,23 @@ func (x *screen) collectionFolder(g collectionIndex, f wire.CollectionFolder, pa
 			case "rename":
 				collectionNameForm(f.Name, closeMenu, func(name string) { edit("rename", name) })
 			case "move":
-				g.collectionDestination(g.moveOptions(f.ID), "确认移动", closeMenu, func(to string) { edit("move", to) })
+				g.collectionDestination(g.moveOptions(f.ID), tr("collections.confirmMove"), closeMenu, func(to string) { edit("move", to) })
 			case "delete":
-				note("删除空收藏夹「" + g.label(f.ID) + "」及其所有入口？磁盘文件不受影响。")
-				line(func() { button("取消", closeMenu); primary("确认删除", func() { edit("delete", "") }) })
+				note(tr("collections.deleteEmptyCollectionLabel") + g.label(f.ID) + tr("collections.andAllItsShortcutsFilesWill"))
+				line(func() {
+					button(tr("common.cancel"), closeMenu)
+					primary(tr("bookmarks.confirmDeletion"), func() { edit("delete", "") })
+				})
 			case "unlink":
 				if len(f.Parents) > 1 {
-					note("仅移除当前位置的入口，保留其余入口和内容。")
+					note(tr("collections.removeThisShortcutOnlyOtherShortcuts"))
 				} else {
-					note("这是唯一入口。移除后，收藏夹将回到根目录。")
+					note(tr("collections.removingTheLastShortcutMovesThis"))
 				}
-				line(func() { button("取消", closeMenu); primary("确认移除入口", func() { edit("unlink", "") }) })
+				line(func() {
+					button(tr("common.cancel"), closeMenu)
+					primary(tr("collections.removeShortcutLabel"), func() { edit("unlink", "") })
+				})
 			}
 		})
 	})
@@ -293,9 +300,9 @@ func (x *screen) collectionFolder(g collectionIndex, f wire.CollectionFolder, pa
 func collectionNameForm(current string, cancel func(), save func(string)) {
 	value := ui.NewSignal(current)
 	message := ui.NewSignal("")
-	label := "确认新建"
+	label := tr("collections.create")
 	if current != "" {
-		label = "保存名称"
+		label = tr("collections.saveName")
 	}
 	submit := func() {
 		name := strings.TrimSpace(value.Peek())
@@ -310,9 +317,9 @@ func collectionNameForm(current string, cancel func(), save func(string)) {
 		save(name)
 	}
 	line(func() {
-		ui.TextInput(value).OnSubmit(submit).Label("收藏夹名称").Placeholder("收藏夹名称").Style(s.Grow(1), s.MinWidth(150))
+		ui.TextInput(value).OnSubmit(submit).Label(tr("collections.collectionName")).Placeholder(tr("collections.collectionName")).Style(s.Grow(1), s.MinWidth(150))
 		primary(label, submit)
-		button("取消", cancel)
+		button(tr("common.cancel"), cancel)
 	})
 	ui.Dynamic(func() {
 		if msg := message.Get(); msg != "" {
@@ -327,15 +334,15 @@ func (g collectionIndex) collectionDestination(choices []string, label string, c
 			selected := ui.NewSignal(choices[0])
 			ui.SelectNamed(selected, choices, func(name string) string {
 				if name == "" {
-					return "收藏根目录"
+					return tr("collections.collectionsRoot")
 				}
 				return g.label(name)
-			}).Label("目标收藏夹").Style(s.Grow(1), s.MinWidth(150))
+			}).Label(tr("collections.destinationCollection")).Style(s.Grow(1), s.MinWidth(150))
 			primary(label, func() { save(selected.Peek()) })
 		} else {
-			note("暂无其他可用收藏夹，请先新建。")
+			note(tr("collections.createACollectionFirst"))
 		}
-		button("取消", cancel)
+		button(tr("common.cancel"), cancel)
 	})
 }
 
@@ -349,6 +356,6 @@ func (x *screen) editCollection(edit wire.CollectionEdit) {
 	x.withFeedback(func() (wire.Reply, error) {
 		return api.Run(context.Background(), cmd)
 	}, func(wire.Reply) { x.refresh() }, func(error) {
-		x.notice.Set("本次收藏夹修改未确认，请刷新后检查名称、目标和当前内容。")
+		x.notice.Set(tr("collections.changeUnconfirmedRefreshAndCheckThe"))
 	})
 }

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/aki-colt/lightstack/internal/locale"
 	"io"
 	"net"
 	"net/http"
@@ -23,15 +24,15 @@ import (
 	"github.com/aki-colt/lightstack/internal/wire"
 )
 
-var ErrLogin = errors.New("请登录资料库")
-var ErrStale = errors.New("登录状态已变化，请重新连接")
-var ErrConflict = errors.New("位置或收藏已在别处更新，请返回后重新打开")
+var ErrLogin = locale.Error("client.signInToYourLibrary")
+var ErrStale = locale.Error("client.sessionChangedReconnect")
+var ErrConflict = locale.Error("client.progressOrCollectionsChangedElsewhereReopen")
 
 func BookmarkError(conflict bool) error {
 	if conflict {
-		return errors.New("书签或文件已变化，请重新打开书签列表")
+		return locale.Error("client.bookmarkOrFileChangedReopenBookmarks")
 	}
-	return errors.New("书签操作未确认，请核对列表和输入，最多 200 条")
+	return locale.Error("client.bookmarkUpdateUnconfirmedCheckYourInput")
 }
 
 type identity struct{ view, account, device string }
@@ -131,7 +132,7 @@ func (r *Remote) post(ctx context.Context, path string, v any, current *identity
 		return out, ErrInstance
 	}
 	if err != nil {
-		return out, errors.New("连接中断，请检查服务器")
+		return out, locale.Error("client.connectionInterruptedCheckTheServer")
 	}
 	defer resp.Body.Close()
 	if current != r.session.Load() {
@@ -147,10 +148,10 @@ func (r *Remote) post(ctx context.Context, path string, v any, current *identity
 		return out, ErrConflict
 	case 404:
 		if path == "devices/revoke" {
-			return out, errors.New("设备已撤销，请刷新列表")
+			return out, locale.Error("client.deviceRevokedRefreshTheList")
 		}
 	case 429:
-		return out, errors.New("登录设备或会话已达上限，请稍后重试")
+		return out, locale.Error("client.deviceOrSessionLimitReachedTry")
 	case 200:
 		err = json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(&out)
 		if err == nil {
@@ -163,5 +164,5 @@ func (r *Remote) post(ctx context.Context, path string, v any, current *identity
 			return out, nil
 		}
 	}
-	return out, errors.New("操作未确认，请刷新后重试")
+	return out, locale.Error("client.actionUnconfirmedRefreshAndRetry")
 }

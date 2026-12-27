@@ -34,9 +34,9 @@ func catalogRows(hits []wire.Hit, render func(int, wire.Hit)) {
 	}
 	line(func() {
 		ui.Dynamic(func() {
-			label := "本页筛选和排序"
+			label := tr("filters.filterAndSortPage")
 			if controls.expanded.Get() {
-				label = "收起筛选"
+				label = tr("filters.hideFilters")
 			}
 			button(label, func() { controls.expanded.Set(!controls.expanded.Peek()) })
 		})
@@ -44,17 +44,17 @@ func catalogRows(hits []wire.Hit, render func(int, wire.Hit)) {
 			filter := current()
 			if label := filter.summary(); label != "" {
 				note(label)
-				button("重置本页", controls.clear)
+				button(tr("filters.resetPage"), controls.clear)
 			}
 		})
 	})
 	ui.Dynamic(func() {
 		if controls.expanded.Get() {
-			line(func() { controls.sortAndTags(tags, "本页标签") })
+			line(func() { controls.sortAndTags(tags, tr("filters.tagsOnThisPage")) })
 			if len(tags) == 0 {
-				note("来源未提供本页标签。")
+				note(tr("filters.noTagsOnThisPage"))
 			} else {
-				note("选择或输入完整标签后筛选当前页。")
+				note(tr("filters.chooseOrEnterAFullTag"))
 			}
 		}
 	})
@@ -62,11 +62,11 @@ func catalogRows(hits []wire.Hit, render func(int, wire.Hit)) {
 		filter := current()
 		indexes := filter.selectItems(items).indexes
 		if len(indexes) == 0 {
-			note("本页没有匹配的结果，请更换标签或重置本页。")
+			note(tr("filters.noMatchesChangeTagsOrReset"))
 			return
 		}
 		if len(indexes) != len(items) {
-			note(fmt.Sprintf("本页匹配 %d 项", len(indexes)))
+			note(fmt.Sprintf(tr("filters.matchesOnThisPageD"), len(indexes)))
 		}
 		for _, i := range indexes {
 			render(i, hits[i])

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/aki-colt/lightstack/internal/locale"
 	"runtime"
 	"time"
 
@@ -118,7 +119,7 @@ type seekWait struct {
 	matched          bool
 }
 
-var errSeek = errors.New("无法确认跳转位置，未保存本次进度")
+var errSeek = locale.Error("player.seekUnconfirmedProgressWasnTSaved")
 
 func (q *progress) beginSeek(from, target int64, now time.Time) {
 	q.navigation++
@@ -161,19 +162,19 @@ func (x *screen) newProgress() *progress {
 		}
 		if errors.Is(q.failed, client.ErrConflict) {
 			x.page.Set("loading")
-			x.notice.Set("正在读取其他设备同步的进度…")
+			x.notice.Set(tr("player.loadingProgressFromOtherDevices"))
 			api := x.api
 			x.withFeedback(func() (wire.Reply, error) {
 				return api.Run(context.Background(), wire.Command{Op: "library"})
 			}, x.showLibrary, func(error) {
-				x.notice.Set("进度刷新失败，当前位置可能已过期。联网后请刷新。")
+				x.notice.Set(tr("player.progressMayBeOutOfDate"))
 				x.page.Set("library")
 			})
 			return
 		}
 		x.notice.Set("")
 		if q.failed != nil {
-			x.notice.Set("已返回上次确认的进度。联网后可刷新核对。")
+			x.notice.Set(tr("player.restoredTheLastConfirmedPositionRefresh"))
 		}
 		x.page.Set("library")
 	}
@@ -183,16 +184,16 @@ func (x *screen) newProgress() *progress {
 			failure.Set(err.Error())
 		} else {
 			failure.Set("")
-			x.notice.Set("进度已同步")
+			x.notice.Set(tr("player.progressSynced"))
 		}
 	}
 	api := x.api
 	q.send = func(c wire.Command, done func(wire.Reply, error)) {
 		failure.Set("")
 		if c.Op == "save" {
-			x.notice.Set("正在保存进度…")
+			x.notice.Set(tr("player.savingProgress"))
 		} else {
-			x.notice.Set("正在载入页面…")
+			x.notice.Set(tr("player.loadingPage"))
 		}
 		go func() {
 			run, stop := context.WithTimeout(ctx, 20*time.Second)
@@ -221,11 +222,11 @@ func (x *screen) newProgress() *progress {
 			line(func() {
 				note(msg)
 				if q.canRetry() {
-					button("重试", q.retry)
+					button(tr("downloads.retry"), q.retry)
 				}
-				button("放弃保存并返回", func() {
+				button(tr("player.leaveWithoutSaving"), func() {
 					if x.busy {
-						x.notice.Set("书签请求尚未完成，请稍后再返回。")
+						x.notice.Set(tr("player.bookmarkRequestPendingWaitBeforeLeaving"))
 						return
 					}
 					q.discard()
@@ -241,10 +242,10 @@ func (x *screen) reader() {
 	readingStatus(x.current, pos, text)
 	q := x.newProgress()
 	if x.current.Kind == "image" {
-		line(func() { button("返回", q.discard); heading(x.current.Title) })
+		line(func() { button(tr("common.back"), q.discard); heading(x.current.Title) })
 		b, err := pageBitmap(x.entry)
 		if err != nil {
-			note("图片无法读取")
+			note(tr("player.canTReadImage"))
 			return
 		}
 		ui.Image(b).Fit(ui.Contain).Style(full, s.Height(530))
@@ -256,7 +257,7 @@ func (x *screen) reader() {
 		if comic {
 			b, err := pageBitmap(r)
 			if err != nil {
-				q.failed = errors.New("无法显示此漫画页")
+				q.failed = errors.New(tr("player.canTDisplayThisComicPage"))
 				q.status(q.failed)
 				return
 			}
@@ -293,9 +294,9 @@ func (x *screen) reader() {
 		ui.Text(func() string { return text.Get() }).Style(full, s.TextColor(ink), s.FontSize(18), s.LineHeight(1.7)).Selectable()
 	})
 	line(func() {
-		button("上一页", func() { move(-1) })
+		button(tr("collections.previous"), func() { move(-1) })
 		ui.Text(func() string { return fmt.Sprintf("%d / %d", pos.Get()+1, x.current.Pages) }).Style(s.TextColor(quiet))
-		button("下一页", func() { move(1) })
+		button(tr("collections.next"), func() { move(1) })
 	})
 }
 func timestamp(ms int64) string {
@@ -333,8 +334,8 @@ func (x *screen) player() {
 	}
 	p, stop, e := x.movie(x.current.ID)
 	if e != nil {
-		button("返回", q.discard)
-		note("播放器不可用，请检查运行环境。")
+		button(tr("common.back"), q.discard)
+		note(tr("player.playerUnavailableCheckYourEnvironment"))
 		return
 	}
 	x.playbackControls(q, p, stop)
@@ -358,7 +359,7 @@ func (x *screen) playbackControls(q *progress, p playback, stop func()) {
 			q.save(position())
 		}
 		if q.seeking != nil {
-			x.notice.Set("正在确认跳转位置…")
+			x.notice.Set(tr("player.confirmingSeek"))
 		}
 		q.back()
 	}
@@ -457,7 +458,7 @@ func (x *screen) playbackControls(q *progress, p playback, stop func()) {
 				name  string
 				on    *ui.Signal[bool]
 				count int
-			}{{"字幕", subs, len(x.entry.Captions)}, {"弹幕", comments, len(x.entry.Comments)}} {
+			}{{tr("player.subtitles"), subs, len(x.entry.Captions)}, {tr("player.overlayComments"), comments, len(x.entry.Comments)}} {
 				if a.count > 0 {
 					tool(a.name, func() { bar.focus.Focus(); a.on.Set(!a.on.Peek()) }).Style(s.TextColor(func() s.Color {
 						if a.on.Get() {
@@ -482,7 +483,7 @@ func (x *screen) playbackControls(q *progress, p playback, stop func()) {
 		if p.Err() != nil {
 			if q.failed == nil {
 				q.pending = wire.Command{}
-				q.failed = errors.New("无法播放，请检查权限、网络或编码。")
+				q.failed = errors.New(tr("player.canTPlayCheckPermissionsNetwork"))
 				q.status(q.failed)
 			}
 			return
