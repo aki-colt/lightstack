@@ -2,9 +2,12 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/aki-colt/lightstack/internal/media"
@@ -93,42 +96,117 @@ func (a *App) refresh(ctx context.Context, now time.Time, watchedOnly bool) erro
 			return err
 		}
 	}
-	for _, d := range active {
-		if e := ctx.Err(); e != nil {
-			return e
-		}
-		watched := a.watched(d.Path)
-		if watchedOnly && !watched {
+	roots := map[*media.Library]*media.FileIndex{}
+	for i := range active {
+		d := &active[i]
+		if !a.watched(d.Path) || d.lib == nil {
 			continue
 		}
-		t, e := a.resolveFolder(d.Path)
-		if e == nil && d.Key != "" && t.key() != d.Key {
-			e = store.ErrConflict
+		if err := a.loadIndex(ctx, d); err != nil {
+			return err
 		}
-		before := d.lib
-		if e == nil && d.lib == nil {
-			d.tree = t
-			d.Key = t.key()
-			d.missing = 0
-			e = a.indexFolder(ctx, &d)
-		}
-		if e == nil && d.restorePending {
-			e = a.restoreFolder(ctx, &d, d.lib)
-		}
-		if e == nil {
-			d.stats, e = d.lib.Refresh(ctx, now, watched)
-		}
-		if e != nil {
-			d.stats = media.RefreshStats{Checked: now, Errors: 1}
-		}
-		if ctx.Err() != nil {
-			if before == nil && d.lib != nil {
-				d.lib.Close()
-			}
-			return ctx.Err()
-		}
-		a.finishRefresh(d, before, e)
+		roots[d.lib] = d.index
 	}
+	plan := media.PlanScan(roots)
+	// Each worker owns a root. Only the coordinator constructs the shared read-only plan.
+	var workers sync.WaitGroup
+	work := make(chan attachedFolder)
+	errs := make(chan error, len(active))
+	for range min(2, len(active)) {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			for d := range work {
+				if err := a.refreshOne(ctx, now, d, plan); err != nil {
+					errs <- err
+				}
+			}
+		}()
+	}
+	for _, d := range active {
+		if !watchedOnly || a.watched(d.Path) {
+			work <- d
+		}
+	}
+	close(work)
+	workers.Wait()
+	close(errs)
+	if e := <-errs; e != nil {
+		return e
+	}
+	return ctx.Err()
+}
+
+func (a *App) indexKey(d attachedFolder) string {
+	return fmt.Sprintf("%x", sha256.Sum256([]byte("scan1\x00"+a.principal("")+"\x00"+a.scope(d)+"\x00"+d.Key)))
+}
+func (a *App) loadIndex(ctx context.Context, d *attachedFolder) error {
+	if d.index != nil {
+		return nil
+	}
+	rows, e := a.db.FileIndex(ctx, a.indexKey(*d))
+	if e != nil {
+		return e
+	}
+	cutoff, e := a.db.LegacyCutoff(ctx, a.principal(""))
+	if e != nil {
+		return e
+	}
+	d.index = media.DecodeIndex(rows, cutoff)
+	return nil
+}
+func (a *App) refreshOne(ctx context.Context, now time.Time, d attachedFolder, plan *media.ScanPlan) error {
+	if e := ctx.Err(); e != nil {
+		return e
+	}
+	watched := a.watched(d.Path)
+	t, e := a.resolveFolder(d.Path)
+	if e == nil && d.Key != "" && t.key() != d.Key {
+		e = store.ErrConflict
+	}
+	before := d.lib
+	if e == nil && d.lib == nil {
+		d.tree = t
+		d.Key = t.key()
+		d.missing = 0
+		e = a.indexFolder(ctx, &d)
+	}
+	if e == nil && d.restorePending {
+		e = a.restoreFolder(ctx, &d, d.lib, plan)
+	}
+	if e == nil {
+		if watched && d.index == nil {
+			if err := a.loadIndex(ctx, &d); err != nil {
+				if before == nil {
+					d.lib.Close()
+				}
+				return err
+			}
+			plan = media.PlanScan(map[*media.Library]*media.FileIndex{d.lib: d.index})
+		}
+		d.stats, e = d.lib.RefreshIndexed(ctx, now, watched, plan)
+		if e == nil && watched {
+			next, delta := d.index.Delta(d.lib, d.stats.Errors == 0 && d.stats.Pending == 0)
+			if err := a.db.PatchFileIndex(ctx, a.indexKey(d), delta); err != nil {
+				if before == nil {
+					d.lib.Close()
+				}
+				return err
+			}
+			d.index = next
+		}
+	}
+	if e != nil {
+		d.stats = media.RefreshStats{Checked: now, Errors: 1}
+	}
+	if ctx.Err() != nil {
+		if before == nil && d.lib != nil {
+			d.lib.Close()
+		}
+		return ctx.Err()
+	}
+
+	a.finishRefresh(d, before, e)
 	return nil
 }
 
@@ -158,6 +236,7 @@ func (a *App) finishRefresh(d attachedFolder, before *media.Library, scanErr err
 			}
 			actual.tree, actual.Key, actual.lib = d.tree, d.Key, d.lib
 		}
+		actual.index = d.index
 		actual.missing, actual.restorePending = d.missing, d.restorePending
 		return
 	}
@@ -168,6 +247,9 @@ func (a *App) finishRefresh(d attachedFolder, before *media.Library, scanErr err
 
 // WatchFolders never uses an external source or the download queue.
 func (a *App) WatchFolders(ctx context.Context, after func([]wire.ScanRoot) error) error {
+	interval := 30 * time.Second
+	timer := time.NewTicker(interval)
+	defer timer.Stop()
 	for ctx.Err() == nil {
 		e := a.refresh(ctx, time.Now(), true)
 		if e != nil && e != ErrBusy {
@@ -187,7 +269,7 @@ func (a *App) WatchFolders(ctx context.Context, after func([]wire.ScanRoot) erro
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(time.Minute):
+		case <-timer.C:
 		}
 	}
 	return ctx.Err()

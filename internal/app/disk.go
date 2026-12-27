@@ -129,10 +129,7 @@ func (a *App) diskCommand(ctx context.Context, user string, c wire.Command) (wir
 		return wire.Reply{}, e
 	}
 	v := &wire.DiskView{Path: c.FolderPath}
-	var items map[string]string
-	if !c.DirectoriesOnly {
-		items = d.lib.DiskItems()
-	}
+
 	for _, row := range entries {
 		if c.DirectoriesOnly && !row.IsDir() {
 			continue
@@ -145,7 +142,9 @@ func (a *App) diskCommand(ctx context.Context, user string, c wire.Command) (wir
 		if e != nil {
 			continue
 		}
-		entry.Item = items[path.Join(d.sub, name)]
+		if !entry.Directory {
+			entry.Item = d.lib.DiskItem(path.Join(d.sub, name))
+		}
 		v.Entries = append(v.Entries, entry)
 	}
 	sort.Slice(v.Entries, func(i, j int) bool {

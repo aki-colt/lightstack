@@ -104,8 +104,8 @@ func TestWatchStorage(t *testing.T) {
 		t.Fatal("synchronous startup or unavailable destination")
 	}
 	scan(0)
-	if len(view().Items) != 1 {
-		t.Fatal("receipt missing on first pass")
+	if len(view().Items) != 3 {
+		t.Fatal("receipt and persisted items must be visible on the first pass")
 	}
 	scan(1)
 	upload()

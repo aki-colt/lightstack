@@ -17,6 +17,7 @@ func (l *Library) SetAliases(aliases map[string]string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.aliases = aliases
+	l.byPath = nil
 	for i, it := range l.Items {
 		if id := aliases[it.ID]; id != "" && id != it.ID {
 			x := l.files[it.ID]
@@ -36,14 +37,16 @@ func (l *Library) BoundID(version string) string {
 	}
 	return version
 }
-func (l *Library) DiskItems() map[string]string {
-	l.mu.RLock()
-	defer l.mu.RUnlock()
-	out := make(map[string]string, len(l.files))
-	for id, x := range l.files {
-		out[filepath.ToSlash(x.name)] = id
+func (l *Library) DiskItem(name string) string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.byPath == nil {
+		l.byPath = make(map[string]string, len(l.files))
+		for id, x := range l.files {
+			l.byPath[filepath.ToSlash(x.name)] = id
+		}
 	}
-	return out
+	return l.byPath[name]
 }
 
 func (l *Library) PrepareDisk(ctx context.Context, rel string, info os.FileInfo) (PreparedImport, error) {
@@ -80,6 +83,9 @@ func (l *Library) AtPath(in PreparedImport, relative string) (PreparedImport, er
 	if x.expanded {
 		v += "\x00comic-static-v2"
 	}
+	if x.item.Kind == "video" && x.digest == "" {
+		v = fmt.Sprintf("watch-v2:%s:%s:%d:%d:%d", l.scope, identity(st), st.Size(), st.ModTime().UnixNano(), x.changed)
+	}
 	if x.item.Kind == "audio" && l.watched {
 		v = fmt.Sprintf("audio-v1\x00%s\x00%s\x00%d\x00%d\x00%d", l.scope, relative, st.Size(), st.ModTime().UnixNano(), x.changed)
 	}
@@ -110,6 +116,7 @@ func (l *Library) UpdateDisk(remove []DiskMove, add []PreparedImport) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.generation++
+	l.byPath = nil
 	for _, m := range remove {
 		delete(l.files, m.Source.Item.ID)
 		for version, id := range l.aliases {

@@ -50,6 +50,7 @@ type Library struct {
 	children         []*Library
 	root             *os.Root
 	files            map[string]file
+	byPath           map[string]string
 	Items            []Item
 	private          []os.FileInfo
 	pages            pageCache
@@ -113,6 +114,10 @@ func (l *Library) isPrivate(info os.FileInfo) bool {
 	return false
 }
 func (l *Library) inspect(ctx context.Context, name, ext string, expected os.FileInfo, receiptID string) (file, error) {
+	return l.inspectMode(ctx, name, ext, expected, receiptID, false)
+}
+
+func (l *Library) inspectMode(ctx context.Context, name, ext string, expected os.FileInfo, receiptID string, quick bool) (file, error) {
 	f, e := l.root.Open(name)
 	if e != nil {
 		return file{}, e
@@ -190,7 +195,8 @@ func (l *Library) inspect(ctx context.Context, name, ext string, expected os.Fil
 			return file{}, nil
 		}
 	}
-	if ext != ".txt" && item.Kind != "image" {
+	quick = quick && item.Kind == "video" && changed != 0 && identity(info) != ""
+	if !quick && ext != ".txt" && item.Kind != "image" {
 		if _, e = io.Copy(h, io.NewSectionReader(source, 0, info.Size())); e != nil {
 			return file{}, e
 		}
@@ -201,6 +207,12 @@ func (l *Library) inspect(ctx context.Context, name, ext string, expected os.Fil
 		version = l.scope + "\x00" + version
 	}
 	item.ID = versionID(version)
+	if quick {
+		// A new watched movie has its own persistent identity. Upload receipts and
+		// legacy IDs still require the original digest-based version.
+		digest = ""
+		version = fmt.Sprintf("watch-v2:%s:%s:%d:%d:%d", l.scope, identity(info), info.Size(), info.ModTime().UnixNano(), changed)
+	}
 	expanded := false
 	if item.Kind == "comic" {
 		// A pre-extension receipt is valid only for the exact path, scope and
@@ -307,5 +319,14 @@ func (l *Library) Detail(id string, page int64) (Detail, error) {
 		return Detail{}, nil
 	}
 	vtt := strings.TrimSuffix(x.name, filepath.Ext(x.name)) + ".vtt"
-	return Detail{Comments: comments(owner.aux(x.name+".danmaku.json"), x.digest), Captions: captions(owner.aux(vtt))}, nil
+	track := owner.aux(x.name + ".danmaku.json")
+	if len(track) > 0 && x.digest == "" {
+		// Verify digest-bound sidecars only on explicit playback.
+		h := sha256.New()
+		if _, e = io.Copy(h, io.NewSectionReader(f, 0, x.info.Size())); e != nil || !x.matches(f) {
+			return Detail{}, fs.ErrInvalid
+		}
+		x.digest = hex.EncodeToString(h.Sum(nil))
+	}
+	return Detail{Comments: comments(track, x.digest), Captions: captions(owner.aux(vtt))}, nil
 }

@@ -69,6 +69,7 @@ func (l *Library) Register(in PreparedImport) {
 	if _, exists := l.files[it.ID]; l.closed || exists {
 		return
 	}
+	l.byPath = nil
 	l.files[it.ID] = x
 	l.Items = append(l.Items, it)
 }

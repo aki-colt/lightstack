@@ -97,6 +97,10 @@ func (l *Library) Count() int {
 // Refresh builds an independent index. Existing file handles continue to work
 // while scanning. Publication preserves imports committed during this pass.
 func (l *Library) Refresh(ctx context.Context, now time.Time, settle bool) (RefreshStats, error) {
+	return l.RefreshIndexed(ctx, now, settle, nil)
+}
+
+func (l *Library) RefreshIndexed(ctx context.Context, now time.Time, settle bool, plan *ScanPlan) (RefreshStats, error) {
 	l.refreshMu.Lock()
 	defer l.refreshMu.Unlock()
 	l.mu.RLock()
@@ -168,19 +172,16 @@ func (l *Library) Refresh(ctx context.Context, now time.Time, settle bool) (Refr
 			r.Pending++
 			return nil
 		}
-		f, e := root.Open(name)
+		if l.isPrivate(info) {
+			r.Ignored++
+			return nil
+		}
+		obs, e := observe(root, name, info)
 		if e != nil {
 			r.Errors++
 			return nil
 		}
-		actual, e := f.Stat()
-		if e != nil || !os.SameFile(info, actual) {
-			f.Close()
-			r.Errors++
-			return nil
-		}
-		obs := observation{info: actual, changed: changeTime(f, actual)}
-		f.Close()
+		actual := obs.info
 		old := l.previous[name]
 		if old.info == nil || !os.SameFile(old.info, actual) || old.info.Size() != actual.Size() || !old.info.ModTime().Equal(actual.ModTime()) || old.changed != obs.changed {
 			old = observation{first: now}
@@ -191,7 +192,14 @@ func (l *Library) Refresh(ctx context.Context, now time.Time, settle bool) (Refr
 			old.record = prev
 			old.indexed = true
 		}
-		if !old.indexed && settle && (now.Sub(obs.first) < time.Minute || now.Sub(actual.ModTime()) < time.Minute) {
+		if !old.indexed && settle {
+			if hit, ok := plan.reuse(l, name, obs); ok {
+				old = obs
+				old.indexed = true
+				old.record = hit
+			}
+		}
+		if !old.indexed && settle && (now.Sub(obs.first) < 3*time.Second || now.Sub(actual.ModTime()) < time.Minute) {
 			next[name] = obs
 			r.Pending++
 			return nil
@@ -208,7 +216,11 @@ func (l *Library) Refresh(ctx context.Context, now time.Time, settle bool) (Refr
 				if !settle {
 					expected = nil
 				}
-				x, e = l.inspect(ctx, name, ext, expected, "")
+				quick := settle
+				if plan != nil && plan.roots[l] != nil && actual.ModTime().UnixNano() <= plan.roots[l].LegacyUntil {
+					quick = false
+				}
+				x, e = l.inspectMode(ctx, name, ext, expected, "", quick)
 			}
 			if e != nil {
 				r.Errors++
@@ -217,6 +229,10 @@ func (l *Library) Refresh(ctx context.Context, now time.Time, settle bool) (Refr
 			if x.item.ID != "" && (x.changed != obs.changed || !os.SameFile(x.info, actual) || x.info.Size() != actual.Size() || !x.info.ModTime().Equal(actual.ModTime())) {
 				r.Pending++
 				return nil
+			}
+			if settle && x.item.ID != "" && plan != nil && plan.roots[l] != nil && actual.ModTime().UnixNano() > plan.roots[l].LegacyUntil && x.item.Kind != "video" && l.BoundID(x.item.ID) == x.item.ID && identity(actual) != "" {
+				// A new physical copy at a vacated path must not inherit a moved work.
+				x.item.ID = versionID(x.item.ID + "\x00" + identity(actual) + "\x00" + actual.ModTime().UTC().String())
 			}
 			obs.record = x
 			obs.indexed = true
@@ -230,6 +246,9 @@ func (l *Library) Refresh(ctx context.Context, now time.Time, settle bool) (Refr
 		}
 		files[x.item.ID] = x
 		items = append(items, x.item)
+		if settle && len(items)%32 == 0 {
+			l.publishNew(generation, files, items[len(items)-32:])
+		}
 
 		return nil
 	})
@@ -276,6 +295,7 @@ func (l *Library) Refresh(ctx context.Context, now time.Time, settle bool) (Refr
 		items[i] = files[items[i].ID].item
 	}
 	l.previous = next
+	l.byPath = nil
 	l.Items, l.files = items, files
 	return r, nil
 }

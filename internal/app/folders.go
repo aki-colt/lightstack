@@ -37,6 +37,7 @@ type attachedFolder struct {
 	tree
 	lib            *media.Library
 	restorePending bool
+	index          *media.FileIndex
 	missing        int
 	stats          media.RefreshStats
 }
@@ -402,7 +403,7 @@ func (a *App) indexFolder(ctx context.Context, d *attachedFolder) error {
 	if !lib.SameRoot(d.info) {
 		return store.ErrConflict
 	}
-	if err := a.restoreFolder(ctx, d, lib); err != nil {
+	if err := a.restoreFolder(ctx, d, lib, nil); err != nil {
 		return err
 	}
 	d.lib = lib
@@ -410,7 +411,7 @@ func (a *App) indexFolder(ctx context.Context, d *attachedFolder) error {
 }
 
 // Managed objects are intentionally invisible to a normal directory walk.
-func (a *App) restoreFolder(ctx context.Context, d *attachedFolder, lib *media.Library) error {
+func (a *App) restoreFolder(ctx context.Context, d *attachedFolder, lib *media.Library, plan *media.ScanPlan) error {
 	d.missing = 0
 	rows, err := a.db.Imports(ctx, a.principal(""))
 	if err != nil {
@@ -428,6 +429,10 @@ func (a *App) restoreFolder(ctx context.Context, d *attachedFolder, lib *media.L
 			}
 			st, e := os.Lstat(filepath.Join(parent.dir, path.Base(v.Relative)))
 			if e != nil || !media.SafeEntry(parent.info, st) {
+				continue
+			}
+			if cached, ok := plan.Receipt(lib, filepath.FromSlash(v.Relative), row.Item, st); ok {
+				lib.UpdateDisk(nil, []media.PreparedImport{cached})
 				continue
 			}
 			in, e := lib.PrepareDisk(ctx, v.Relative, st)
