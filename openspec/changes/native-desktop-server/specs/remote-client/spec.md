@@ -1,6 +1,6 @@
 ## Purpose
 
-同一原生桌面应用既能独立使用本机库，又能以当前账号登录远程 Lightstack 服务。浏览器按相同 HTTP 业务契约访问服务器。
+同一原生桌面应用既能独立使用本机库，又能以当前账号登录远程 LightStack 服务。浏览器按相同 HTTP 业务契约访问服务器。
 
 ## ADDED Requirements
 

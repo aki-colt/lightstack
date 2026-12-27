@@ -1,6 +1,6 @@
 > 本目录是获批的迁移设计快照。历史验证资料与原生产实现独立保存。当前执行状态见 [实施任务](../portable-library/tasks.md)。
 
-# Lightstack · 一套 MyGo 界面，桌面优先
+# LightStack · 一套 MyGo 界面，桌面优先
 
 ## Why
 

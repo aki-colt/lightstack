@@ -1,6 +1,6 @@
 ## Why
 
-A shared private server may dedicate a path to Lightstack. Browser assets, sessions and desktop playback must agree on that path.
+A shared private server may dedicate a path to LightStack. Browser assets, sessions and desktop playback must agree on that path.
 
 ## What Changes
 

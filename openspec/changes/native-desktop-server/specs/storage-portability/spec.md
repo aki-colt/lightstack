@@ -5,7 +5,7 @@
 ## ADDED Requirements
 
 ### Requirement: 三库行为一致
-Lightstack SHALL default to SQLite locally and support SQLite, PostgreSQL and MariaDB on the server under the same application contract.
+LightStack SHALL default to SQLite locally and support SQLite, PostgreSQL and MariaDB on the server under the same application contract.
 
 #### Scenario: 相同用户操作
 - **WHEN** 把同一组作品、目录、用户权限、收藏、进度、书签和任务依次写入三种真实引擎并重开

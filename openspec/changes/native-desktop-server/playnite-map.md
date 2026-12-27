@@ -1,16 +1,16 @@
-# Playnite 能力对照 · Lightstack 扩展设计依据
+# Playnite 能力对照 · LightStack 扩展设计依据
 
-产品方 确认以 Playnite 的产品能力和开发者生态为目标。此表是设计覆盖范围，**所有 Lightstack 插件项均待实现和验收**。不加载 Playnite 的 .NET 程序集、PowerShell、XAML 或安装包。
+产品方 确认以 Playnite 的产品能力和开发者生态为目标。此表是设计覆盖范围，**所有 LightStack 插件项均待实现和验收**。不加载 Playnite 的 .NET 程序集、PowerShell、XAML 或安装包。
 
 ## 参照版本与取舍
 
 [官方扩展入门](https://api.playnite.link/docs/tutorials/extensions/intro.html)与 [Plugin 基类](https://api.playnite.link/docs/api/Playnite.SDK.Plugins.Plugin.html)描述传统 SDK。下表 API 名称按这套可复核的文档列举。[Playnite 11 迁移指南](https://api.playnite.link/docs/wpfdevel11/manual/plugins.html)明确说明接口仍可能调整，已将不同插件类型合并、以异步回调代替旧事件机制，并介绍自定义字段、筛选、菜单及后台任务。这里将 11 版方向单列，不假定其接口与传统 SDK 同时存在。
 
-Lightstack 以扩展 ID 为单位发布，以具体能力分别授权。一个包可以贡献主题、页面和逻辑。来源解析另走 Lua 契约，不因同一作者或同一安装目录获得界面或资料库权限。下表“共同”指桌面本机、桌面远程与浏览器使用相同定义。“库端”指持有资料库的 Go 进程，本机模式在电脑，远程两种模式都在 NAS。“限定”表示可满足一部分用户目标，表中明确缺口。
+LightStack 以扩展 ID 为单位发布，以具体能力分别授权。一个包可以贡献主题、页面和逻辑。来源解析另走 Lua 契约，不因同一作者或同一安装目录获得界面或资料库权限。下表“共同”指桌面本机、桌面远程与浏览器使用相同定义。“库端”指持有资料库的 Go 进程，本机模式在电脑，远程两种模式都在 NAS。“限定”表示可满足一部分用户目标，表中明确缺口。
 
 ## 界面和交互
 
-| Playnite 官方能力与 API | Lightstack 对应能力 | 适用范围与边界 |
+| Playnite 官方能力与 API | LightStack 对应能力 | 适用范围与边界 |
 | --- | --- | --- |
 | [主题、视图及控件模板](https://api.playnite.link/docs/tutorials/themes/introduction.html)，Desktop 与 Fullscreen 分离 | 主题包声明颜色、字阶、图标、间距、密度、视图模板和布局变体，提供预览、恢复默认与高对比回退 | 共同。按窗口、输入方式与全屏状态选择变体。限定为宿主布局组件，不支持任意 WPF 样式树 |
 | [主题与插件联动](https://api.playnite.link/docs/tutorials/themes/extensionIntegration.html)，PluginStatus、设置绑定与转换器 | 以已批准能力、公开显示字段和格式化器绑定。缺包、字段或版本时恢复默认控件 | 共同。转换器仅做有界显示计算，不执行任意表达式，不暴露私密设置 |
@@ -25,11 +25,11 @@ Lightstack 以扩展 ID 为单位发布，以具体能力分别授权。一个�
 
 ## 逻辑、数据与生态
 
-| Playnite 官方能力与 API | Lightstack 对应能力 | 适用范围与边界 |
+| Playnite 官方能力与 API | LightStack 对应能力 | 适用范围与边界 |
 | --- | --- | --- |
 | [GenericPlugin](https://api.playnite.link/docs/api/Playnite.SDK.Plugins.GenericPlugin.html) 与脚本类扩展 | 声明动作和可选的受限 WASM 函数，支持自定义计算、数据转换和动作建议 | 库端执行。只返回有类型的数据，业务行为由 Go 判定。不执行宿主脚本 |
 | [生命周期及选中事件](https://api.playnite.link/docs/tutorials/extensions/events.html)，OnApplicationStarted、OnApplicationStopped、OnGameSelected、OnLibraryUpdated | 界面挂载、选择变化、应用退出、扫描完成、收藏关系变更、任务状态通知 | 选择和焦点留在 UI。库变更在提交后投递，退出通知不能成为持久化的唯一机会 |
-| [播放事件](https://api.playnite.link/docs/tutorials/extensions/events.html)，OnGameStarting、OnGameStarted、OnGameStopped、[CancelStartup](https://api.playnite.link/docs/api/Playnite.SDK.Events.OnGameStartingEventArgs.html) | 开始前提示或建议、已开始、停止、完成及取消。阅读也有对应事件 | 限定。原插件可阻止游戏启动，Lightstack 普通扩展无权阻塞内置播放、退出或授权。可取消自己发起的动作 |
+| [播放事件](https://api.playnite.link/docs/tutorials/extensions/events.html)，OnGameStarting、OnGameStarted、OnGameStopped、[CancelStartup](https://api.playnite.link/docs/api/Playnite.SDK.Events.OnGameStartingEventArgs.html) | 开始前提示或建议、已开始、停止、完成及取消。阅读也有对应事件 | 限定。原插件可阻止游戏启动，LightStack 普通扩展无权阻塞内置播放、退出或授权。可取消自己发起的动作 |
 | [游戏操作](https://api.playnite.link/docs/tutorials/extensions/gameActions.html)，GetPlayActions、GetInstallActions、GetUninstallActions | 打开指定版本、继续观看或阅读、选择轨道、导入预览、创建下载任务、移除指定虚拟入口 | 共同，按授权命令替代游戏控制器。卸载游戏没有删除媒体的对应动作，取消任务也不删除已发布文件 |
 | [LibraryPlugin](https://api.playnite.link/docs/api/Playnite.SDK.Plugins.LibraryPlugin.html)，GetGames、ImportGames、GetMetadataDownloader | 库端将授权目录或清单转成候选，预览差异、稳定 ID 去重、确认导入、增量刷新 | 库端。禁止直读任意路径或启动外部商店客户端。外部来源仍由 Go 和独立 Lua 来源处理 |
 | [MetadataPlugin](https://api.playnite.link/docs/api/Playnite.SDK.Plugins.MetadataPlugin.html)，SupportedFields、GetMetadataProvider 与[按需字段](https://api.playnite.link/docs/api/Playnite.SDK.Plugins.OnDemandMetadataProvider.html) | 声明标题、作者、简介、标签、封面等支持字段，按需返回候选、出处与匹配依据，人工锁定优先 | 库端。Go 核验类型、版本和覆盖策略，网络请求由授权服务控制。游戏安装大小等字段不照搬 |

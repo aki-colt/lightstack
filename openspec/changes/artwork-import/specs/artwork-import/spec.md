@@ -2,7 +2,7 @@
 
 ### Requirement: Public domain discovery
 
-Lightstack SHALL only offer a museum image when the official search response explicitly marks it public domain and supplies valid artwork and image identifiers.
+LightStack SHALL only offer a museum image when the official search response explicitly marks it public domain and supplies valid artwork and image identifiers.
 
 #### Scenario: Search a page
 

@@ -80,6 +80,8 @@ Double-click the picture or press F for full screen. Escape exits. Use Up and Do
 
 ## Covers and collection names
 
+Select any earlier folder in the path above the collection to jump to it. **全部收藏** returns to the root, even when a shared folder has several parents.
+
 The count on each collection includes all nested collections. A work counts once per collection even if several paths lead to it. Inside a collection, **本层作品** lists works saved directly there.
 
 The client keeps the last 128 decoded thumbnails in memory. Paging and saving a favorite reuse them. Use **刷新** to reload changed images. Signing out or changing libraries clears the cache.
