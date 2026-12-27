@@ -7,7 +7,7 @@ import (
 	"fmt"
 )
 
-const schemaVersion = 14
+const schemaVersion = 15
 
 // MariaDB DDL may commit independently. Keep each version additive and
 // replayable, and advance its marker only after all of its statements succeed.
@@ -182,6 +182,13 @@ func (s *Store) migration(version int) []string {
 		return []string{fmt.Sprintf(`CREATE TABLE IF NOT EXISTS ls_disk_versions (
  library_id %[1]s NOT NULL,version_id %[1]s NOT NULL,item_id %[1]s NOT NULL,
  PRIMARY KEY(library_id,version_id))%[2]s`, key, engine)}
+	case 15:
+		// Retain original keys in place. Old labels were the folder IDs.
+		seed := "INSERT INTO ls_collection_labels(account_id,folder_id,label) SELECT DISTINCT account_id,folder_id,folder_id FROM ls_collection_parents"
+		if s.dialect == "mariadb" {
+			seed += " ON DUPLICATE KEY UPDATE label=VALUES(label)"
+		}
+		return []string{fmt.Sprintf("CREATE TABLE IF NOT EXISTS ls_collection_labels (account_id %[1]s NOT NULL,folder_id %[1]s NOT NULL,label %[1]s NOT NULL,PRIMARY KEY(account_id,folder_id))%[2]s", key, engine), seed}
 	default:
 		panic("missing schema migration")
 	}

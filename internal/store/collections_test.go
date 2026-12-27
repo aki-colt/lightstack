@@ -18,7 +18,30 @@ func testCollectionTree(t *testing.T, s, b *Store) {
 		}
 		return c
 	}
+	key := func(label string) string {
+		if label == "" {
+			return ""
+		}
+		for id, v := range snapshot().Labels {
+			if label == v {
+				return id
+			}
+		}
+		t.Fatalf("unknown collection %q", label)
+		return ""
+	}
 	change := func(edit CollectionEdit, accept bool) {
+		edit.Parent = key(edit.Parent)
+		if edit.Action != "create" && edit.Name != "" {
+			edit.ID = key(edit.Name)
+			edit.Name = ""
+		}
+		if edit.Action == "rename" {
+			edit.Name = edit.Destination
+			edit.Destination = ""
+		} else {
+			edit.Destination = key(edit.Destination)
+		}
 		t.Helper()
 		before := snapshot()
 		edit.Revision = before.Revision
@@ -45,7 +68,7 @@ func testCollectionTree(t *testing.T, s, b *Store) {
 	change(CollectionEdit{Action: "link", Name: "页", Parent: "书架"}, true)
 	change(CollectionEdit{Action: "link", Name: "页", Parent: "书架"}, false)
 	change(CollectionEdit{Action: "delete", Name: "书架"}, false)
-	change(CollectionEdit{Action: "rename", Name: "页", Destination: "书架"}, false)
+	change(CollectionEdit{Action: "rename", Name: "页", Destination: " "}, false)
 	change(CollectionEdit{Action: "unlink", Name: "书架"}, false)
 	change(CollectionEdit{Action: "unlink", Name: "章", Parent: "书架"}, true)
 	change(CollectionEdit{Action: "move", Name: "章", Destination: "书架"}, true)
@@ -56,7 +79,7 @@ func testCollectionTree(t *testing.T, s, b *Store) {
 	}
 	change(CollectionEdit{Action: "rename", Name: "章", Destination: "节"}, true)
 	tree := snapshot()
-	if len(tree.Edges) != 1 || tree.Edges[0].Folder != "节" || len(tree.Parents["页"]) != 2 || !slices.Contains(tree.Parents["页"], "节") || !slices.Equal(tree.Parents["节"], []string{"书架"}) {
+	if len(tree.Edges) != 1 || tree.Edges[0].Folder != "节" || len(tree.Parents[key("页")]) != 2 || !slices.Contains(tree.Parents[key("页")], key("节")) || !slices.Equal(tree.Parents[key("节")], []string{key("书架")}) {
 		t.Fatal(tree)
 	}
 	change(CollectionEdit{Action: "unlink", Name: "页", Parent: "节"}, true)

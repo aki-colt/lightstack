@@ -24,7 +24,7 @@ func linkID(address string) string { return fmt.Sprintf("link:%x", sha256.Sum256
 func (a *App) favoriteLink(ctx context.Context, user string, c wire.Command) error {
 	folder := strings.TrimSpace(c.Folder)
 	query := strings.TrimSpace(c.Query)
-	if a.catalog == nil || len(c.Sources) != 1 || folder == "" || len(folder) > 96 || strings.IndexFunc(folder, unicode.IsControl) >= 0 || !validSearch(query, c.Page) || !cataloglink.Valid(c.Item) {
+	if a.catalog == nil || len(c.Sources) != 1 || (folder == "" && c.CollectionID == "") || len(folder) > 96 || strings.IndexFunc(folder, unicode.IsControl) >= 0 || !validSearch(query, c.Page) || !cataloglink.Valid(c.Item) {
 		return store.ErrInvalid
 	}
 	cache, ok := a.catalog.service.(resultCache)
@@ -50,7 +50,7 @@ func (a *App) favoriteLink(ctx context.Context, user string, c wire.Command) err
 	if err != nil || len(data) > 4096 {
 		return store.ErrInvalid
 	}
-	return a.db.AddLink(ctx, user, folder, linkID(h.URL), string(data))
+	return a.db.AddLinkTarget(ctx, user, store.CollectionTarget{ID: c.CollectionID, Name: folder, Create: c.NewCollection}, linkID(h.URL), string(data))
 }
 
 func projectLinks(rows []store.Membership, links map[string]string, r *wire.Reply) map[string]string {

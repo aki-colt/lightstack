@@ -9,7 +9,7 @@ import (
 )
 
 type Membership struct {
-	ID, Folder, Item string
+	ID, Folder, Item, FolderID string
 }
 
 func (s *Store) List(ctx context.Context, user string) ([]Membership, error) {
@@ -18,7 +18,7 @@ func (s *Store) List(ctx context.Context, user string) ([]Membership, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
 	defer cancel()
-	const stmt = `SELECT edge_id,folder_id,item_id FROM ls_memberships WHERE account_id=? ORDER BY created_order DESC,folder_id,item_id`
+	const stmt = `SELECT e.edge_id,n.label,e.item_id,e.folder_id FROM ls_memberships e JOIN ls_collection_labels n ON n.account_id=e.account_id AND n.folder_id=e.folder_id WHERE e.account_id=? ORDER BY e.created_order DESC,e.folder_id,e.item_id`
 	rows, err := s.db.QueryContext(ctx, s.bind(stmt), user)
 	if err != nil {
 		return nil, err
@@ -27,7 +27,7 @@ func (s *Store) List(ctx context.Context, user string) ([]Membership, error) {
 	out := []Membership{}
 	for rows.Next() {
 		var m Membership
-		if err := rows.Scan(&m.ID, &m.Folder, &m.Item); err != nil {
+		if err := rows.Scan(&m.ID, &m.Folder, &m.Item, &m.FolderID); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
@@ -42,18 +42,23 @@ func (s *Store) Add(ctx context.Context, user, folder, item string) (Membership,
 // AddAtRevision prevents a stale picker from recreating a renamed or removed
 // folder. Clients predating folder management omit the revision.
 func (s *Store) AddAtRevision(ctx context.Context, user, folder, item, revision string) (Membership, error) {
-	if validate(user, folder, item) != nil || strings.HasPrefix(item, linkPrefix) {
+	return s.AddTarget(ctx, user, CollectionTarget{Name: folder}, item, revision)
+}
+func (s *Store) AddTarget(ctx context.Context, user string, target CollectionTarget, item, revision string) (Membership, error) {
+	if validate(user, item) != nil || strings.HasPrefix(item, linkPrefix) {
 		return Membership{}, ErrInvalid
 	}
 	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
 	defer cancel()
-	const read = `SELECT edge_id FROM ls_memberships WHERE account_id=? AND folder_id=? AND item_id=?`
-	m := Membership{Folder: folder, Item: item}
+	const read = "SELECT e.edge_id,n.label FROM ls_memberships e JOIN ls_collection_labels n ON n.account_id=e.account_id AND n.folder_id=e.folder_id WHERE e.account_id=? AND e.folder_id=? AND e.item_id=?"
+	m := Membership{Item: item}
 	err := s.atomic(ctx, func(tx *sql.Tx) error {
-		if err := s.addMembership(ctx, tx, user, folder, item, revision); err != nil {
+		id, err := s.addMembership(ctx, tx, user, target, item, revision)
+		if err != nil {
 			return err
 		}
-		return tx.QueryRowContext(ctx, s.bind(read), user, folder, item).Scan(&m.ID)
+		m.FolderID = id
+		return tx.QueryRowContext(ctx, s.bind(read), user, id, item).Scan(&m.ID, &m.Folder)
 	})
 	if err != nil {
 		return Membership{}, err
@@ -74,16 +79,16 @@ func (s *Store) advanceMembershipClock(ctx context.Context, tx *sql.Tx, user str
 	return err
 }
 
-func (s *Store) addMembership(ctx context.Context, tx *sql.Tx, user, folder, item, revision string) error {
+func (s *Store) addMembership(ctx context.Context, tx *sql.Tx, user string, t CollectionTarget, item, revision string) (string, error) {
 	if err := s.advanceCollection(ctx, tx, user, revision); err != nil {
-		return err
+		return "", err
 	}
-	if err := s.ensureCollectionFolder(ctx, tx, user, folder); err != nil {
-		return err
+	id, e := s.resolveTarget(ctx, tx, user, t)
+	if e != nil {
+		return "", e
 	}
-	return s.insertMembership(ctx, tx, user, folder, item)
+	return id, s.insertMembership(ctx, tx, user, id, item)
 }
-
 func (s *Store) insertMembership(ctx context.Context, tx *sql.Tx, user, folder, item string) error {
 	// Duplicate adds keep the original edge ID and order.
 	stmt := `INSERT INTO ls_memberships(edge_id,account_id,folder_id,item_id,created_order)

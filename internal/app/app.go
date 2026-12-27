@@ -253,10 +253,7 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 		}
 		_, e = a.db.Save(ctx, user, item.ID, c.Epoch, c.Seq, c.Position)
 	case "add":
-		if strings.TrimSpace(c.Folder) == "" || len(c.Folder) > 96 {
-			return r, store.ErrInvalid
-		}
-		_, e = a.db.AddAtRevision(ctx, user, strings.TrimSpace(c.Folder), c.Item, c.Revision)
+		_, e = a.db.AddTarget(ctx, user, store.CollectionTarget{ID: c.CollectionID, Name: strings.TrimSpace(c.Folder), Create: c.NewCollection}, c.Item, c.Revision)
 	default:
 		e = store.ErrInvalid
 	}

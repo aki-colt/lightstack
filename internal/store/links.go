@@ -22,7 +22,10 @@ func validLink(item, payload string) bool {
 // AddLink saves one verified snapshot shared by this account's folders.
 // Replays cannot replace it while any membership survives.
 func (s *Store) AddLink(ctx context.Context, user, folder, item, payload string) error {
-	if validate(user, folder) != nil || !validLink(item, payload) {
+	return s.AddLinkTarget(ctx, user, CollectionTarget{Name: folder}, item, payload)
+}
+func (s *Store) AddLinkTarget(ctx context.Context, user string, target CollectionTarget, item, payload string) error {
+	if validate(user) != nil || !validLink(item, payload) {
 		return ErrInvalid
 	}
 	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
@@ -32,7 +35,7 @@ func (s *Store) AddLink(ctx context.Context, user, folder, item, payload string)
 	return s.atomic(ctx, func(tx *sql.Tx) error {
 		// addMembership holds the account clock until commit. A failed
 		// quota check rolls back both the new edge and the clock tick.
-		if err := s.addMembership(ctx, tx, user, folder, item, ""); err != nil {
+		if _, err := s.addMembership(ctx, tx, user, target, item, ""); err != nil {
 			return err
 		}
 		var total, present int
@@ -58,8 +61,8 @@ func (s *Store) Collection(ctx context.Context, user string) ([]Membership, map[
 }
 
 func (s *Store) collectionItems(ctx context.Context, tx *sql.Tx, user string) ([]Membership, map[string]string, error) {
-	const query = `SELECT e.edge_id,e.folder_id,e.item_id,l.metadata_json
- FROM ls_memberships e LEFT JOIN ls_links l ON l.account_id=e.account_id AND l.item_id=e.item_id
+	const query = `SELECT e.edge_id,n.label,e.item_id,e.folder_id,l.metadata_json
+ FROM ls_memberships e JOIN ls_collection_labels n ON n.account_id=e.account_id AND n.folder_id=e.folder_id LEFT JOIN ls_links l ON l.account_id=e.account_id AND l.item_id=e.item_id
  WHERE e.account_id=? ORDER BY e.created_order DESC,e.folder_id,e.item_id`
 	rows, err := tx.QueryContext(ctx, s.bind(query), user)
 	if err != nil {
@@ -71,7 +74,7 @@ func (s *Store) collectionItems(ctx context.Context, tx *sql.Tx, user string) ([
 	for rows.Next() {
 		var edge Membership
 		var payload sql.NullString
-		if err := rows.Scan(&edge.ID, &edge.Folder, &edge.Item, &payload); err != nil {
+		if err := rows.Scan(&edge.ID, &edge.Folder, &edge.Item, &edge.FolderID, &payload); err != nil {
 			return nil, nil, err
 		}
 		if payload.Valid {

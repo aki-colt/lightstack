@@ -180,7 +180,7 @@ func (a *App) destinations(account string) []string {
 }
 
 func cleanUpload(m *wire.Upload) bool {
-	if len(m.Operation) < 16 || len(m.Operation) > 128 || m.Count < 1 || m.Count > 512 || len(m.Folders) > 128 || m.Year != 0 && (m.Year < 1 || m.Year > 9999) {
+	if len(m.Operation) < 16 || len(m.Operation) > 128 || m.Count < 1 || m.Count > 512 || len(m.Folders)+len(m.CollectionIDs) > 128 || m.Year != 0 && (m.Year < 1 || m.Year > 9999) {
 		return false
 	}
 	for _, c := range m.Operation {
@@ -195,6 +195,14 @@ func cleanUpload(m *wire.Upload) bool {
 	if !clean(&m.Title, 240) || !clean(&m.Author, 1600) || !clean(&m.Alias, 1600) || !clean(&m.Tags, 1600) || !clean(&m.Summary, 12000) {
 		return false
 	}
+	m.CollectionIDs = slices.Clone(m.CollectionIDs)
+	for _, id := range m.CollectionIDs {
+		if strings.TrimSpace(id) == "" || len(id) > 512 {
+			return false
+		}
+	}
+	slices.Sort(m.CollectionIDs)
+	m.CollectionIDs = slices.Compact(m.CollectionIDs)
 	m.Folders = slices.Clone(m.Folders)
 	if len(m.Folders) == 0 {
 		m.Folders = nil
@@ -401,7 +409,7 @@ func (a *App) importFile(ctx context.Context, account string, m wire.Upload, nex
 	// hidden object unless the database confirms this operation did not win.
 	a.publishMu.Lock()
 	defer a.publishMu.Unlock()
-	result, e := a.db.CommitImport(ctx, rec, m.Folders)
+	result, e := a.db.CommitImport(ctx, rec, m.Folders, m.CollectionIDs...)
 	if e != nil {
 		if errors.Is(e, store.ErrConflict) || errors.Is(e, store.ErrInvalid) {
 			return wire.Item{}, e

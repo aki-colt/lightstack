@@ -163,7 +163,7 @@ func (a *App) uploadDisk(ctx context.Context, user string, m wire.Upload, next N
 	rec.Item, rec.Metadata = in.Item.ID, string(b)
 	a.publishMu.Lock()
 	defer a.publishMu.Unlock()
-	saved, e := a.db.CommitImport(context.WithoutCancel(ctx), rec, m.Folders)
+	saved, e := a.db.CommitImport(context.WithoutCancel(ctx), rec, m.Folders, m.CollectionIDs...)
 	if e != nil || saved.Item != rec.Item {
 		return zero, store.ErrConflict
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/aki-colt/lightstack/internal/store"
 	"github.com/aki-colt/lightstack/internal/wire"
@@ -16,12 +17,13 @@ func (a *App) loadCollections(ctx context.Context, user string, r *wire.Reply) (
 	}
 	counts := make(map[string]int)
 	for _, m := range tree.Edges {
-		counts[m.Folder]++
+		counts[m.FolderID]++
 	}
 	out := &wire.Collections{Revision: tree.Revision}
 	for _, name := range slices.Sorted(maps.Keys(tree.Parents)) {
-		out.Folders = append(out.Folders, wire.CollectionFolder{Name: name, Parents: tree.Parents[name], Count: counts[name]})
+		out.Folders = append(out.Folders, wire.CollectionFolder{ID: name, Name: tree.Labels[name], Parents: tree.Parents[name], Count: counts[name]})
 	}
+	slices.SortStableFunc(out.Folders, func(a, b wire.CollectionFolder) int { return strings.Compare(a.Name, b.Name) })
 	r.Collections = out
 	return tree.Edges, tree.Links, nil
 }

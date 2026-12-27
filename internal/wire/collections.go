@@ -7,6 +7,7 @@ type Collections struct {
 }
 
 type CollectionFolder struct {
+	ID      string
 	Name    string
 	Parents []string // An empty string denotes the root.
 	Count   int      // Direct membership count across all paths to this folder.
@@ -14,4 +15,5 @@ type CollectionFolder struct {
 
 type CollectionEdit struct {
 	Revision, Action, Name, Parent, Destination, Edge string
+	ID                                                string
 }

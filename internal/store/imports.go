@@ -88,8 +88,8 @@ func (s *Store) FindImport(ctx context.Context, library, user, operation string)
 // CommitImport publishes the receipt and all initial memberships together.
 // Only the winning attempt may add edges, even if a replay supplies exactly
 // the same item and path after the user has since removed a membership.
-func (s *Store) CommitImport(ctx context.Context, in Import, folders []string) (Import, error) {
-	if !in.valid(folders) {
+func (s *Store) CommitImport(ctx context.Context, in Import, folders []string, selected ...string) (Import, error) {
+	if !in.valid(folders) || len(folders)+len(selected) > 128 {
 		return Import{}, ErrInvalid
 	}
 	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
@@ -129,8 +129,13 @@ func (s *Store) CommitImport(ctx context.Context, in Import, folders []string) (
 				return err
 			}
 		}
+		for _, id := range selected {
+			if _, err := s.addMembership(ctx, tx, in.User, CollectionTarget{ID: id}, in.Item, ""); err != nil {
+				return err
+			}
+		}
 		for _, folder := range folders {
-			if err := s.addMembership(ctx, tx, in.User, folder, in.Item, ""); err != nil {
+			if _, err := s.addMembership(ctx, tx, in.User, CollectionTarget{Name: folder}, in.Item, ""); err != nil {
 				return err
 			}
 		}

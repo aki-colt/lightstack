@@ -156,7 +156,7 @@ func TestImportValidationAndRollback(t *testing.T) {
 	reject(in, []string{"a", " "})
 	reject(in, []string{strings.Repeat("字", 33)})
 	reject(in, strings.Fields(strings.Repeat("a ", 129)))
-	if _, err := s.db.Exec(`CREATE TRIGGER reject_second BEFORE INSERT ON ls_memberships WHEN NEW.folder_id='bad' BEGIN SELECT RAISE(ABORT,'test failure'); END`); err != nil {
+	if _, err := s.db.Exec(`CREATE TRIGGER reject_second BEFORE INSERT ON ls_memberships WHEN EXISTS (SELECT 1 FROM ls_collection_labels WHERE account_id=NEW.account_id AND folder_id=NEW.folder_id AND label='bad') BEGIN SELECT RAISE(ABORT,'test failure'); END`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.CommitImport(ctx, in, []string{"ok", "bad"}); err == nil {

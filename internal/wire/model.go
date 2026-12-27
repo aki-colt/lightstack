@@ -20,10 +20,11 @@ type DiskView struct {
 	Entries []DiskEntry
 }
 type Upload struct {
-	Relative                                                    string `json:",omitempty"`
-	Physical                                                    bool   `json:",omitempty"`
-	OutputName                                                  string `json:",omitempty"`
-	FolderRevision                                              string `json:",omitempty"`
+	CollectionIDs                                               []string `json:",omitempty"`
+	Relative                                                    string   `json:",omitempty"`
+	Physical                                                    bool     `json:",omitempty"`
+	OutputName                                                  string   `json:",omitempty"`
+	FolderRevision                                              string   `json:",omitempty"`
 	Operation, Destination, Title, Author, Alias, Tags, Summary string
 	Year                                                        int
 	Folders                                                     []string
@@ -38,6 +39,8 @@ type Download struct {
 	Created                                       int64
 }
 type Command struct {
+	CollectionID                              string         `json:",omitempty"`
+	NewCollection                             bool           `json:",omitempty"`
 	DirectoriesOnly                           bool           `json:",omitempty"`
 	To                                        string         `json:",omitempty"`
 	Stamp                                     string         `json:",omitempty"`
@@ -60,7 +63,7 @@ type Command struct {
 	Enabled                                   bool
 	Sort                                      string
 }
-type Membership struct{ ID, Folder, Item string }
+type Membership struct{ ID, Folder, Item, FolderID string }
 type Item struct {
 	CoverID          string `json:",omitempty"`
 	Unsorted         bool   `json:",omitempty"`

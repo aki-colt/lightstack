@@ -11,6 +11,7 @@ import (
 )
 
 type CollectionTree struct {
+	Labels   map[string]string
 	Revision string
 	Parents  map[string][]string
 	Edges    []Membership
@@ -19,25 +20,10 @@ type CollectionTree struct {
 
 type CollectionEdit struct {
 	Revision, Action, Name, Parent, Destination, Edge string
+	ID                                                string
 }
 
 const insertParent = "INSERT INTO ls_collection_parents(account_id,folder_id,parent_id) VALUES(?,?,?)"
-
-// Adding to a nested folder must never silently give it an extra root entry.
-// The caller holds the account membership clock until the transaction commits.
-func (s *Store) ensureCollectionFolder(ctx context.Context, tx *sql.Tx, user, folder string) error {
-	query := "SELECT 1 FROM ls_collection_parents WHERE account_id=? AND folder_id=? LIMIT 1"
-	if s.dialect == "mariadb" {
-		// An import transaction may have taken a snapshot before acquiring the clock.
-		query += " FOR UPDATE"
-	}
-	var exists int
-	err := tx.QueryRowContext(ctx, s.bind(query), user, folder).Scan(&exists)
-	if errors.Is(err, sql.ErrNoRows) {
-		_, err = tx.ExecContext(ctx, s.bind(insertParent), user, folder, "")
-	}
-	return err
-}
 
 // CollectionTree projects the graph, memberships, revision and online metadata
 // from the same database snapshot, including folders without any members.
@@ -62,6 +48,10 @@ func (s *Store) CollectionTree(ctx context.Context, user string) (CollectionTree
 	}
 	tree := CollectionTree{Revision: strconv.FormatInt(tick, 10)}
 	tree.Parents, err = s.collectionParents(ctx, tx, user)
+	if err != nil {
+		return CollectionTree{}, err
+	}
+	tree.Labels, err = s.collectionLabels(ctx, tx, user)
 	if err != nil {
 		return CollectionTree{}, err
 	}
@@ -200,44 +190,44 @@ func cycle(parents map[string][]string, name, parent string) bool {
 }
 
 func (s *Store) editFolder(ctx context.Context, tx *sql.Tx, user string, parents map[string][]string, e CollectionEdit) error {
-	name, parent, dst := e.Name, e.Parent, e.Destination
-	links := parents[name]
+	id, parent, dst := e.ID, e.Parent, e.Destination
 	if e.Action == "create" {
-		if links != nil || !validCollectionName(name) {
+		if id != "" {
 			return ErrInvalid
 		}
-	} else if links == nil {
+		var err error
+		id, err = s.newFolderID(ctx, tx, user, e.Name)
+		if err != nil {
+			return err
+		}
+	} else if parents[id] == nil {
 		return ErrInvalid
 	}
+	links := parents[id]
 	switch e.Action {
 	case "rename":
-		if !validCollectionName(dst) || parents[dst] != nil {
+		if !validCollectionName(e.Name) {
 			return ErrInvalid
 		}
-		for _, stmt := range []string{
-			"UPDATE ls_collection_parents SET folder_id=? WHERE account_id=? AND folder_id=?",
-			"UPDATE ls_collection_parents SET parent_id=? WHERE account_id=? AND parent_id=?",
-			"UPDATE ls_memberships SET folder_id=? WHERE account_id=? AND folder_id=?",
-		} {
-			if _, err := tx.ExecContext(ctx, s.bind(stmt), dst, user, name); err != nil {
-				return err
-			}
-		}
-		return nil
+		_, err := tx.ExecContext(ctx, s.bind("UPDATE ls_collection_labels SET label=? WHERE account_id=? AND folder_id=?"), e.Name, user, id)
+		return err
 	case "delete":
 		for _, p := range parents {
-			if slices.Contains(p, name) {
+			if slices.Contains(p, id) {
 				return ErrInvalid
 			}
 		}
 		var count int
-		if err := tx.QueryRowContext(ctx, s.bind("SELECT COUNT(*) FROM ls_memberships WHERE account_id=? AND folder_id=?"), user, name).Scan(&count); err != nil {
+		if err := tx.QueryRowContext(ctx, s.bind("SELECT COUNT(*) FROM ls_memberships WHERE account_id=? AND folder_id=?"), user, id).Scan(&count); err != nil {
 			return err
 		}
 		if count != 0 {
 			return ErrInvalid
 		}
-		_, err := tx.ExecContext(ctx, s.bind("DELETE FROM ls_collection_parents WHERE account_id=? AND folder_id=?"), user, name)
+		if _, err := tx.ExecContext(ctx, s.bind("DELETE FROM ls_collection_parents WHERE account_id=? AND folder_id=?"), user, id); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, s.bind("DELETE FROM ls_collection_labels WHERE account_id=? AND folder_id=?"), user, id)
 		return err
 	case "move", "unlink":
 		if !slices.Contains(links, parent) {
@@ -245,7 +235,7 @@ func (s *Store) editFolder(ctx context.Context, tx *sql.Tx, user string, parents
 		}
 		if e.Action == "unlink" {
 			if len(links) > 1 {
-				return changed(tx.ExecContext(ctx, s.bind("DELETE FROM ls_collection_parents WHERE account_id=? AND folder_id=? AND parent_id=?"), user, name, parent))
+				return changed(tx.ExecContext(ctx, s.bind("DELETE FROM ls_collection_parents WHERE account_id=? AND folder_id=? AND parent_id=?"), user, id, parent))
 			}
 			// A folder must stay reachable. Only explicit deletion removes a folder.
 			dst = ""
@@ -253,12 +243,12 @@ func (s *Store) editFolder(ctx context.Context, tx *sql.Tx, user string, parents
 	case "create", "link":
 		dst = parent
 	}
-	if dst != "" && parents[dst] == nil || slices.Contains(links, dst) || cycle(parents, name, dst) {
+	if dst != "" && parents[dst] == nil || slices.Contains(links, dst) || cycle(parents, id, dst) {
 		return ErrInvalid
 	}
 	if e.Action == "move" || e.Action == "unlink" {
-		return changed(tx.ExecContext(ctx, s.bind("UPDATE ls_collection_parents SET parent_id=? WHERE account_id=? AND folder_id=? AND parent_id=?"), dst, user, name, parent))
+		return changed(tx.ExecContext(ctx, s.bind("UPDATE ls_collection_parents SET parent_id=? WHERE account_id=? AND folder_id=? AND parent_id=?"), dst, user, id, parent))
 	}
-	_, err := tx.ExecContext(ctx, s.bind(insertParent), user, name, dst)
+	_, err := tx.ExecContext(ctx, s.bind(insertParent), user, id, dst)
 	return err
 }

@@ -275,7 +275,7 @@ func TestUpgradeAndReopen(t *testing.T) {
 	}
 	defer db.Close()
 	ctx := t.Context()
-	edge := Membership{ID: "old", Folder: "folder", Item: "item"}
+	edge := Membership{ID: "old", FolderID: "folder", Folder: "folder", Item: "item"}
 	for _, stmt := range []string{
 		"CREATE TABLE ls_schema (singleton INTEGER PRIMARY KEY, version_num INTEGER NOT NULL)",
 		"INSERT INTO ls_schema VALUES (1,1)",

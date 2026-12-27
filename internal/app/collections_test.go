@@ -49,13 +49,13 @@ func TestCollectionCommands(t *testing.T) {
 	oldRevision := library().Collections.Revision
 	run(edit(wire.CollectionEdit{Action: "create", Name: "parent"}))
 	conflict(wire.Command{Op: "add", Item: library().Items[0].ID, Folder: "obsolete", Revision: oldRevision})
-	run(edit(wire.CollectionEdit{Action: "create", Name: "child", Parent: "parent"}))
-	stale := edit(wire.CollectionEdit{Action: "delete", Name: "child"})
+	run(edit(wire.CollectionEdit{Action: "create", Name: "child", Parent: library().Collections.Folders[0].ID}))
+	stale := edit(wire.CollectionEdit{Action: "delete", ID: library().Collections.Folders[0].ID})
 	run(wire.Command{Op: "add", Folder: "child", Item: library().Items[0].ID})
 	conflict(stale)
 	data := library()
 	f := data.Collections.Folders[0]
-	if f.Name != "child" || len(f.Parents) != 1 || f.Parents[0] != "parent" || f.Count != 1 {
+	if f.Name != "child" || len(f.Parents) != 1 || f.Parents[0] != data.Collections.Folders[1].ID || f.Count != 1 {
 		t.Fatal(f)
 	}
 	edge := data.Memberships[0].ID
@@ -64,7 +64,7 @@ func TestCollectionCommands(t *testing.T) {
 	approval := wire.Command{Op: "preview", Edge: edge, Revision: data.Extension.Revision}
 	approval.Preview = run(approval).Preview
 	approval.Op = "unlink"
-	run(edit(wire.CollectionEdit{Action: "rename", Name: "child", Destination: "moved"}))
+	run(edit(wire.CollectionEdit{Action: "rename", ID: f.ID, Name: "moved"}))
 	conflict(approval)
 	run(wire.Command{Op: "preferences", Enabled: false, Sort: "title"})
 	run(edit(unlink))
@@ -80,8 +80,8 @@ func TestCollectionCommands(t *testing.T) {
 	if err != nil || len(other.Collections.Folders) != 0 {
 		t.Fatal("account leak", err)
 	}
-	run(edit(wire.CollectionEdit{Action: "delete", Name: "moved"}))
-	run(edit(wire.CollectionEdit{Action: "delete", Name: "parent"}))
+	run(edit(wire.CollectionEdit{Action: "delete", ID: f.ID}))
+	run(edit(wire.CollectionEdit{Action: "delete", ID: f.Parents[0]}))
 	if _, err = os.Stat(file); err != nil {
 		t.Fatal(err)
 	}
