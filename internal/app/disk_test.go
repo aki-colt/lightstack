@@ -96,6 +96,12 @@ func TestDiskWorkflow(t *testing.T) {
 	check(filepath.Join(two, "新卷", "新名.TXT"))
 	a.Close()
 	a = start()
+	if err := a.refresh(ctx, time.Now(), true); err != nil {
+		t.Fatal(err)
+	}
+	if r := lib(); len(r.Items) != 1 || r.Items[0].ID != item.ID {
+		t.Fatal("moved upload did not survive immediate restart")
+	}
 	for i := 2; i <= 4; i++ {
 		if e = a.refresh(ctx, time.Now().Add(time.Duration(i)*time.Minute), true); e != nil {
 			t.Fatal(e)

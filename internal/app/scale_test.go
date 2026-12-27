@@ -40,7 +40,10 @@ func TestWatchScale(t *testing.T) {
 		t.Fatal("expected a short sample")
 	}
 	// Append an ISO BMFF free-space box extending through EOF.
-	mp4 = append(mp4, 0, 0, 0, 0, 'f', 'r', 'e', 'e')
+	sparse := os.Getenv("LIGHTSTACK_SCALE_DENSE") == ""
+	if sparse {
+		mp4 = append(mp4, 0, 0, 0, 0, 'f', 'r', 'e', 'e')
+	}
 	var first string
 	for i := range 500 {
 		d := one
@@ -54,8 +57,10 @@ func TestWatchScale(t *testing.T) {
 		if e = os.WriteFile(p, mp4, 0600); e != nil {
 			t.Fatal(e)
 		}
-		if e = os.Truncate(p, 32<<20); e != nil {
-			t.Fatal(e)
+		if sparse {
+			if e = os.Truncate(p, 32<<20); e != nil {
+				t.Fatal(e)
+			}
 		}
 	}
 	a := start()

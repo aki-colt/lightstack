@@ -232,7 +232,7 @@ func (l *Library) RefreshIndexed(ctx context.Context, now time.Time, settle bool
 				if plan != nil && plan.roots[l] != nil && plan.roots[l].LegacyUntil != 0 && actual.ModTime().UnixNano() <= plan.roots[l].LegacyUntil {
 					quick = false
 				}
-				x, e = l.inspectMode(ctx, name, ext, expected, "", quick, &r.ReadBytes)
+				x, e = l.scanOne(ctx, name, ext, expected, quick, &r.ReadBytes)
 			}
 			if e != nil {
 				r.Errors++
@@ -282,6 +282,8 @@ func (l *Library) RefreshIndexed(ctx context.Context, now time.Time, settle bool
 		return r, fs.ErrClosed
 	}
 	if generation != l.generation {
+		r.Pending++
+		r.Recheck = time.Second
 		return r, nil
 	}
 	for i, it := range items {

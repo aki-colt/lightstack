@@ -29,6 +29,9 @@ func slot(name string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(na
 
 func DecodeIndex(data map[string]string, cutoff int64) *FileIndex {
 	idx := &FileIndex{rows: make(map[string]*scanRow, len(data)), LegacyUntil: cutoff}
+	if data["baseline"] == "complete" {
+		idx.LegacyUntil = 0
+	}
 	for k, raw := range data {
 		var row scanRow
 		if json.Unmarshal([]byte(raw), &row) != nil || row.Item.ID == "" || row.Identity == "" || row.Changed == 0 || !fs.ValidPath(filepath.ToSlash(row.Name)) || k != slot(row.Name) {
@@ -37,6 +40,29 @@ func DecodeIndex(data map[string]string, cutoff int64) *FileIndex {
 		idx.rows[row.Name] = &row
 	}
 	return idx
+}
+
+// DiskPatch joins a successful upload or rename to the same SQL transaction
+// as its identity mapping. A restart need not wait for a scheduled scan.
+func DiskPatch(remove []DiskMove, add []PreparedImport) map[string]string {
+	updates := map[string]string{}
+	for _, m := range remove {
+		updates[slot(filepath.FromSlash(m.Before))] = ""
+	}
+	for _, in := range add {
+		x := in.file
+		x.item = in.Item
+		r := rowFor(x)
+		if r.Identity == "" || r.Changed == 0 {
+			continue
+		}
+		b, _ := json.Marshal(r)
+		updates[slot(x.name)] = string(b)
+	}
+	return updates
+}
+func rowFor(x file) scanRow {
+	return scanRow{Name: x.name, Identity: identity(x.info), Size: x.info.Size(), Modified: x.info.ModTime().UnixNano(), Changed: x.changed, Item: x.item, Digest: x.digest, Expanded: x.expanded}
 }
 
 type prior struct {
@@ -119,6 +145,10 @@ func (p *ScanPlan) Receipt(l *Library, name, id string, st os.FileInfo) (Prepare
 func (idx *FileIndex) Delta(l *Library, complete bool) (*FileIndex, map[string]string) {
 	next := &FileIndex{LegacyUntil: idx.LegacyUntil, rows: make(map[string]*scanRow, len(idx.rows))}
 	changes := map[string]string{}
+	if complete && idx.LegacyUntil != 0 {
+		next.LegacyUntil = 0
+		changes["baseline"] = "complete"
+	}
 	save := func(row scanRow) {
 		next.rows[row.Name] = &row
 		b, _ := json.Marshal(row)
@@ -130,11 +160,10 @@ func (idx *FileIndex) Delta(l *Library, complete bool) (*FileIndex, map[string]s
 		if x.changed == 0 || filepath.Base(filepath.Dir(x.name)) == ".lightstack-uploads" {
 			continue
 		}
-		id := identity(x.info)
-		if id == "" {
+		r := rowFor(x)
+		if r.Identity == "" {
 			continue
 		}
-		r := scanRow{Name: x.name, Identity: id, Size: x.info.Size(), Modified: x.info.ModTime().UnixNano(), Changed: x.changed, Item: x.item, Digest: x.digest, Expanded: x.expanded}
 		if old := idx.rows[x.name]; old != nil && *old == r {
 			next.rows[x.name] = old
 		} else {

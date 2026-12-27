@@ -191,7 +191,7 @@ func (a *App) refreshOne(ctx context.Context, now time.Time, d attachedFolder, p
 		d.stats, e = d.lib.RefreshIndexed(ctx, now, watched, plan)
 		if e == nil && watched {
 			next, delta := d.index.Delta(d.lib, d.stats.Errors == 0 && d.stats.Pending == 0)
-			if err := a.db.PatchFileIndex(ctx, a.indexKey(d), delta); err != nil {
+			if err := a.writeScanDelta(ctx, d, before, delta); err != nil {
 				if before == nil {
 					d.lib.Close()
 				}
@@ -212,6 +212,37 @@ func (a *App) refreshOne(ctx context.Context, now time.Time, d attachedFolder, p
 
 	a.finishRefresh(d, before, e)
 	return nil
+}
+
+// The writer already holds publishMu. Invalidate the current plan rather
+// than letting its old snapshot replace a committed upload or rename.
+func (a *App) invalidateIndex(lib *media.Library) {
+	for i := range a.scan.active {
+		d := &a.scan.active[i]
+		if d.lib == lib {
+			d.index = nil
+			d.indexEpoch++
+		}
+	}
+}
+func (a *App) writeScanDelta(ctx context.Context, d attachedFolder, before *media.Library, delta map[string]string) error {
+	if len(delta) == 0 {
+		return nil
+	}
+	a.publishMu.RLock()
+	defer a.publishMu.RUnlock()
+	for _, current := range a.scan.active {
+		if current.Path == d.Path && current.lib == before && current.indexEpoch == d.indexEpoch {
+			return a.db.PatchFileIndex(ctx, a.indexKey(d), delta)
+		}
+	}
+	return nil
+}
+func (a *App) filePatch(d diskDir, remove []media.DiskMove, add []media.PreparedImport) store.IndexPatch {
+	if !a.watched(d.Path) {
+		return store.IndexPatch{}
+	}
+	return store.IndexPatch{Root: a.indexKey(d.attachedFolder), Changes: media.DiskPatch(remove, add)}
 }
 
 // An in-flight upload owns its destination. Never detach it under a writer.
@@ -240,7 +271,9 @@ func (a *App) finishRefresh(d attachedFolder, before *media.Library, scanErr err
 			}
 			actual.tree, actual.Key, actual.lib = d.tree, d.Key, d.lib
 		}
-		actual.index = d.index
+		if actual.indexEpoch == d.indexEpoch {
+			actual.index = d.index
+		}
 		actual.missing, actual.restorePending = d.missing, d.restorePending
 		return
 	}

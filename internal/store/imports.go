@@ -89,6 +89,9 @@ func (s *Store) FindImport(ctx context.Context, library, user, operation string)
 // Only the winning attempt may add edges, even if a replay supplies exactly
 // the same item and path after the user has since removed a membership.
 func (s *Store) CommitImport(ctx context.Context, in Import, folders []string, selected ...string) (Import, error) {
+	return s.CommitIndexedImport(ctx, in, IndexPatch{}, folders, selected...)
+}
+func (s *Store) CommitIndexedImport(ctx context.Context, in Import, patch IndexPatch, folders []string, selected ...string) (Import, error) {
 	if !in.valid(folders) || len(folders)+len(selected) > 128 {
 		return Import{}, ErrInvalid
 	}
@@ -117,6 +120,9 @@ func (s *Store) CommitImport(ctx context.Context, in Import, folders []string, s
 		}
 		if winner != attempt {
 			return nil
+		}
+		if err := s.writeIndex(ctx, tx, patch); err != nil {
+			return err
 		}
 		if in.Version != "" {
 			if err := validate(in.Version); err != nil {

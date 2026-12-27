@@ -19,7 +19,7 @@ func (s *Store) DiskAliases(ctx context.Context, library string) (map[string]str
 	return aliases, rows.Err()
 }
 
-func (s *Store) RebindVersions(ctx context.Context, library string, ids map[string]string) error {
+func (s *Store) RebindVersions(ctx context.Context, library string, ids map[string]string, patches ...IndexPatch) error {
 	if len(ids) == 0 {
 		return nil
 	}
@@ -42,6 +42,11 @@ func (s *Store) RebindVersions(ctx context.Context, library string, ids map[stri
 		}
 		if _, err := tx.ExecContext(ctx, s.bind("INSERT INTO ls_disk_versions(library_id,version_id,item_id) VALUES(?,?,?)"), library, version, id); err != nil {
 			return err
+		}
+	}
+	for _, patch := range patches {
+		if e := s.writeIndex(ctx, tx, patch); e != nil {
+			return e
 		}
 	}
 	return tx.Commit()

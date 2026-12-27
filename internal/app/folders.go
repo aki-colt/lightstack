@@ -37,6 +37,7 @@ type attachedFolder struct {
 	tree
 	lib            *media.Library
 	restorePending bool
+	indexEpoch     uint64
 	index          *media.FileIndex
 	missing        int
 	stats          media.RefreshStats

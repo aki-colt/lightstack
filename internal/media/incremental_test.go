@@ -9,6 +9,58 @@ import (
 	"time"
 )
 
+// A legacy movie must keep its old key across the first upgrade pass,
+// then be restorable without opening its body on the next launch.
+func TestLegacyWatchIdentityAndDelta(t *testing.T) {
+	dir := t.TempDir()
+	name := filepath.Join(dir, "movie.mp4")
+	if e := os.WriteFile(name, fixtureMovie(), 0600); e != nil {
+		t.Fatal(e)
+	}
+	legacy, e := OpenScoped(t.Context(), dir, "nas-Video")
+	if e != nil {
+		t.Fatal(e)
+	}
+	id := legacy.Items[0].ID
+	legacy.Close()
+	now := time.Now().Add(time.Hour)
+	l, e := OpenWatched(dir, "nas-Video")
+	if e != nil {
+		t.Fatal(e)
+	}
+	idx := DecodeIndex(nil, now.UnixNano())
+	scan := func() RefreshStats {
+		p := PlanScan(map[*Library]*FileIndex{l: idx})
+		r, e := l.RefreshIndexed(t.Context(), now, true, p)
+		if e != nil {
+			t.Fatal(e)
+		}
+		now = now.Add(time.Minute)
+		return r
+	}
+	scan()
+	scan()
+	if len(l.Items) != 1 || l.Items[0].ID != id || l.files[id].digest == "" {
+		t.Fatal("old ID changed")
+	}
+	_, delta := idx.Delta(l, true)
+	l.Close()
+	idx = DecodeIndex(delta, now.UnixNano())
+	l, e = OpenWatched(dir, "nas-Video")
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer l.Close()
+	if r := scan(); r.Reused != 1 || r.ReadBytes != 0 || l.Items[0].ID != id {
+		t.Fatal(r)
+	}
+	if _, d := idx.Delta(l, true); len(d) != 0 {
+		t.Fatal("unchanged writes", len(d))
+	}
+	if idx.LegacyUntil != 0 {
+		t.Fatal("legacy work was not checkpointed")
+	}
+}
 func TestWatchedVideoSkipsContentDigest(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "movie.mp4")

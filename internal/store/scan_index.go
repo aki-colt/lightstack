@@ -30,29 +30,40 @@ func (s *Store) PatchFileIndex(ctx context.Context, root string, changes map[str
 	if len(changes) == 0 {
 		return nil
 	}
-	return s.atomic(ctx, func(tx *sql.Tx) error {
-		del, e := tx.PrepareContext(ctx, s.bind("DELETE FROM ls_file_index WHERE root_id=? AND slot_id=?"))
-		if e != nil {
+	return s.atomic(ctx, func(tx *sql.Tx) error { return s.writeIndex(ctx, tx, IndexPatch{root, changes}) })
+}
+
+type IndexPatch struct {
+	Root    string
+	Changes map[string]string
+}
+
+func (s *Store) writeIndex(ctx context.Context, tx *sql.Tx, p IndexPatch) error {
+	if len(p.Changes) == 0 {
+		return nil
+	}
+	root, changes := p.Root, p.Changes
+	del, e := tx.PrepareContext(ctx, s.bind("DELETE FROM ls_file_index WHERE root_id=? AND slot_id=?"))
+	if e != nil {
+		return e
+	}
+	defer del.Close()
+	put, e := tx.PrepareContext(ctx, s.bind("INSERT INTO ls_file_index(root_id,slot_id,record_json) VALUES(?,?,?)"))
+	if e != nil {
+		return e
+	}
+	defer put.Close()
+	for k, v := range changes {
+		if _, e = del.ExecContext(ctx, root, k); e != nil {
 			return e
 		}
-		defer del.Close()
-		put, e := tx.PrepareContext(ctx, s.bind("INSERT INTO ls_file_index(root_id,slot_id,record_json) VALUES(?,?,?)"))
-		if e != nil {
-			return e
-		}
-		defer put.Close()
-		for k, v := range changes {
-			if _, e = del.ExecContext(ctx, root, k); e != nil {
+		if v != "" {
+			if _, e = put.ExecContext(ctx, root, k, v); e != nil {
 				return e
 			}
-			if v != "" {
-				if _, e = put.ExecContext(ctx, root, k, v); e != nil {
-					return e
-				}
-			}
 		}
-		return nil
-	})
+	}
+	return nil
 }
 
 func (s *Store) LegacyCutoff(ctx context.Context, library string) (int64, error) {

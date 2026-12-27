@@ -100,10 +100,14 @@ func (a *App) moveDisk(ctx context.Context, user string, d diskDir, c wire.Comma
 	}
 	a.publishMu.Lock()
 	defer a.publishMu.Unlock()
-	if e = a.db.RebindVersions(context.WithoutCancel(ctx), a.principal(""), aliases); e != nil {
+	if e = a.db.RebindVersions(context.WithoutCancel(ctx), a.principal(""), aliases, a.filePatch(d, moves, nil), a.filePatch(dst, nil, add)); e != nil {
 		return e
 	}
 	committed = true
+	a.invalidateIndex(d.lib)
+	if d.lib != dst.lib {
+		a.invalidateIndex(dst.lib)
+	}
 	d.lib.UpdateDisk(moves, nil)
 	dst.lib.UpdateDisk(nil, add)
 	return nil

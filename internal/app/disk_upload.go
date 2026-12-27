@@ -163,10 +163,11 @@ func (a *App) uploadDisk(ctx context.Context, user string, m wire.Upload, next N
 	rec.Item, rec.Metadata = in.Item.ID, string(b)
 	a.publishMu.Lock()
 	defer a.publishMu.Unlock()
-	saved, e := a.db.CommitImport(context.WithoutCancel(ctx), rec, m.Folders, m.CollectionIDs...)
+	saved, e := a.db.CommitIndexedImport(context.WithoutCancel(ctx), rec, a.filePatch(d, nil, []media.PreparedImport{in}), m.Folders, m.CollectionIDs...)
 	if e != nil || saved.Item != rec.Item {
 		return zero, store.ErrConflict
 	}
+	a.invalidateIndex(d.lib)
 	a.visible[in.Item.ID] = in.Item
 	d.lib.UpdateDisk(nil, []media.PreparedImport{in})
 	return in.Item, nil
