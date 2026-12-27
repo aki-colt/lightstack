@@ -5,9 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 )
 
-const schemaVersion = 15
+const schemaVersion = 16
 
 // MariaDB DDL may commit independently. Keep each version additive and
 // replayable, and advance its marker only after all of its statements succeed.
@@ -189,6 +190,17 @@ func (s *Store) migration(version int) []string {
 			seed += " ON DUPLICATE KEY UPDATE label=VALUES(label)"
 		}
 		return []string{fmt.Sprintf("CREATE TABLE IF NOT EXISTS ls_collection_labels (account_id %[1]s NOT NULL,folder_id %[1]s NOT NULL,label %[1]s NOT NULL,PRIMARY KEY(account_id,folder_id))%[2]s", key, engine), seed}
+	case 16:
+		// Only pre-existing libraries need a one-time legacy video ID check.
+		seed := fmt.Sprintf("INSERT INTO ls_scan_upgrade(library_id,cutoff_ns) SELECT library_id,%d FROM ls_scan_roots WHERE NOT EXISTS (SELECT 1 FROM ls_scan_upgrade u WHERE u.library_id=ls_scan_roots.library_id)", time.Now().UnixNano())
+		payload := "TEXT"
+		if s.dialect == "mariadb" {
+			payload = "MEDIUMBLOB"
+		}
+		return []string{
+			fmt.Sprintf("CREATE TABLE IF NOT EXISTS ls_scan_upgrade (library_id %[1]s PRIMARY KEY,cutoff_ns BIGINT NOT NULL)%[2]s", key, engine), seed,
+			fmt.Sprintf("CREATE TABLE IF NOT EXISTS ls_file_index (root_id %[1]s NOT NULL,slot_id %[1]s NOT NULL,record_json %[3]s NOT NULL,PRIMARY KEY(root_id,slot_id))%[2]s", key, engine, payload),
+		}
 	default:
 		panic("missing schema migration")
 	}
