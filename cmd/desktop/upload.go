@@ -45,6 +45,7 @@ func (x *screen) upload() {
 	var operations []string
 	more, pending := ui.NewSignal(false), ui.NewSignal(false)
 	fileInfo, problem := ui.NewSignal(""), ui.NewSignal("")
+	selectedShelves := ui.NewSignalFunc([]string(nil), slices.Equal[[]string])
 	title, author, folders := ui.NewSignal(""), ui.NewSignal(""), ui.NewSignal("")
 	alias, tags, year, summary := ui.NewSignal(""), ui.NewSignal(""), ui.NewSignal(""), ui.NewSignal("")
 	var cancel context.CancelFunc
@@ -120,8 +121,13 @@ func (x *screen) upload() {
 			problem.Set("请选择存放目录")
 			return
 		}
+		newNames, existing, ok := x.shelfIndex().resolveUpload(folderNames(folders.Peek()), selectedShelves.Peek())
+		if !ok {
+			problem.Set("存在同名收藏夹，请从已有收藏夹中选择，再移除手填的重复名称。")
+			return
+		}
 		bundle := comic.Peek()
-		m := wire.Upload{Physical: slices.ContainsFunc(x.data.DiskRoots, func(root string) bool { return target.Peek() == root || strings.HasPrefix(target.Peek(), root+"/") }), OutputName: output.Peek(), FolderRevision: x.data.FolderRevision, Operation: operation, Destination: target.Peek(), Count: len(files), Title: title.Peek(), Year: y, Author: author.Peek(), Tags: tags.Peek(), Alias: alias.Peek(), Summary: summary.Peek(), Folders: folderNames(folders.Peek())}
+		m := wire.Upload{Physical: slices.ContainsFunc(x.data.DiskRoots, func(root string) bool { return target.Peek() == root || strings.HasPrefix(target.Peek(), root+"/") }), OutputName: output.Peek(), FolderRevision: x.data.FolderRevision, Operation: operation, Destination: target.Peek(), Count: len(files), Title: title.Peek(), Year: y, Author: author.Peek(), Tags: tags.Peek(), Alias: alias.Peek(), Summary: summary.Peek(), CollectionIDs: existing, Folders: newNames}
 		if files[0].relative != "" && !m.Physical {
 			problem.Set("请选择磁盘目录")
 			return
@@ -239,6 +245,7 @@ func (x *screen) upload() {
 					if len(files) == 1 || comic.Get() {
 						ui.TextInput(title).Label("作品标题").Placeholder("作品标题").Style(full)
 					}
+					x.uploadCollections(selectedShelves)
 					ui.TextInput(folders).Label("收藏夹").Placeholder("收藏夹，多个名称用逗号分隔").Style(full)
 					line(func() {
 						ui.TextInput(author).Label("作者").Placeholder("作者").Style(s.Grow(1))

@@ -24,14 +24,14 @@ const (
 // Keep only the immutable selection and import fields. The display label is
 // independent of both the operation identity and the published metadata.
 type artworkRequest struct {
-	query, image, destination, revision, folder, operation string
-	page, index                                            int
+	query, image, destination, revision, folder, collectionID, operation string
+	page, index                                                          int
 }
 
 func (r artworkRequest) command() wire.Command {
 	return wire.Command{Op: "artwork.import", Sources: []string{"artic"}, Query: r.query,
 		Page: r.page, HitIndex: r.index, ImageID: r.image, Destination: r.destination,
-		FolderRevision: r.revision, Folder: r.folder, Operation: r.operation}
+		FolderRevision: r.revision, Folder: r.folder, CollectionID: r.collectionID, Operation: r.operation}
 }
 
 type download struct {
@@ -71,7 +71,7 @@ func (a *App) downloadCommand(ctx context.Context, account, user, session string
 		}
 		req := artworkRequest{
 			query: strings.TrimSpace(c.Query), page: c.Page, index: c.HitIndex, image: c.ImageID,
-			destination: c.Destination, revision: c.FolderRevision, folder: strings.TrimSpace(c.Folder), operation: c.Operation,
+			destination: c.Destination, revision: c.FolderRevision, folder: strings.TrimSpace(c.Folder), collectionID: c.CollectionID, operation: c.Operation,
 		}
 		title := strings.TrimSpace(c.JobTitle)
 		if title == "" || len(title) > 512 || !utf8.ValidString(title) || strings.IndexFunc(title, unicode.IsControl) >= 0 {

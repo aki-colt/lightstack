@@ -63,4 +63,17 @@ func TestDuplicateCollectionsAndUpgrade(t *testing.T) {
 	if _, e := s.AddTarget(ctx, "other", CollectionTarget{ID: id}, "book", ""); !errors.Is(e, ErrInvalid) {
 		t.Fatal("foreign ID", e)
 	}
+
+	rec := Import{Library: "lib", User: "u", Operation: "op", Item: "second", Path: "x", Fingerprint: "test", Metadata: "{}"}
+	if _, e := s.CommitImport(ctx, rec, nil, id); e != nil {
+		t.Fatal(e)
+	}
+	if e := s.AddLinkTarget(ctx, "u", CollectionTarget{ID: id}, linkID(500), "{}"); e != nil {
+		t.Fatal(e)
+	}
+	for _, m := range tree().Edges {
+		if m.Item != "book" && m.FolderID != id {
+			t.Fatal(m)
+		}
+	}
 }

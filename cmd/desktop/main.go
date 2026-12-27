@@ -251,7 +251,6 @@ func (x *screen) logout() {
 	})
 }
 func (x *screen) refresh() {
-	x.covers.reset()
 	x.send(wire.Command{Op: "library"}, x.showLibrary)
 }
 func (x *screen) syncLibrary(r wire.Reply) {
@@ -494,8 +493,8 @@ func (x *screen) workRow(it wire.Item, edge *wire.Membership, selected *ui.Signa
 					}
 				}
 			case "add":
-				x.collectionPicker(it.ID, "收藏夹名称", "保存", func(folder string) {
-					cmd := wire.Command{Op: "add", Item: it.ID, Folder: folder}
+				x.collectionPicker(it.ID, "收藏夹名称", "保存", func(folder, id string, create bool) {
+					cmd := wire.Command{CollectionID: id, NewCollection: create, Op: "add", Item: it.ID, Folder: folder}
 					if c := x.data.Collections; c != nil {
 						cmd.Revision = c.Revision
 					}

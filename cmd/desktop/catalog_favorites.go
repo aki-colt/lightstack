@@ -25,16 +25,17 @@ func (x *screen) favoriteLink(d *discoveryState, index int, hit wire.Hit) {
 	message := ui.NewSignal("")
 	closed := false
 	ui.OnCleanup(func() { closed = true })
-	save := func(name string) {
+	save := func(name, id string, create bool) {
 		if x.busy || closed {
 			return
 		}
 		name = strings.TrimSpace(name)
-		if name == "" || len(name) > 96 {
+		if (name == "" && id == "") || len(name) > 96 {
 			message.Set("请填写收藏夹名称，最多 96 字节。")
 			return
 		}
 		cmd := d.request(d.rows[d.active].Page)
+		cmd.CollectionID, cmd.NewCollection = id, create
 		cmd.Op, cmd.HitIndex, cmd.Item, cmd.Folder = "sources.favorite", index, hit.URL, name
 		message.Set("正在保存…")
 		api := x.api
@@ -52,6 +53,9 @@ func (x *screen) favoriteLink(d *discoveryState, index int, hit wire.Hit) {
 			x.data.Collections, x.data.InactiveMemberships = r.Collections, r.InactiveMemberships
 			if !closed {
 				editing.Set(false)
+				if id != "" {
+					name = x.shelfIndex().label(id)
+				}
 				message.Set("已保存到「" + name + "」")
 			}
 		}, func(error) {

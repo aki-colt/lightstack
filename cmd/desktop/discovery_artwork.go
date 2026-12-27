@@ -50,7 +50,7 @@ func (m artworkDownloads) prepare(c wire.Command, target, folder string) (wire.C
 		if prior.FolderRevision != c.FolderRevision {
 			return wire.Command{}, errors.New("存储位置已变更，请先核对资源库，再刷新并重新选择。")
 		}
-		if prior.Destination != target || prior.Folder != folder {
+		if prior.Destination != target || prior.Folder != folder || prior.CollectionID != c.CollectionID {
 			return wire.Command{}, errors.New("此图有待确认的入库操作，请收起详情后重新打开。")
 		}
 		// The same image may also appear on a different search page.
@@ -131,6 +131,8 @@ func (x *screen) artworkImport(c wire.Command, downloads artworkDownloads) {
 	ui.OnCleanup(func() { closed = true })
 	target := ui.NewSignal(targets[0])
 	folder := ui.NewSignal("")
+	g := x.shelfIndex()
+	selected := ui.NewSignal("")
 	pending := ui.NewSignal(false)
 	message := ui.NewSignal("")
 	state := ui.NewSignal(downloads[c.ImageID])
@@ -141,6 +143,22 @@ func (x *screen) artworkImport(c wire.Command, downloads artworkDownloads) {
 		destination, name := target.Peek(), folder.Peek()
 		if prior := state.Peek().request; prior != nil {
 			destination, name = prior.Destination, prior.Folder
+			c.CollectionID = prior.CollectionID
+		} else {
+			c.CollectionID = selected.Peek()
+			if c.CollectionID != "" {
+				name = ""
+			} else if strings.TrimSpace(name) != "" {
+				_, ids, ok := g.resolveUpload([]string{strings.TrimSpace(name)}, nil)
+				if !ok {
+					message.Set("请选择具体的同名收藏夹")
+					return
+				}
+				if len(ids) == 1 {
+					c.CollectionID = ids[0]
+					name = ""
+				}
+			}
 		}
 		cmd, err := downloads.prepare(c, destination, name)
 		if err != nil {
@@ -195,7 +213,9 @@ func (x *screen) artworkImport(c wire.Command, downloads artworkDownloads) {
 		}
 		if prior := rec.request; prior != nil {
 			note("提交未确认。请检查下载任务，重试将沿用原请求，保存到 " + prior.Destination + "。")
-			if prior.Folder != "" {
+			if prior.CollectionID != "" {
+				note("收藏夹  ·  " + g.label(prior.CollectionID))
+			} else if prior.Folder != "" {
 				note("收藏夹  ·  " + prior.Folder)
 			}
 			button("重试提交", submit)
@@ -219,7 +239,19 @@ func (x *screen) artworkImport(c wire.Command, downloads artworkDownloads) {
 			})
 		}
 		line(func() {
-			ui.TextInput(folder).Label("入库收藏夹").Placeholder("收藏夹（可选）").Style(s.MinWidth(140), s.Grow(1))
+			if len(g.ids) > 0 {
+				ui.SelectNamed(selected, append([]string{""}, g.ids...), func(id string) string {
+					if id == "" {
+						return "不指定 / 新建"
+					}
+					return g.label(id)
+				}).Label("已有收藏夹").Style(s.Width(200))
+			}
+			ui.Dynamic(func() {
+				if selected.Get() == "" {
+					ui.TextInput(folder).Label("入库收藏夹").Placeholder("收藏夹（可选）").Style(s.MinWidth(140), s.Grow(1))
+				}
+			})
 			primary("下载入库", submit)
 		})
 	})

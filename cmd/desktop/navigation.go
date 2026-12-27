@@ -50,7 +50,12 @@ func (x *screen) navigation(tab *ui.Signal[string], choose func(string)) {
 					}
 				})
 			}
-			tool("刷新", x.refresh)
+			tool("刷新", func() {
+				if !x.busy {
+					x.covers.reset()
+					x.refresh()
+				}
+			})
 			tool("设置", func() { choose("设置") }).Style(s.TextColor(func() s.Color {
 				if tab.Get() == "设置" {
 					return accent

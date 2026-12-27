@@ -9,21 +9,25 @@ import (
 // A folder may have several entries. Keep the actual navigation path, not
 // a single parent pointer, and only offer destinations outside the subtree.
 type collectionIndex struct {
-	names    []string
-	folders  map[string]wire.CollectionFolder
-	children map[string][]string
+	labels, suffix map[string]string
+	ids            []string
+	folders        map[string]wire.CollectionFolder
+	children       map[string][]string
 }
 
 func indexCollections(folders []wire.CollectionFolder) collectionIndex {
-	g := collectionIndex{folders: map[string]wire.CollectionFolder{}, children: map[string][]string{}}
+	g := collectionIndex{labels: map[string]string{}, suffix: map[string]string{}, folders: map[string]wire.CollectionFolder{}, children: map[string][]string{}}
 	for _, f := range folders {
-		g.names = append(g.names, f.Name)
-		g.folders[f.Name] = f
+		f.ID = folderKey(f)
+		g.ids = append(g.ids, f.ID)
+		g.folders[f.ID] = f
 	}
-	slices.Sort(g.names)
-	for _, name := range g.names {
-		for _, p := range g.folders[name].Parents {
-			g.children[p] = append(g.children[p], name)
+	slices.Sort(g.ids)
+	g.buildLabels()
+	slices.SortStableFunc(g.ids, func(a, b string) int { return strings.Compare(g.label(a), g.label(b)) })
+	for _, id := range g.ids {
+		for _, p := range g.folders[id].Parents {
+			g.children[p] = append(g.children[p], id)
 		}
 	}
 	return g
@@ -31,11 +35,11 @@ func indexCollections(folders []wire.CollectionFolder) collectionIndex {
 
 func (g collectionIndex) trail(current []string) []string {
 	parent := ""
-	for i, name := range current {
-		if !slices.Contains(g.folders[name].Parents, parent) {
+	for i, id := range current {
+		if !slices.Contains(g.folders[id].Parents, parent) {
 			return current[:i]
 		}
-		parent = name
+		parent = id
 	}
 	return current
 }
@@ -69,9 +73,9 @@ func (g collectionIndex) available(start string, ancestors bool) []string {
 			result = append(result, "")
 		}
 	}
-	for _, name := range g.names {
-		if !blocked[name] {
-			result = append(result, name)
+	for _, id := range g.ids {
+		if !blocked[id] {
+			result = append(result, id)
 		}
 	}
 	return result
@@ -79,7 +83,7 @@ func (g collectionIndex) available(start string, ancestors bool) []string {
 func (g collectionIndex) moveOptions(folder string) []string { return g.available(folder, false) }
 func (g collectionIndex) linkOptions(parent string) []string { return g.available(parent, true) }
 
-func (x *screen) collectionNames(excludeItem string) []string {
+func (x *screen) collectionIDs(excludeItem string) []string {
 	if x.data.Collections == nil {
 		return nil
 	}
@@ -87,27 +91,23 @@ func (x *screen) collectionNames(excludeItem string) []string {
 	if excludeItem != "" {
 		for _, m := range x.data.Memberships {
 			if m.Item == excludeItem {
-				used[m.Folder] = true
+				used[membershipKey(m)] = true
 			}
 		}
 	}
 	var out []string
 	for _, f := range x.data.Collections.Folders {
-		if !used[f.Name] {
-			out = append(out, f.Name)
+		if !used[folderKey(f)] {
+			out = append(out, folderKey(f))
 		}
 	}
-	slices.Sort(out)
 	return out
 }
 
-func collectionNameError(value string, names []string) string {
+func collectionNameError(value string) string {
 	name := strings.TrimSpace(value)
-	switch {
-	case name == "" || len(name) > 96:
+	if name == "" || len(name) > 96 {
 		return "请输入收藏夹名称，最多 96 字节。"
-	case slices.Contains(names, name):
-		return "已有同名收藏夹，请更换名称或直接关联已有收藏夹。"
 	}
 	return ""
 }

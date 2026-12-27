@@ -184,3 +184,15 @@ func TestArtworkExplicitInteraction(t *testing.T) {
 		t.Fatal("missing submitted title")
 	}
 }
+
+func TestArtworkRetainsCollectionID(t *testing.T) {
+	m := artworkDownloads{}
+	c := wire.Command{ImageID: "same", CollectionID: "one"}
+	if _, e := m.prepare(c, "target", ""); e != nil {
+		t.Fatal(e)
+	}
+	c.CollectionID = "two"
+	if _, e := m.prepare(c, "target", ""); e == nil {
+		t.Fatal("changed the collection on retry")
+	}
+}

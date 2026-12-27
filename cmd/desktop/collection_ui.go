@@ -65,20 +65,20 @@ func (x *screen) collectionBrowser() {
 						location.Set(x.collectionTrail[len(x.collectionTrail)-1])
 					})
 				}
-				ui.Text(strings.Join(x.collectionTrail, "  /  ")).Style(s.Grow(1), s.FontSize(16), s.TextColor(ink), s.MaxLines(2)).TooltipTruncated()
+				ui.Text(g.breadcrumb(x.collectionTrail)).Style(s.Grow(1), s.FontSize(16), s.TextColor(ink), s.MaxLines(2)).TooltipTruncated()
 			})
 		}
 		ui.Dynamic(func() {
 			cancel := func() { mode.Set("") }
 			switch mode.Get() {
 			case "create":
-				collectionNameForm("", g.names, cancel, func(name string) {
+				collectionNameForm("", cancel, func(name string) {
 					x.editCollection(wire.CollectionEdit{Action: "create", Name: name, Parent: parent})
 				})
 			case "link":
 				note("添加一个指向已有收藏夹的入口。各入口共享其中的作品。")
-				collectionDestination(options, "确认关联", cancel, func(name string) {
-					x.editCollection(wire.CollectionEdit{Action: "link", Name: name, Parent: parent})
+				g.collectionDestination(options, "确认关联", cancel, func(name string) {
+					x.editCollection(wire.CollectionEdit{Action: "link", ID: name, Parent: parent})
 				})
 			}
 		})
@@ -93,14 +93,14 @@ func (x *screen) collectionBrowser() {
 		}
 		for _, edge := range x.data.Memberships {
 			if it, ok := byID[edge.Item]; ok {
-				covers[edge.Folder] = it
+				covers[membershipKey(edge)] = it
 			}
 		}
 		ui.Dynamic(func() {
 			q := strings.TrimSpace(query.Get())
 			var children []string
 			for _, name := range g.children[parent] {
-				if matchesFavorite(q, name, wire.Item{}) {
+				if matchesFavorite(q, g.label(name), wire.Item{}) {
 					children = append(children, name)
 				}
 			}
@@ -108,7 +108,7 @@ func (x *screen) collectionBrowser() {
 				line(func() {
 					collectionPages(len(children), func(i int) {
 						child := g.folders[children[i]]
-						x.collectionFolder(g, child, parent, func() { navigate(child.Name) }, covers[child.Name], selected)
+						x.collectionFolder(g, child, parent, func() { navigate(child.ID) }, covers[child.ID], selected)
 					})
 				})
 			}
@@ -127,10 +127,14 @@ func (x *screen) collectionItems(parent, query string) {
 	for _, it := range x.data.Items {
 		byID[it.ID] = it
 	}
+	g := x.shelfIndex()
 	var entries []wire.Membership
 	groups := map[string][]wire.Membership{}
 	for _, edge := range x.data.Memberships {
-		if (parent == "" || edge.Folder == parent) && matchesFavorite(query, edge.Folder, byID[edge.Item]) {
+		if edge.FolderID != "" {
+			edge.Folder = g.label(edge.FolderID)
+		}
+		if (parent == "" || membershipKey(edge) == parent) && matchesFavorite(query, edge.Folder, byID[edge.Item]) {
 			if edge.Item == "" || len(groups[edge.Item]) == 0 {
 				entries = append(entries, edge)
 			}
@@ -189,14 +193,19 @@ func (x *screen) collectionFolder(g collectionIndex, f wire.CollectionFolder, pa
 	mode := ui.NewSignal("")
 	closeMenu := func() { mode.Set("") }
 	edit := func(action, target string) {
-		x.editCollection(wire.CollectionEdit{Action: action, Name: f.Name, Parent: parent, Destination: target})
+		c := wire.CollectionEdit{Action: action, ID: f.ID, Parent: parent, Destination: target}
+		if action == "rename" {
+			c.Name = target
+			c.Destination = ""
+		}
+		x.editCollection(c)
 	}
-	children := len(g.children[f.Name])
+	children := len(g.children[f.ID])
 	menu := func(m *ui.Menu) {
-		selected.Set(f.Name)
+		selected.Set(f.ID)
 		m.Item("打开").OnClick(enter)
 		m.Item("重命名").OnClick(func() { mode.Set("rename") })
-		if len(g.moveOptions(f.Name)) > 0 {
+		if len(g.moveOptions(f.ID)) > 0 {
 			m.Item("移动到").OnClick(func() { mode.Set("move") })
 		}
 		if len(f.Parents) > 1 || parent != "" {
@@ -211,15 +220,15 @@ func (x *screen) collectionFolder(g collectionIndex, f wire.CollectionFolder, pa
 		if over.Get() {
 			return dropWash
 		}
-		if selected.Get() == f.Name {
+		if selected.Get() == f.ID {
 			return selectedWash
 		}
 		return surface
 	})).Children(func() {
-		card := ui.Row().Style(full, s.Align(s.Center), s.Gap(12)).Focusable().Label(f.Name).OnClick(enter).PopoverMenu(menu)
-		card.OnDragOver(func(edge wire.Membership, on bool) { over.Set(on && edge.Folder != f.Name) })
+		card := ui.Row().Style(full, s.Align(s.Center), s.Gap(12)).Focusable().Label(g.cardName(f.ID)).OnClick(enter).PopoverMenu(menu)
+		card.OnDragOver(func(edge wire.Membership, on bool) { over.Set(on && membershipKey(edge) != f.ID) })
 		card.OnDrop(func(edge wire.Membership, _ ui.Point) {
-			edit := favoriteDrop(edge, f.Name, x.collectionNames(edge.Item))
+			edit := favoriteDrop(edge, f.ID, x.collectionIDs(edge.Item))
 			if edit.Action == "" {
 				x.notice.Set("该作品已在这个收藏夹中。")
 				return
@@ -235,7 +244,7 @@ func (x *screen) collectionFolder(g collectionIndex, f wire.CollectionFolder, pa
 				})
 			}
 			ui.Column().Style(s.Width(0), s.Grow(1), s.Gap(5)).Children(func() {
-				ui.Text(f.Name).Style(full, s.FontSize(17), s.TextColor(ink), s.MaxLines(1)).TooltipTruncated()
+				ui.Text(g.cardName(f.ID)).Style(full, s.FontSize(17), s.TextColor(ink), s.MaxLines(1)).TooltipTruncated()
 				summary := fmt.Sprintf("%d 部作品", f.Count)
 				if children > 0 {
 					summary += fmt.Sprintf("  ·  %d 个子夹", children)
@@ -250,11 +259,11 @@ func (x *screen) collectionFolder(g collectionIndex, f wire.CollectionFolder, pa
 		ui.Dynamic(func() {
 			switch mode.Get() {
 			case "rename":
-				collectionNameForm(f.Name, g.names, closeMenu, func(name string) { edit("rename", name) })
+				collectionNameForm(f.Name, closeMenu, func(name string) { edit("rename", name) })
 			case "move":
-				collectionDestination(g.moveOptions(f.Name), "确认移动", closeMenu, func(to string) { edit("move", to) })
+				g.collectionDestination(g.moveOptions(f.ID), "确认移动", closeMenu, func(to string) { edit("move", to) })
 			case "delete":
-				note("删除空收藏夹「" + f.Name + "」及其所有入口？磁盘文件不受影响。")
+				note("删除空收藏夹「" + g.label(f.ID) + "」及其所有入口？磁盘文件不受影响。")
 				line(func() { button("取消", closeMenu); primary("确认删除", func() { edit("delete", "") }) })
 			case "unlink":
 				if len(f.Parents) > 1 {
@@ -268,7 +277,7 @@ func (x *screen) collectionFolder(g collectionIndex, f wire.CollectionFolder, pa
 	})
 }
 
-func collectionNameForm(current string, names []string, cancel func(), save func(string)) {
+func collectionNameForm(current string, cancel func(), save func(string)) {
 	value := ui.NewSignal(current)
 	message := ui.NewSignal("")
 	label := "确认新建"
@@ -281,7 +290,7 @@ func collectionNameForm(current string, names []string, cancel func(), save func
 			cancel()
 			return
 		}
-		if msg := collectionNameError(name, names); msg != "" {
+		if msg := collectionNameError(name); msg != "" {
 			message.Set(msg)
 			return
 		}
@@ -299,7 +308,7 @@ func collectionNameForm(current string, names []string, cancel func(), save func
 	})
 }
 
-func collectionDestination(choices []string, label string, cancel func(), save func(string)) {
+func (g collectionIndex) collectionDestination(choices []string, label string, cancel func(), save func(string)) {
 	line(func() {
 		if len(choices) > 0 {
 			selected := ui.NewSignal(choices[0])
@@ -307,7 +316,7 @@ func collectionDestination(choices []string, label string, cancel func(), save f
 				if name == "" {
 					return "收藏根目录"
 				}
-				return name
+				return g.label(name)
 			}).Label("目标收藏夹").Style(s.Grow(1), s.MinWidth(150))
 			primary(label, func() { save(selected.Peek()) })
 		} else {

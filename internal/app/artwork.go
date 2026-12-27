@@ -29,7 +29,12 @@ func (a *App) prepareArtwork(account string, c wire.Command) (artworkSource, wir
 		if len(allowed) == 0 {
 			return nil, m, ErrForbidden
 		}
-		if strings.TrimSpace(c.Folder) != "" {
+		if c.CollectionID != "" {
+			if c.Folder != "" {
+				return nil, m, store.ErrInvalid
+			}
+			m.CollectionIDs = []string{c.CollectionID}
+		} else if strings.TrimSpace(c.Folder) != "" {
 			m.Folders = []string{c.Folder}
 		}
 		if !slices.Contains(allowed, c.Destination) || !cleanUpload(&m) {
