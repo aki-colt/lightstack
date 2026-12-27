@@ -298,7 +298,13 @@ func (x *screen) reader() {
 		button("下一页", func() { move(1) })
 	})
 }
-func timestamp(ms int64) string { return fmt.Sprintf("%02d:%02d", ms/60000, ms/1000%60) }
+func timestamp(ms int64) string {
+	ms = max(0, ms)
+	if ms >= 3600000 {
+		return fmt.Sprintf("%d:%02d:%02d", ms/3600000, ms/60000%60, ms/1000%60)
+	}
+	return fmt.Sprintf("%02d:%02d", ms/60000, ms/1000%60)
+}
 
 // Media Foundation may report buffering continuously while the clock advances.
 // The seek still requires two settled position samples near its target.
@@ -367,7 +373,7 @@ func (x *screen) playbackControls(q *progress, p playback, stop func()) {
 		p.Seek(time.Duration(at) * time.Millisecond)
 		return true
 	}
-	leave := x.titleAndMarks(q, back, func() (int64, bool) {
+	x.titleAndMarks(q, back, func() (int64, bool) {
 		if !ready || x.current.DurationMS == 0 || p.Err() != nil {
 			return 0, false
 		}
@@ -389,73 +395,83 @@ func (x *screen) playbackControls(q *progress, p playback, stop func()) {
 		p.Close()
 		stop()
 	})
-	if movie, ok := p.(*ui.VideoPlayer); ok {
-		ui.Box().Style(full, s.Height(385), s.Background(s.RGB(11, 17, 21))).Children(func() {
-			ui.Video(movie).Fit(ui.Contain).Style(full, s.Height(s.Fill))
-			ui.Dynamic(func() {
-				pos := clock.Get()
-				if comments.Get() {
-					count := 0
-					for _, c := range x.entry.Comments {
-						if c.MS > pos {
-							break
-						}
-						if pos-c.MS < 7000 && count < 4 {
-							ui.Text(c.Text).Style(s.Position(s.Absolute), s.Left(s.Percent(71-float32(pos-c.MS)/130)), s.Top(18+count*32), s.TextColor(s.RGB(255, 255, 255)), s.FontSize(18), s.Padding(4), s.Background(s.RGBA(0, 0, 0, 0.65)))
-							count++
-						}
-					}
-				}
-				if subs.Get() {
-					for _, c := range x.entry.Captions {
-						if c.Start <= pos && pos < c.End {
-							ui.Column().Style(s.Position(s.Absolute), s.Bottom(18), full, s.Align(s.Center)).Children(func() {
-								ui.Text(c.Text).Style(s.TextColor(s.RGB(255, 255, 255)), s.FontSize(19), s.Padding(5), s.Background(s.RGBA(0, 0, 0, 0.75)))
-							})
-							break
-						}
-					}
-				}
-			})
-		})
-	}
-	seek := func(by int64) {
-		if !ready || q.returning || q.failed != nil {
+	toggle := func() {
+		if q.closed || q.returning || q.failed != nil {
 			return
 		}
-		from := p.Position().Milliseconds()
-		base := from
-		if q.seeking != nil {
-			base = q.seeking.target
+		if p.Playing() {
+			p.Pause()
+			if ready {
+				q.save(position())
+			}
+		} else {
+			p.Play()
 		}
-		goTo(max(0, base+by))
 	}
-	line(func() {
-		primary("播放 / 暂停", func() {
-			if q.returning || q.failed != nil {
-				return
-			}
-			if p.Playing() {
-				p.Pause()
-				if ready {
-					q.save(position())
+	bar := newTransportBar(toggle, goTo)
+	bar.wide = x.cinema
+	ui.Column().Style(full, s.Background(barColor)).Children(func() {
+		if movie, ok := p.(*ui.VideoPlayer); ok {
+			bar.movie = movie
+			size := x.context.Size()
+			height := func() float32 {
+				v := size.Get()
+				if x.cinema.Get() {
+					return max(96, v.Height-bar.height.Get())
 				}
-			} else {
-				p.Play()
+				return max(162, min(560, (v.Width-44)*9/16, v.Height-290))
 			}
-		})
-		button("退 10 秒", func() { seek(-10000) })
-		button("进 10 秒", func() { seek(10000) })
-		ui.Text(func() string { return timestamp(clock.Get()) + " / " + timestamp(p.Duration().Milliseconds()) }).Style(s.TextColor(quiet))
-		if len(x.entry.Captions) > 0 {
-			button("字幕", func() { subs.Set(!subs.Peek()) })
+			picture := ui.Box().Style(full, s.Height(height), s.Background(s.RGB(11, 17, 21)))
+			bar.picture(picture)
+			picture.Children(func() {
+				ui.Video(movie).Fit(ui.Contain).Style(full, s.Height(s.Fill))
+				ui.Dynamic(func() {
+					pos := clock.Get()
+					if comments.Get() {
+						count := 0
+						for _, c := range x.entry.Comments {
+							if c.MS > pos {
+								break
+							}
+							if pos-c.MS < 7000 && count < 4 {
+								ui.Text(c.Text).Style(s.Position(s.Absolute), s.Left(s.Percent(71-float32(pos-c.MS)/130)), s.Top(18+count*32), s.TextColor(s.RGB(255, 255, 255)), s.FontSize(18), s.Padding(4), s.Background(s.RGBA(0, 0, 0, 0.65)))
+								count++
+							}
+						}
+					}
+					if subs.Get() {
+						for _, c := range x.entry.Captions {
+							if c.Start <= pos && pos < c.End {
+								ui.Column().Style(s.Position(s.Absolute), s.Bottom(18), full, s.Align(s.Center)).Children(func() {
+									ui.Text(c.Text).Style(s.TextColor(s.RGB(255, 255, 255)), s.FontSize(19), s.Padding(5), s.Background(s.RGBA(0, 0, 0, 0.75)))
+								})
+								break
+							}
+						}
+					}
+				})
+			})
 		}
-		if len(x.entry.Comments) > 0 {
-			button("弹幕", func() { comments.Set(!comments.Peek()) })
+		bar.extra = func() {
+			for _, a := range []struct {
+				name  string
+				on    *ui.Signal[bool]
+				count int
+			}{{"字幕", subs, len(x.entry.Captions)}, {"弹幕", comments, len(x.entry.Comments)}} {
+				if a.count > 0 {
+					tool(a.name, func() { bar.focus.Focus(); a.on.Set(!a.on.Peek()) }).Style(s.TextColor(func() s.Color {
+						if a.on.Get() {
+							return barAccent
+						}
+						return s.RGB(155, 165, 170)
+					}))
+				}
+			}
+			if bar.movie != nil {
+				bar.screenMode()
+			}
 		}
-	})
-	line(func() {
-		button("保存并返回", leave)
+		bar.render()
 	})
 	last := time.Now()
 	var tick func()
@@ -485,7 +501,16 @@ func (x *screen) playbackControls(q *progress, p playback, stop func()) {
 		pos := position()
 		clock.Set(pos)
 		q.observe(pos, decoderReady(runtime.GOOS, p.Ready(), p.Buffering()), time.Now())
-		if ready && time.Since(last) > 5*time.Second && p.Playing() && !q.returning && q.failed == nil && q.seeking == nil {
+		display := pos
+		if q.seeking != nil {
+			display = q.seeking.target
+		}
+		duration := p.Duration().Milliseconds()
+		if duration <= 0 {
+			duration = x.current.DurationMS
+		}
+		bar.sync(display, duration, p.Playing())
+		if ready && !bar.scrubbing && time.Since(last) > 5*time.Second && p.Playing() && !q.returning && q.failed == nil && q.seeking == nil {
 			q.save(pos)
 			last = time.Now()
 		}

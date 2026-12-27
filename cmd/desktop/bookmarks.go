@@ -89,33 +89,38 @@ func (x *screen) titleAndMarks(q *progress, back func(), capture func() (int64, 
 			back()
 		}
 	}
-	line(func() {
-		button("返回", leave)
-		heading(x.current.Title)
-		ui.Box().Style(s.Grow(1))
-		button("添加书签", func() {
-			if blocked() {
-				return
-			}
-			if !q.canMark() {
-				feedback.Set("请等待当前位置确认")
-				return
-			}
-			at, ok := capture()
-			if !ok {
-				feedback.Set("当前页或播放时间尚不可用")
-				return
-			}
-			open(wire.Bookmark{Position: at})
-		})
-		button("书签", func() {
-			if !blocked() {
-				if mode.Peek() == "list" {
-					closePanel()
-				} else {
-					list()
+	ui.Dynamic(func() {
+		if x.cinema != nil && x.cinema.Get() && mode.Get() == "" {
+			return
+		}
+		line(func() {
+			button("返回", leave)
+			heading(x.current.Title)
+			ui.Box().Style(s.Grow(1))
+			button("添加书签", func() {
+				if blocked() {
+					return
 				}
-			}
+				if !q.canMark() {
+					feedback.Set("请等待当前位置确认")
+					return
+				}
+				at, ok := capture()
+				if !ok {
+					feedback.Set("当前页或播放时间尚不可用")
+					return
+				}
+				open(wire.Bookmark{Position: at})
+			})
+			button("书签", func() {
+				if !blocked() {
+					if mode.Peek() == "list" {
+						closePanel()
+					} else {
+						list()
+					}
+				}
+			})
 		})
 	})
 	ui.Dynamic(func() {

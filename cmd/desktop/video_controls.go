@@ -1,0 +1,90 @@
+package main
+
+import (
+	"fmt"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func (b *transportBar) videoOptions() {
+	m := b.movie
+	volume := ui.NewSignal(m.Volume())
+	muted := ui.NewSignal(m.Muted())
+	rate := ui.NewSignal(1.0)
+	ctx := ui.Current()
+	adjust := func(v float64) {
+		v = min(1, max(0, v))
+		volume.Set(v)
+		m.SetVolume(v)
+		m.SetMuted(v == 0)
+		muted.Set(v == 0)
+	}
+	mute := func() {
+		if volume.Peek() == 0 {
+			adjust(.5)
+			return
+		}
+		muted.Set(!muted.Peek())
+		m.SetMuted(muted.Peek())
+	}
+	ui.Shortcut(0, ui.KeyM, func() {
+		if !ctx.ShortcutRepeated() {
+			mute()
+		}
+	})
+	ui.Shortcut(0, ui.KeyUp, func() { adjust(volume.Peek() + .05) })
+	ui.Shortcut(0, ui.KeyDown, func() { adjust(volume.Peek() - .05) })
+	ui.Dynamic(func() {
+		if muted.Get() {
+			b.icon("取消静音", "M", muteIcon, mute)
+		} else {
+			b.icon("静音", "M", soundIcon, mute)
+		}
+	})
+	ui.Slider(volume, 0, 1).Style(s.Width(82)).Label("音量").OnChange(func() { adjust(volume.Peek()) }).OnPointer(func(e ui.PointerEvent) {
+		if e.Kind == ui.PointerRelease {
+			b.focus.Focus()
+		}
+	})
+	ui.Dynamic(func() {
+		ui.Button(fmt.Sprintf("%g×", rate.Get())).Style(s.BorderWidth(0), s.Background(s.Transparent), s.TextColor(barText), s.Hover(s.Background(wash)), s.Pressed(s.Background(wash)), s.Padding(8)).Label("倍速").PopoverMenuButton(func(menu *ui.Menu) {
+			for _, v := range []float64{.5, .75, 1, 1.25, 1.5, 1.75, 2} {
+				menu.Item(fmt.Sprintf("%g×", v)).OnClick(func() { m.SetRate(v); rate.Set(v); b.focus.Focus() })
+			}
+		})
+	})
+}
+
+func (b *transportBar) fullscreen() {
+	b.focus.Focus()
+	b.wide.Set(!b.wide.Peek())
+	changeFullscreen(b.wide.Peek())
+}
+func (b *transportBar) screenMode() {
+	ctx := ui.Current()
+	ui.Shortcut(0, ui.KeyF, func() {
+		if !ctx.ShortcutRepeated() {
+			b.fullscreen()
+		}
+	})
+	ui.Shortcut(0, ui.KeyEscape, func() {
+		if b.wide.Peek() {
+			b.fullscreen()
+		}
+	})
+	watchFullscreen(b.wide)
+	ui.Dynamic(func() {
+		if b.wide.Get() {
+			b.icon("退出全屏", "F / Esc", shrinkIcon, b.fullscreen)
+		} else {
+			b.icon("全屏", "F", expandIcon, b.fullscreen)
+		}
+	})
+	ui.OnCleanup(func() {
+		if b.wide.Peek() {
+			b.wide.Set(false)
+			changeFullscreen(false)
+		}
+	})
+}

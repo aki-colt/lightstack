@@ -1,0 +1,173 @@
+package main
+
+import (
+	"fmt"
+	"math"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+type transportBar struct {
+	ratio     *ui.Signal[float64]
+	duration  *ui.Signal[int64]
+	playing   *ui.Signal[bool]
+	scrubbing bool
+	toggle    func()
+	jump      func(int64) bool
+	movie     *ui.VideoPlayer
+	extra     func()
+	focus     ui.Element
+	wide      *ui.Signal[bool]
+	height    *ui.Signal[float32]
+}
+
+func newTransportBar(toggle func(), jump func(int64) bool) *transportBar {
+	return &transportBar{height: ui.NewSignal(float32(90)), ratio: ui.NewSignal(0.0), duration: ui.NewSignal(int64(0)), playing: ui.NewSignal(false), toggle: toggle, jump: jump}
+}
+
+func timelineMS(f float64, d int64) int64 {
+	return int64(math.Round(min(1, max(0, f)) * float64(max(0, d))))
+}
+
+func (b *transportBar) sync(at, d int64, playing bool) {
+	b.playing.Set(playing)
+	if b.scrubbing {
+		return
+	}
+	b.duration.Set(d)
+	if d > 0 {
+		b.ratio.Set(min(1, max(0, float64(at)/float64(d))))
+	}
+}
+
+func (b *transportBar) seek(at int64) {
+	d := b.duration.Peek()
+	if d <= 0 {
+		return
+	}
+	at = max(0, min(at, d))
+	if b.jump(at) {
+		b.ratio.Set(float64(at) / float64(d))
+	}
+}
+
+func (b *transportBar) step(delta int64) {
+	b.seek(timelineMS(b.ratio.Peek(), b.duration.Peek()) + delta)
+}
+
+func (b *transportBar) finish(cancel bool) {
+	if !b.scrubbing {
+		return
+	}
+	b.scrubbing = false
+	if !cancel {
+		b.seek(timelineMS(b.ratio.Peek(), b.duration.Peek()))
+	}
+}
+
+func (b *transportBar) keyboard() {
+	ctx := ui.Current()
+	for _, key := range []ui.Key{ui.KeySpace, ui.KeyK} {
+		ui.Shortcut(0, key, func() {
+			if !ctx.ShortcutRepeated() {
+				b.toggle()
+			}
+		})
+	}
+	ui.Shortcut(0, ui.KeyLeft, func() { b.step(-5000) })
+	ui.Shortcut(0, ui.KeyRight, func() { b.step(5000) })
+	ui.Shortcut(0, ui.KeyJ, func() { b.step(-10000) })
+	ui.Shortcut(0, ui.KeyL, func() { b.step(10000) })
+	for digit := 0; digit < 10; digit++ {
+		ui.Shortcut(0, ui.Key0+ui.Key(digit), func() { b.seek(b.duration.Peek() * int64(digit) / 10) })
+	}
+	ui.Shortcut(0, ui.KeyHome, func() { b.seek(0) })
+	ui.Shortcut(0, ui.KeyEnd, func() { b.seek(b.duration.Peek()) })
+}
+
+func (b *transportBar) render() {
+	b.keyboard()
+	b.focus = ui.Column().Focusable().AutoFocus().Label("播放控制").Style(full, s.Padding(12), s.Gap(5), s.Background(barColor))
+	size := b.focus.Size()
+	ui.Effect(func() {
+		if h := size.Get().Height; h > 0 {
+			b.height.Set(h)
+		}
+	})
+	b.focus.Children(func() {
+		slider := ui.Slider(b.ratio, 0, 1).Label("播放进度").Style(full)
+		slider.OnKey(func(k ui.KeyEvent) bool {
+			if k.Mods != 0 {
+				return false
+			}
+			switch k.Key {
+			case ui.KeyLeft:
+				b.step(-5000)
+			case ui.KeyRight:
+				b.step(5000)
+			default:
+				return false
+			}
+			return true
+		})
+		slider.OnPointer(func(ev ui.PointerEvent) {
+			switch ev.Kind {
+			case ui.PointerPress:
+				b.scrubbing = ev.Button == 0
+			case ui.PointerRelease:
+				b.finish(false)
+				b.focus.Focus()
+			case ui.PointerCancel:
+				b.finish(true)
+			}
+		}).OnChange(func() {
+			if !b.scrubbing {
+				b.seek(timelineMS(b.ratio.Peek(), b.duration.Peek()))
+			}
+		})
+		width := slider.Size()
+		hover := ui.NewSignal(float32(-1))
+		slider.OnHover(func(in bool) {
+			if !in {
+				hover.Set(-1)
+			}
+		}).OnPointerMove(func(x, y float32) { hover.Set(x) })
+		ui.Dynamic(func() {
+			if hover.Get() < 0 || b.duration.Peek() <= 0 {
+				return
+			}
+			ui.Text(func() string {
+				f := float64(hover.Get()-8) / float64(max(1, width.Get().Width-16))
+				return timestamp(timelineMS(f, b.duration.Get()))
+			}).Style(s.Position(s.Absolute), s.Left(func() float32 { return min(max(0, width.Get().Width-72), max(0, hover.Get()-32)) }), s.Top(-26), s.FontSize(13), s.Background(barColor), s.TextColor(barText), s.Padding(6))
+		})
+		ui.Row().Style(full, s.Wrap(true), s.Align(s.Center), s.Gap(5)).Children(func() {
+			ui.Dynamic(func() {
+				if b.playing.Get() {
+					b.icon("暂停", "空格 / K", pauseIcon, b.toggle)
+				} else {
+					b.icon("播放", "空格 / K", playIcon, b.toggle)
+				}
+			})
+			tool("−10", func() { b.focus.Focus(); b.step(-10000) }).Style(s.TextColor(barText)).Tooltip("后退 10 秒  J")
+			tool("+10", func() { b.focus.Focus(); b.step(10000) }).Style(s.TextColor(barText)).Tooltip("前进 10 秒  L")
+			ui.Text(func() string {
+				d := b.duration.Get()
+				if d <= 0 {
+					return "正在载入…"
+				}
+				return fmt.Sprintf("%s / %s", timestamp(timelineMS(b.ratio.Get(), d)), timestamp(d))
+			}).Style(s.FontSize(14), s.TextColor(barText))
+			ui.Box().Style(s.Grow(1))
+			ui.Row().Style(s.Wrap(true), s.Align(s.Center), s.Gap(4)).Children(func() {
+				if b.movie != nil {
+					b.videoOptions()
+				}
+				if b.extra != nil {
+					b.extra()
+				}
+			})
+		})
+	})
+}

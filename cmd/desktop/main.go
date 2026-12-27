@@ -21,6 +21,7 @@ type backend interface {
 	Run(context.Context, wire.Command) (wire.Reply, error)
 }
 type screen struct {
+	cinema          *ui.Signal[bool]
 	collectionTrail []string
 	switcher        *librarySwitcher
 	api             backend
@@ -71,6 +72,7 @@ func line(body func()) {
 	ui.Row().Style(full, s.Align(s.Center), s.Wrap(true), s.Gap(10)).Children(body)
 }
 func (x *screen) view() {
+	x.cinema = ui.NewSignal(false)
 	x.context = ui.Current()
 	x.applyTheme("system")
 	x.page = ui.NewSignal("loading")
@@ -79,26 +81,46 @@ func (x *screen) view() {
 		x.watchSessions()
 	}
 	ui.Column().Style(full, s.Height(s.Fill), s.Background(paper)).Children(func() {
-		ui.Row().Style(full, s.Background(surface), s.Padding(18), s.Align(s.Center), s.Gap(12)).Children(func() {
-			ui.Box().Style(s.Width(5), s.Height(22), s.Background(accent))
-			ui.Text("光栈  Lightstack").Style(s.FontSize(18), s.TextColor(ink))
-			ui.Box().Style(s.Grow(1))
-			ui.Dynamic(func() {
-				p := x.page.Get()
-				if p != "login" && p != "loading" {
-					if x.remote != nil {
-						x.accountLabel()
-					} else {
-						note("本机资料库")
+		ui.Dynamic(func() {
+			if x.cinema.Get() {
+				return
+			}
+			ui.Row().Style(full, s.Background(surface), s.Padding(18), s.Align(s.Center), s.Gap(12)).Children(func() {
+				ui.Box().Style(s.Width(5), s.Height(22), s.Background(accent))
+				ui.Text("光栈  Lightstack").Style(s.FontSize(18), s.TextColor(ink))
+				ui.Box().Style(s.Grow(1))
+				ui.Dynamic(func() {
+					p := x.page.Get()
+					if p != "login" && p != "loading" {
+						if x.remote != nil {
+							x.accountLabel()
+						} else {
+							note("本机资料库")
+						}
+						if (p == "library" || p == "devices") && x.remote != nil {
+							button("退出", x.logout)
+						}
 					}
-					if (p == "library" || p == "devices") && x.remote != nil {
-						button("退出", x.logout)
-					}
-				}
+				})
 			})
 		})
 		ui.ScrollView().Style(full, s.Grow(1)).Children(func() {
-			ui.Column().Style(full, s.MaxWidth(1040), s.AlignSelf(s.Center), s.Padding(22), s.Gap(16)).Children(func() {
+			ui.Column().Style(full, s.MaxWidth(func() float32 {
+				if x.cinema.Get() {
+					return 10000
+				}
+				return 1040
+			}), s.AlignSelf(s.Center), s.Padding(func() float32 {
+				if x.cinema.Get() {
+					return 0
+				}
+				return 22
+			}), s.Gap(func() float32 {
+				if x.cinema.Get() {
+					return 0
+				}
+				return 16
+			})).Children(func() {
 				ui.Dynamic(func() {
 					switch x.page.Get() {
 					case "login":
@@ -124,7 +146,11 @@ func (x *screen) view() {
 						x.connectionButton()
 					}
 				})
-				ui.Text(func() string { return x.notice.Get() }).Style(s.FontSize(14), s.TextColor(quiet))
+				ui.Dynamic(func() {
+					if !x.cinema.Get() {
+						ui.Text(func() string { return x.notice.Get() }).Style(s.FontSize(14), s.TextColor(quiet))
+					}
+				})
 			})
 		})
 	})

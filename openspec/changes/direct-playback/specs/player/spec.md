@@ -10,3 +10,7 @@ The player SHALL accept keyboard and pointer commands and keep confirmed resume 
 #### Scenario: Scrubbing
 - **WHEN** a viewer drags across the timeline
 - **THEN** show the target and seek once upon release, with cancelled gestures discarded and saves gated by decoder confirmation
+
+#### Scenario: Keyboard navigation
+- **WHEN** the transport is active
+- **THEN** Left and Right move five seconds, J and L move ten, and 0 through 9 seek to tenths of the duration
