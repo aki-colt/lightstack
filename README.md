@@ -70,6 +70,12 @@ The default listener is loopback only. For a trusted private network, supply `-l
 
 For a path such as `/apps/library/`, start the server with `-base-path /apps/library/`. Open [the mounted client](http://127.0.0.1:8174/apps/library/) or pass the same URL with `desktop -server`. A reverse proxy must preserve the prefix and original host. Use TLS to the backend or configure the trusted proxy to set Secure on the session cookie. Use a dedicated origin if neighboring applications are untrusted. A cookie path does not isolate scripts on the same origin.
 
+## Playback controls
+
+Click the picture or press Space or K to play or pause. Click the timeline or drag and release to seek. Left and Right move five seconds, J and L move ten, and 0 through 9 jump to 0% through 90%. Home and End go to the start and end. Returning saves the confirmed position.
+
+Double-click the picture or press F for full screen. Escape exits. Use Up and Down for video volume, M for mute, and the speed menu for 0.5× to 2× playback. Browser and system support varies.
+
 ## Filter the library
 
 Search across titles, aliases, authors and tags. Open **筛选和排序** for media types, complete tags and ascending or descending title or year order. Each page renders up to 24 results. Filters use the loaded library and leave collections unchanged. The client warns if some fields are unavailable because metadata is deferred.
