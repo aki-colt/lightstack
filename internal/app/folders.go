@@ -43,6 +43,7 @@ type attachedFolder struct {
 	stats          media.RefreshStats
 }
 type folderPolicy struct {
+	interval    time.Duration
 	watched     map[string]bool
 	readonly    map[string]bool
 	scopePrefix string
@@ -76,6 +77,7 @@ func (a *App) ConfigureFolders(ctx context.Context, mounts, managers []string, e
 
 // FolderGrants separates physical access granted at startup from editable scan selections.
 type FolderGrants struct {
+	ScanInterval                        time.Duration
 	Trees, Managers, Excluded, ReadOnly []string
 	WatchStorage                        []string
 	Initial                             []wire.ScanRoot
@@ -83,7 +85,15 @@ type FolderGrants struct {
 	WatchPrefix string
 }
 
+const DefaultScanInterval = 10 * time.Minute
+
 func (a *App) ConfigureManaged(ctx context.Context, g FolderGrants) error {
+	if g.ScanInterval == 0 {
+		g.ScanInterval = DefaultScanInterval
+	}
+	if g.ScanInterval < time.Second || g.ScanInterval%time.Second != 0 {
+		return store.ErrInvalid
+	}
 	mounts, managers := g.Trees, g.Managers
 	for _, name := range g.Excluded {
 		if name == "" {
@@ -107,7 +117,7 @@ func (a *App) ConfigureManaged(ctx context.Context, g FolderGrants) error {
 	if len(mounts) > 64 || len(managers) == 0 || a.scan.trees != nil {
 		return store.ErrInvalid
 	}
-	p := folderPolicy{watched: map[string]bool{}, trees: map[string]tree{}, managers: map[string]bool{}, readonly: map[string]bool{}, scopePrefix: g.WatchPrefix}
+	p := folderPolicy{interval: g.ScanInterval, watched: map[string]bool{}, trees: map[string]tree{}, managers: map[string]bool{}, readonly: map[string]bool{}, scopePrefix: g.WatchPrefix}
 	for _, name := range g.ReadOnly {
 		p.readonly[name] = true
 		p.watched[name] = true
@@ -318,7 +328,7 @@ func (a *App) resolveFolder(logical string) (tree, error) {
 }
 
 func (a *App) folderView(ctx context.Context, logical string) (wire.Reply, error) {
-	v := &wire.FolderView{Path: logical, ReadOnly: a.readOnly(logical), Watching: len(a.scan.watched) > 0}
+	v := &wire.FolderView{ScanIntervalSeconds: int64(a.scan.interval / time.Second), Path: logical, ReadOnly: a.readOnly(logical), Watching: len(a.scan.watched) > 0}
 	if logical == "" {
 		for label, t := range a.scan.trees {
 			if t.info != nil || a.readOnly(label) {

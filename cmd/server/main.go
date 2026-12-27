@@ -78,7 +78,12 @@ func main() {
 	})
 	cert := flag.String("cert", "", "TLS certificate")
 	key := flag.String("key", "", "TLS private key")
+	scanInterval := flag.Duration("scan-interval", app.DefaultScanInterval, "fallback reconciliation interval for watched folders (e.g. 10m, 1h)")
 	flag.Parse()
+	if *scanInterval < time.Second || *scanInterval%time.Second != 0 {
+		fmt.Fprintln(os.Stderr, "-scan-interval requires a positive whole number of seconds")
+		os.Exit(2)
+	}
 	if flag.NArg() != 0 || check != "" && flag.NFlag() != 1 {
 		fmt.Fprintln(os.Stderr, "usage: server [service options] or server -check-extensions <dir>")
 		os.Exit(2)
@@ -160,7 +165,7 @@ func main() {
 	if a.ConfigureImports(targets, users) != nil {
 		log.Fatal("check -uploader and -upload-to")
 	}
-	if err := a.ConfigureManaged(ctx, app.FolderGrants{Trees: trees, Managers: managers, Excluded: []string{*ext}, ReadOnly: watched, WatchStorage: watchStorage, Initial: initial, WatchPrefix: "nas-"}); err != nil {
+	if err := a.ConfigureManaged(ctx, app.FolderGrants{Trees: trees, Managers: managers, Excluded: []string{*ext}, ReadOnly: watched, WatchStorage: watchStorage, Initial: initial, WatchPrefix: "nas-", ScanInterval: *scanInterval}); err != nil {
 		log.Fatal("check folder grants and -folder-manager")
 	}
 	if len(providers) > 0 && a.ConfigureSources(providers, sources.New()) != nil {

@@ -32,6 +32,7 @@ type Detail = wire.Detail
 type Comment = wire.Comment
 type Cue = wire.Cue
 type file struct {
+	key          string
 	item         Item
 	name, digest string
 	info         os.FileInfo
@@ -198,7 +199,8 @@ func (l *Library) inspectMode(ctx context.Context, name, ext string, expected os
 			return file{}, nil
 		}
 	}
-	quick = quick && item.Kind == "video" && changed != 0 && identity(info) != ""
+	key := identity(f, info)
+	quick = quick && item.Kind == "video" && changed != 0 && key != ""
 	if !quick && ext != ".txt" && item.Kind != "image" {
 		if _, e = io.Copy(h, io.NewSectionReader(source, 0, info.Size())); e != nil {
 			return file{}, e
@@ -214,7 +216,7 @@ func (l *Library) inspectMode(ctx context.Context, name, ext string, expected os
 		// A new watched movie has its own persistent identity. Upload receipts and
 		// legacy IDs still require the original digest-based version.
 		digest = ""
-		version = fmt.Sprintf("watch-v2:%s:%s:%d:%d:%d", l.scope, identity(info), info.Size(), info.ModTime().UnixNano(), changed)
+		version = fmt.Sprintf("watch-v2:%s:%s:%d:%d:%d", l.scope, key, info.Size(), info.ModTime().UnixNano(), changed)
 	}
 	expanded := false
 	if item.Kind == "comic" {
@@ -234,7 +236,7 @@ func (l *Library) inspectMode(ctx context.Context, name, ext string, expected os
 	if item.Title == "" {
 		item.Title = strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
 	}
-	x := file{item: item, name: name, digest: digest, info: info, changed: changed, expanded: expanded}
+	x := file{key: key, item: item, name: name, digest: digest, info: info, changed: changed, expanded: expanded}
 	if !x.matches(f) {
 		return file{}, errors.New("resource changed during indexing")
 	}

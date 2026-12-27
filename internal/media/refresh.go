@@ -17,6 +17,7 @@ type RefreshStats struct {
 	Indexed, Reused, Pending, Ignored, Links, Errors int
 }
 type observation struct {
+	key     string
 	info    os.FileInfo
 	changed int64
 	indexed bool
@@ -242,9 +243,9 @@ func (l *Library) RefreshIndexed(ctx context.Context, now time.Time, settle bool
 				r.Pending++
 				return nil
 			}
-			if settle && x.item.ID != "" && plan != nil && plan.roots[l] != nil && actual.ModTime().UnixNano() > plan.roots[l].LegacyUntil && x.item.Kind != "video" && l.BoundID(x.item.ID) == x.item.ID && identity(actual) != "" {
+			if settle && x.item.ID != "" && plan != nil && plan.roots[l] != nil && actual.ModTime().UnixNano() > plan.roots[l].LegacyUntil && x.item.Kind != "video" && l.BoundID(x.item.ID) == x.item.ID && obs.key != "" {
 				// A new physical copy at a vacated path must not inherit a moved work.
-				x.item.ID = versionID(x.item.ID + "\x00" + identity(actual) + "\x00" + actual.ModTime().UTC().String())
+				x.item.ID = versionID(x.item.ID + "\x00" + obs.key + "\x00" + actual.ModTime().UTC().String())
 			}
 			obs.record = x
 			obs.indexed = true

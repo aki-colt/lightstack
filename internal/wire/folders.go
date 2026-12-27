@@ -16,10 +16,11 @@ type ScanRoot struct {
 }
 
 type FolderView struct {
-	ReadOnly               bool `json:",omitempty"`
-	CanCreate              bool `json:",omitempty"`
-	Watching               bool `json:",omitempty"`
-	Scanning               bool `json:",omitempty"`
+	ScanIntervalSeconds    int64 `json:",omitempty"`
+	ReadOnly               bool  `json:",omitempty"`
+	CanCreate              bool  `json:",omitempty"`
+	Watching               bool  `json:",omitempty"`
+	Scanning               bool  `json:",omitempty"`
 	Path, Parent, Revision string
 	Children               []string
 	Roots                  []ScanRoot

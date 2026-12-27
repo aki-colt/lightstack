@@ -84,7 +84,7 @@ func (l *Library) AtPath(in PreparedImport, relative string) (PreparedImport, er
 		v += "\x00comic-static-v2"
 	}
 	if x.item.Kind == "video" && x.digest == "" {
-		v = fmt.Sprintf("watch-v2:%s:%s:%d:%d:%d", l.scope, identity(st), st.Size(), st.ModTime().UnixNano(), x.changed)
+		v = fmt.Sprintf("watch-v2:%s:%s:%d:%d:%d", l.scope, x.key, st.Size(), st.ModTime().UnixNano(), x.changed)
 	}
 	if x.item.Kind == "audio" && l.watched {
 		v = fmt.Sprintf("audio-v1\x00%s\x00%s\x00%d\x00%d\x00%d", l.scope, relative, st.Size(), st.ModTime().UnixNano(), x.changed)

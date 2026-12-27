@@ -149,7 +149,16 @@ func (p *folderPanel) overview(v wire.FolderView) {
 	})
 	note("目录对库内所有账号可见。主存储是上传的默认位置，更换时不会搬动已有文件。")
 	if v.Watching {
-		note("自动扫描约每 30 秒复查。外部新增文件最后修改满一分钟且稳定后入库。")
+		interval := v.ScanIntervalSeconds
+		if interval > 0 {
+			label := fmt.Sprintf("%d 秒", interval)
+			if interval%60 == 0 {
+				label = fmt.Sprintf("%d 分钟", interval/60)
+			}
+			note("目录变动时自动检查，每 " + label + " 定期核对。外部新增文件最后修改满一分钟且稳定后入库。")
+		} else {
+			note("外部新增文件稳定后自动入库。")
+		}
 	}
 	if len(v.Roots) == 0 {
 		note("尚未添加其他扫描目录。")

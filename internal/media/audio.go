@@ -72,7 +72,7 @@ func (l *Library) inspectAudio(ctx context.Context, name, ext string, info os.Fi
 		meta.Title = strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
 	}
 	item := Item{ID: versionID(version), Kind: "audio", Title: meta.Title, Year: meta.Year, DurationMS: ms}
-	x := file{item: item, name: name, info: st, changed: changed}
+	x := file{key: identity(f, st), item: item, name: name, info: st, changed: changed}
 	if !x.matches(f) {
 		return file{}, fs.ErrInvalid
 	}

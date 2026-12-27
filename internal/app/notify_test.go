@@ -1,4 +1,4 @@
-//go:build darwin
+//go:build darwin || linux || windows
 
 package app
 
@@ -12,7 +12,7 @@ import (
 	"github.com/aki-colt/lightstack/internal/wire"
 )
 
-func TestWatchNotifiedByFinder(t *testing.T) {
+func TestWatchExternalDirectoryChanges(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
 	defer cancel()
 	home, dir := t.TempDir(), t.TempDir()

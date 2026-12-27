@@ -286,7 +286,10 @@ func (a *App) finishRefresh(d attachedFolder, before *media.Library, scanErr err
 func (a *App) WatchFolders(ctx context.Context, after func([]wire.ScanRoot) error) error {
 	for ctx.Err() == nil {
 		watch := newDirectoryWatch()
-		delay := 30 * time.Second
+		delay := a.scan.interval
+		if delay <= 0 {
+			delay = DefaultScanInterval
+		}
 		e := a.refreshRoots(ctx, time.Now(), true, watch.add)
 		if e == nil {
 			a.publishMu.RLock()

@@ -7,7 +7,6 @@ import (
 	"os"
 )
 
-func identity(os.FileInfo) string { return "" }
 func observe(root *os.Root, name string, info os.FileInfo) (observation, error) {
 	f, e := root.Open(name)
 	if e != nil {
@@ -18,5 +17,5 @@ func observe(root *os.Root, name string, info os.FileInfo) (observation, error) 
 	if e != nil || !os.SameFile(info, st) {
 		return observation{}, fs.ErrInvalid
 	}
-	return observation{info: st, changed: changeTime(f, st)}, nil
+	return observation{key: identity(f, st), info: st, changed: changeTime(f, st)}, nil
 }

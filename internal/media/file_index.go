@@ -62,7 +62,7 @@ func DiskPatch(remove []DiskMove, add []PreparedImport) map[string]string {
 	return updates
 }
 func rowFor(x file) scanRow {
-	return scanRow{Name: x.name, Identity: identity(x.info), Size: x.info.Size(), Modified: x.info.ModTime().UnixNano(), Changed: x.changed, Item: x.item, Digest: x.digest, Expanded: x.expanded}
+	return scanRow{Name: x.name, Identity: x.key, Size: x.info.Size(), Modified: x.info.ModTime().UnixNano(), Changed: x.changed, Item: x.item, Digest: x.digest, Expanded: x.expanded}
 }
 
 type prior struct {
@@ -100,7 +100,7 @@ func (p *ScanPlan) reuse(l *Library, name string, o observation) (file, bool) {
 	if idx == nil {
 		return file{}, false
 	}
-	key := identity(o.info)
+	key := o.key
 	r := idx.rows[name]
 	if r == nil || r.Identity != key {
 		old := p.files[key]
@@ -121,7 +121,7 @@ func (p *ScanPlan) reuse(l *Library, name string, o observation) (file, bool) {
 	if r.Size != o.info.Size() || r.Modified != o.info.ModTime().UnixNano() {
 		return file{}, false
 	}
-	return file{item: r.Item, name: name, info: o.info, changed: o.changed, digest: r.Digest, expanded: r.Expanded}, true
+	return file{key: key, item: r.Item, name: name, info: o.info, changed: o.changed, digest: r.Digest, expanded: r.Expanded}, true
 }
 
 // The upload receipt may be restored before the first enumeration.
