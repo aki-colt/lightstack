@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-const schemaVersion = 16
+const schemaVersion = 17
 
 // MariaDB DDL may commit independently. Keep each version additive and
 // replayable, and advance its marker only after all of its statements succeed.
@@ -201,6 +201,12 @@ func (s *Store) migration(version int) []string {
 			fmt.Sprintf("CREATE TABLE IF NOT EXISTS ls_scan_upgrade (library_id %[1]s PRIMARY KEY,cutoff_ns BIGINT NOT NULL)%[2]s", key, engine), seed,
 			fmt.Sprintf("CREATE TABLE IF NOT EXISTS ls_file_index (root_id %[1]s NOT NULL,slot_id %[1]s NOT NULL,record_json %[3]s NOT NULL,PRIMARY KEY(root_id,slot_id))%[2]s", key, engine, payload),
 		}
+	case 17:
+		payload := "TEXT"
+		if s.dialect == "mariadb" {
+			payload = "MEDIUMBLOB"
+		}
+		return []string{fmt.Sprintf("CREATE TABLE IF NOT EXISTS ls_families (library_id %[1]s PRIMARY KEY, payload %[3]s NOT NULL, revision_id %[1]s NOT NULL)%[2]s", key, engine, payload)}
 	default:
 		panic("missing schema migration")
 	}

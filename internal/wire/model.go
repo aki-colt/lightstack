@@ -39,6 +39,9 @@ type Download struct {
 	Created                                       int64
 }
 type Command struct {
+	Shelf                                     string         `json:",omitempty"`
+	Target                                    string         `json:",omitempty"`
+	Invitation                                string         `json:",omitempty"`
 	CollectionID                              string         `json:",omitempty"`
 	NewCollection                             bool           `json:",omitempty"`
 	DirectoriesOnly                           bool           `json:",omitempty"`
@@ -96,6 +99,9 @@ type Cue struct {
 	Text       string
 }
 type Reply struct {
+	Shelf                   string            `json:",omitempty"`
+	Family                  *Family           `json:",omitempty"`
+	FamilyMarks             []FamilyMark      `json:",omitempty"`
 	Disk                    *DiskView         `json:",omitempty"`
 	DiskRoots               []string          `json:",omitempty"`
 	CanEditMedia            bool              `json:",omitempty"`

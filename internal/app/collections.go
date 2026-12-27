@@ -51,7 +51,7 @@ func (a *App) loadCollections(ctx context.Context, user string, r *wire.Reply) (
 	return tree.Edges, tree.Links, nil
 }
 
-func (a *App) editCollections(ctx context.Context, user string, edit wire.CollectionEdit) error {
+func (a *App) editCollections(ctx context.Context, user, shelf string, edit wire.CollectionEdit) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if edit.Action == "unlinkItem" {
@@ -64,12 +64,12 @@ func (a *App) editCollections(ctx context.Context, user string, edit wire.Collec
 			return store.ErrConflict
 		}
 	}
-	if err := a.db.EditCollection(ctx, user, store.CollectionEdit(edit)); err != nil {
+	if err := a.db.EditCollection(ctx, shelf, store.CollectionEdit(edit)); err != nil {
 		return err
 	}
 	// A confirmation naming the previous folder must never remove a renamed edge.
 	for k, p := range a.previews {
-		if p.user == user {
+		if p.shelf == shelf {
 			delete(a.previews, k)
 		}
 	}

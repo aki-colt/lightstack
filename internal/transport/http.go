@@ -211,7 +211,7 @@ func (h *api) authorized(w http.ResponseWriter, r *http.Request) {
 	if !parse(w, r, &cmd) {
 		return
 	}
-	requiresView := browser && cmd.Op != "library" || cmd.Op == "metadata.set" || cmd.Op == "sources.favorite" || strings.HasPrefix(cmd.Op, "downloads.") || strings.HasPrefix(cmd.Op, "artwork.") || strings.HasPrefix(cmd.Op, "disk.") || strings.HasPrefix(cmd.Op, "folders.") || strings.HasPrefix(cmd.Op, "collections.")
+	requiresView := browser && cmd.Op != "library" || cmd.Op == "metadata.set" || cmd.Op == "sources.favorite" || strings.HasPrefix(cmd.Op, "downloads.") || strings.HasPrefix(cmd.Op, "artwork.") || strings.HasPrefix(cmd.Op, "disk.") || strings.HasPrefix(cmd.Op, "folders.") || strings.HasPrefix(cmd.Op, "collections.") || strings.HasPrefix(cmd.Op, "family.") || cmd.Shelf != ""
 	if s.ctx.Err() != nil || view == "" && requiresView {
 		w.WriteHeader(401)
 		return
@@ -219,6 +219,12 @@ func (h *api) authorized(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithCancel(s.ctx)
 	defer cancel()
 	defer context.AfterFunc(r.Context(), cancel)()
+	if cmd.Op == "family.invite" {
+		if _, ok := h.accounts[cmd.Target]; !ok {
+			w.WriteHeader(400)
+			return
+		}
+	}
 	out, err := h.a.Run(ctx, s.user, digest(c.Value), cmd)
 	if strings.HasPrefix(cmd.Op, "downloads.") && s.ctx.Err() != nil {
 		h.a.CancelDownloads(s.user, digest(c.Value))

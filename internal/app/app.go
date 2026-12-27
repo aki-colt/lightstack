@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -44,14 +45,15 @@ func validProgress(it wire.Item, pos int64) bool {
 }
 
 type approval struct {
-	user, session, edge, revision string
-	expires                       time.Time
+	user, shelf, session, edge, revision string
+	expires                              time.Time
 }
 type activeClaim struct {
 	session [32]byte
 	epoch   int64
 }
 type App struct {
+	familyMu     sync.RWMutex
 	visible      map[string]wire.Item
 	editorial    map[string]wire.Item
 	editorialRaw map[string]string
@@ -142,6 +144,34 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	account := user
 	defer func() { r.Account = account }()
 	user = a.principal(user)
+	if strings.HasPrefix(c.Op, "family.") {
+		return r, a.changeFamily(ctx, account, c)
+	}
+	shelf := user
+	var family *wire.Family
+	if c.Target != "" && c.Op != "bookmark.resolve" {
+		return r, ErrForbidden
+	}
+	if c.Shelf != "" || c.Op == "library" || c.Op == "bookmarks" || c.Op == "bookmark.resolve" {
+		a.familyMu.RLock()
+		defer a.familyMu.RUnlock()
+		d, _, err := a.households(ctx)
+		if err != nil {
+			return r, err
+		}
+		family = d.view(account)
+		if c.Shelf != "" {
+			switch c.Op {
+			case "library", "add", "collections.edit", "preview", "unlink":
+			default:
+				return r, ErrForbidden
+			}
+			if !slices.Contains(family.Members, c.Shelf) {
+				return r, ErrForbidden
+			}
+			shelf = a.principal(c.Shelf)
+		}
+	}
 	switch c.Op {
 	case "downloads.add", "downloads.list", "downloads.cancel", "downloads.retry", "downloads.clear":
 		return a.downloadCommand(ctx, account, user, session, c)
@@ -150,7 +180,7 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	case "metadata.set":
 		return r, a.editMedia(ctx, account, c)
 	case "collections.edit":
-		return r, a.editCollections(ctx, user, c.Collection)
+		return r, a.editCollections(ctx, user, shelf, c.Collection)
 	case "folders.list", "folders.set", "folders.mkdir", "folders.scan":
 		return a.folderCommand(ctx, account, c)
 	case "sources.favorite":
@@ -158,7 +188,9 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	case "sources.set", "sources.search", "artwork.preview", "artwork.import":
 		return a.catalogCommand(ctx, account, user, c)
 	case "library":
-		r, e = a.library(ctx, user, account)
+		r, e = a.library(ctx, user, account, shelf)
+		r.Shelf = c.Shelf
+		r.Family = family
 		if e == nil {
 			if err := a.providers(ctx, user, &r); err != nil {
 				r.SourceWarning = true
@@ -182,7 +214,7 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 		}
 		return r, e
 	case "preview", "unlink":
-		return a.collection(ctx, user, session, c)
+		return a.collection(ctx, user, shelf, session, c)
 	}
 	item, ok := a.Media.Lookup(c.Item)
 	if !ok {
@@ -206,7 +238,7 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 		a.publishMu.RUnlock()
 		r.Metadata = &item
 	case "bookmarks", "bookmark.put", "bookmark.resolve", "bookmark.delete":
-		return a.bookmarks(ctx, user, item, c)
+		return a.familyBookmarks(ctx, account, user, item, c, family)
 	case "claim":
 		// A broken page must not displace a working reader. The transaction
 		// rechecks the prepared position after media I/O.
@@ -253,13 +285,13 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 		}
 		_, e = a.db.Save(ctx, user, item.ID, c.Epoch, c.Seq, c.Position)
 	case "add":
-		_, e = a.db.AddTarget(ctx, user, store.CollectionTarget{ID: c.CollectionID, Name: strings.TrimSpace(c.Folder), Create: c.NewCollection}, c.Item, c.Revision)
+		_, e = a.db.AddTarget(ctx, shelf, store.CollectionTarget{ID: c.CollectionID, Name: strings.TrimSpace(c.Folder), Create: c.NewCollection}, c.Item, c.Revision)
 	default:
 		e = store.ErrInvalid
 	}
 	return r, e
 }
-func (a *App) library(ctx context.Context, user, account string) (r wire.Reply, e error) {
+func (a *App) library(ctx context.Context, user, account, shelf string) (r wire.Reply, e error) {
 	r.Account = user
 	r.Enabled, r.Sort, e = a.db.Preferences(ctx, user)
 	if e != nil {
@@ -300,7 +332,7 @@ func (a *App) library(ctx context.Context, user, account string) (r wire.Reply, 
 	if err := a.resumePositions(ctx, user, r.Items); err != nil {
 		return r, err
 	}
-	rows, links, err := a.loadCollections(ctx, user, &r)
+	rows, links, err := a.loadCollections(ctx, shelf, &r)
 	if err != nil {
 		return r, err
 	}
@@ -342,7 +374,7 @@ func (a *App) resumePositions(ctx context.Context, user string, items []wire.Ite
 }
 
 // Confirmations are short-lived and scoped to the current session and activation.
-func (a *App) collection(ctx context.Context, user, session string, c wire.Command) (r wire.Reply, e error) {
+func (a *App) collection(ctx context.Context, user, shelf, session string, c wire.Command) (r wire.Reply, e error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	enabled, _, err := a.db.Preferences(ctx, user)
@@ -364,13 +396,13 @@ func (a *App) collection(ctx context.Context, user, session string, c wire.Comma
 	e = a.Extensions.WithRevision(c.Revision, func() error {
 		if c.Op == "unlink" {
 			p, ok := a.previews[c.Preview]
-			if !ok || p.user != user || p.session != session || p.edge != c.Edge || p.revision != c.Revision {
+			if !ok || p.user != user || p.shelf != shelf || p.session != session || p.edge != c.Edge || p.revision != c.Revision {
 				return store.ErrConflict
 			}
 			delete(a.previews, c.Preview)
-			return a.db.Unlink(ctx, user, c.Edge)
+			return a.db.Unlink(ctx, shelf, c.Edge)
 		}
-		rows, err := a.db.List(ctx, user)
+		rows, err := a.db.List(ctx, shelf)
 		if err != nil {
 			return err
 		}
@@ -380,7 +412,7 @@ func (a *App) collection(ctx context.Context, user, session string, c wire.Comma
 					return store.ErrConflict
 				}
 				r.Preview = rand.Text()
-				a.previews[r.Preview] = approval{user, session, row.ID, c.Revision, now.Add(time.Minute)}
+				a.previews[r.Preview] = approval{user, shelf, session, row.ID, c.Revision, now.Add(time.Minute)}
 				return nil
 			}
 		}
