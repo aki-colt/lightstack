@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/aki-colt/lightstack/internal/locale"
 	"strings"
 
+	"github.com/aki-colt/lightstack/cmd/desktop/internal/mediafilter"
+	"github.com/aki-colt/lightstack/internal/locale"
 	"github.com/aki-colt/lightstack/internal/wire"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -185,7 +187,7 @@ func collectionPages(count int, row func(int)) {
 	page := ui.NewSignal(0)
 	ui.Dynamic(func() {
 		p := page.Get()
-		pages := (count + libraryPageSize - 1) / libraryPageSize
+		pages := (count + mediafilter.PageSize - 1) / mediafilter.PageSize
 		if pages > 1 {
 			line(func() {
 				note(fmt.Sprintf(tr("collections.pageDOfD"), p+1, pages))
@@ -197,7 +199,7 @@ func collectionPages(count int, row func(int)) {
 				}
 			})
 		}
-		for i := p * libraryPageSize; i < min((p+1)*libraryPageSize, count); i++ {
+		for i := p * mediafilter.PageSize; i < min((p+1)*mediafilter.PageSize, count); i++ {
 			row(i)
 		}
 	})

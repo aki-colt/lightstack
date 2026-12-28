@@ -5,7 +5,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/aki-colt/lightstack/cmd/desktop/internal/mediafilter"
 	"github.com/aki-colt/lightstack/internal/wire"
+
 	"github.com/egoist/mygo/ui"
 )
 
@@ -18,16 +20,16 @@ var taggedHits = []wire.Hit{
 func TestDiscoveryOriginalIndex(t *testing.T) {
 	items := catalogItems(taggedHits)
 	for _, tc := range []struct {
-		filter libraryFilter
+		filter mediafilter.Filter
 		want   []int
 	}{
-		{libraryFilter{}, []int{0, 1, 2}},
-		{libraryFilter{tag: "metal", order: "title"}, []int{2, 1}},
-		{libraryFilter{order: "-year"}, []int{2, 0, 1}},
-		{libraryFilter{tag: "Gold"}, []int{2}},
-		{libraryFilter{tag: "old"}, nil},
+		{mediafilter.Filter{}, []int{0, 1, 2}},
+		{mediafilter.Filter{Tag: "metal", Order: "title"}, []int{2, 1}},
+		{mediafilter.Filter{Order: "-year"}, []int{2, 0, 1}},
+		{mediafilter.Filter{Tag: "Gold"}, []int{2}},
+		{mediafilter.Filter{Tag: "old"}, nil},
 	} {
-		got := tc.filter.selectItems(items).indexes
+		got := tc.filter.Select(items).Indexes
 		if !slices.Equal(got, tc.want) {
 			t.Fatal(got, tc.want)
 		}

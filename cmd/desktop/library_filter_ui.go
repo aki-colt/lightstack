@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/aki-colt/lightstack/cmd/desktop/internal/mediafilter"
 	"github.com/aki-colt/lightstack/internal/wire"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -53,19 +55,19 @@ func orderLabel(value string) string {
 	}
 }
 
-func (f libraryFilter) summary() string {
+func filterSummary(f mediafilter.Filter) string {
 	var labels []string
-	if f.resumed {
+	if f.Resumed {
 		labels = append(labels, tr("library.inProgress"))
 	}
-	if f.kind != "" {
-		labels = append(labels, kindLabel(f.kind))
+	if f.Kind != "" {
+		labels = append(labels, kindLabel(f.Kind))
 	}
-	if tag := strings.TrimSpace(f.tag); tag != "" {
+	if tag := strings.TrimSpace(f.Tag); tag != "" {
 		labels = append(labels, tr("library.tag")+tag+tr("common.quote"))
 	}
-	if f.order != "" {
-		labels = append(labels, orderLabel(f.order))
+	if f.Order != "" {
+		labels = append(labels, orderLabel(f.Order))
 	}
 	return strings.Join(labels, "  ·  ")
 }
@@ -87,7 +89,7 @@ func (f libraryControls) fields(items []wire.Item) {
 		}
 		line(func() {
 			ui.SelectNamed(f.kind, []string{"", "video", "audio", "image", "comic", "book"}, kindLabel).Label(tr("library.mediaType")).Style(s.Width(134))
-			f.sortAndTags(libraryTags(items), tr("library.exactTags"))
+			f.sortAndTags(mediafilter.Tags(items), tr("library.exactTags"))
 			ui.Checkbox(f.resumed, tr("library.onlyShowWorksInProgress"))
 		})
 	})
@@ -106,19 +108,19 @@ func (x *screen) libraryResults(controls libraryControls) {
 		note(fmt.Sprintf(tr("library.unsortedFilesDOpenThemOr"), pending))
 	}
 	ui.Dynamic(func() {
-		f := libraryFilter{
-			query: controls.query.Get(), tag: controls.tag.Get(),
-			kind: controls.kind.Get(), order: controls.order.Get(), resumed: controls.resumed.Get(),
+		f := mediafilter.Filter{
+			Query: controls.query.Get(), Tag: controls.tag.Get(),
+			Kind: controls.kind.Get(), Order: controls.order.Get(), Resumed: controls.resumed.Get(),
 		}
-		matches := f.selectItems(items)
-		if f != (libraryFilter{}) {
+		matches := f.Select(items)
+		if f != (mediafilter.Filter{}) {
 			line(func() {
-				if len(matches.indexes) <= libraryPageSize {
-					note(fmt.Sprintf(tr("library.totalD"), len(matches.indexes)))
+				if len(matches.Indexes) <= mediafilter.PageSize {
+					note(fmt.Sprintf(tr("library.totalD"), len(matches.Indexes)))
 				}
 				ui.Dynamic(func() {
 					if !controls.expanded.Get() {
-						if summary := f.summary(); summary != "" {
+						if summary := filterSummary(f); summary != "" {
 							ui.Text(summary).Style(s.Grow(1), s.MaxLines(2), s.TextColor(quiet), s.FontSize(14)).TooltipTruncated()
 						}
 					}
@@ -126,10 +128,10 @@ func (x *screen) libraryResults(controls libraryControls) {
 				button(tr("library.clearFilters"), controls.clear)
 			})
 		}
-		if matches.partial {
+		if matches.Partial {
 			note(tr("library.someWorksHaveLimitedDetailsAuthor"))
 		}
-		if len(matches.indexes) == 0 {
+		if len(matches.Indexes) == 0 {
 			if len(items) == 0 {
 				note(tr("library.noWorksYetCheckMediaFolders"))
 			} else {
@@ -141,10 +143,10 @@ func (x *screen) libraryResults(controls libraryControls) {
 		page := ui.NewSignal(0)
 		ui.Dynamic(func() {
 			n := page.Get()
-			rows, pages := matches.page(n)
+			rows, pages := matches.Page(n)
 			if pages > 1 {
 				line(func() {
-					note(fmt.Sprintf(tr("library.pageDOfDTotalD"), n+1, pages, len(matches.indexes)))
+					note(fmt.Sprintf(tr("library.pageDOfDTotalD"), n+1, pages, len(matches.Indexes)))
 					if n > 0 {
 						button(tr("collections.previous"), func() { page.Set(n - 1) })
 					}

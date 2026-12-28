@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/aki-colt/lightstack/cmd/desktop/internal/mediafilter"
 	"github.com/aki-colt/lightstack/internal/wire"
+
 	"github.com/egoist/mygo/ui"
 )
 
@@ -20,13 +22,13 @@ func catalogItems(hits []wire.Hit) []wire.Item {
 func catalogRows(hits []wire.Hit, render func(int, wire.Hit)) {
 	items := catalogItems(hits)
 	controls := newLibraryControls()
-	tags := libraryTags(items)
-	current := func() libraryFilter {
-		f := libraryFilter{order: controls.order.Get()}
+	tags := mediafilter.Tags(items)
+	current := func() mediafilter.Filter {
+		f := mediafilter.Filter{Order: controls.order.Get()}
 		query := strings.TrimSpace(controls.tag.Get())
 		for _, tag := range tags {
 			if strings.EqualFold(tag, query) {
-				f.tag = tag
+				f.Tag = tag
 				break
 			}
 		}
@@ -42,7 +44,7 @@ func catalogRows(hits []wire.Hit, render func(int, wire.Hit)) {
 		})
 		ui.Dynamic(func() {
 			filter := current()
-			if label := filter.summary(); label != "" {
+			if label := filterSummary(filter); label != "" {
 				note(label)
 				button(tr("filters.resetPage"), controls.clear)
 			}
@@ -60,7 +62,7 @@ func catalogRows(hits []wire.Hit, render func(int, wire.Hit)) {
 	})
 	ui.Dynamic(func() {
 		filter := current()
-		indexes := filter.selectItems(items).indexes
+		indexes := filter.Select(items).Indexes
 		if len(indexes) == 0 {
 			note(tr("filters.noMatchesChangeTagsOrReset"))
 			return

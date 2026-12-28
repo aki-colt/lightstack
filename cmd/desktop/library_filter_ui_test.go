@@ -6,7 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aki-colt/lightstack/cmd/desktop/internal/mediafilter"
 	"github.com/aki-colt/lightstack/internal/wire"
+
 	"github.com/egoist/mygo/ui"
 )
 
@@ -18,7 +20,7 @@ func (a *libraryFilterAPI) Run(_ context.Context, c wire.Command) (wire.Reply, e
 		return wire.Reply{}, fmt.Errorf("unexpected request %q", c.Op)
 	}
 	r := wire.Reply{Memberships: []wire.Membership{{Folder: "保留", Item: "0"}}}
-	for i := 0; i <= libraryPageSize; i++ {
+	for i := 0; i <= mediafilter.PageSize; i++ {
 		r.Items = append(r.Items, wire.Item{ID: fmt.Sprint(i), Title: fmt.Sprintf("Title-%02d", i), Kind: "book", Deferred: i == 0})
 	}
 	r.Items = append(r.Items, wire.Item{ID: "last", Title: "Landscape", Alias: "Painting", Author: "Yun", Kind: "image", Tags: "Blue Sky,Water", Year: 1987})
@@ -120,7 +122,7 @@ func TestLibraryLargeSnapshotBoundsRows(t *testing.T) {
 		}
 		return n
 	}
-	if n := count(); n != libraryPageSize {
+	if n := count(); n != mediafilter.PageSize {
 		t.Fatalf("constructed %d titles", n)
 	}
 	if err := win.Focus("搜索作品"); err != nil {

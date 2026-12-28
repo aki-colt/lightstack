@@ -1,4 +1,5 @@
-package main
+// Package mediafilter projects ordered positions from immutable library and catalog snapshots.
+package mediafilter
 
 import (
 	"cmp"
@@ -9,24 +10,24 @@ import (
 	"github.com/aki-colt/lightstack/internal/wire"
 )
 
-const libraryPageSize = 24
+const PageSize = 24
 
-type libraryFilter struct {
-	resumed                 bool
-	query, tag, kind, order string
+type Filter struct {
+	Resumed                 bool
+	Query, Tag, Kind, Order string
 }
 
-type librarySelection struct {
-	indexes []int
-	partial bool
+type Selection struct {
+	Indexes []int
+	Partial bool
 }
 
 func splitTags(raw string) iter.Seq[string] {
 	return strings.FieldsFuncSeq(raw, func(r rune) bool { return strings.ContainsRune(",，;；、\n\r", r) })
 }
 
-// Keep the first spelling of each label, including internal spaces.
-func libraryTags(items []wire.Item) []string {
+// Tags keeps the first spelling of each label, including internal spaces.
+func Tags(items []wire.Item) []string {
 	labels := map[string]string{}
 	var keys []string
 	for i := range items {
@@ -80,43 +81,43 @@ func matchesLibraryWords(it *wire.Item, words []string) bool {
 	return true
 }
 
-// Project positions rather than moving the shared items used by favorites.
-func (f libraryFilter) selectItems(items []wire.Item) librarySelection {
-	result := librarySelection{indexes: make([]int, 0, len(items))}
-	words := strings.Fields(strings.ToLower(f.query))
-	tag := strings.TrimSpace(f.tag)
+// Select projects positions rather than moving the shared items used by favorites.
+func (f Filter) Select(items []wire.Item) Selection {
+	result := Selection{Indexes: make([]int, 0, len(items))}
+	words := strings.Fields(strings.ToLower(f.Query))
+	tag := strings.TrimSpace(f.Tag)
 	for i := range items {
 		it := &items[i]
-		if it.Unsorted || f.resumed && it.Resume <= 0 || f.kind != "" && it.Kind != f.kind {
+		if it.Unsorted || f.Resumed && it.Resume <= 0 || f.Kind != "" && it.Kind != f.Kind {
 			continue
 		}
 		if it.Deferred && (len(words) != 0 || tag != "") {
-			result.partial = true
+			result.Partial = true
 		}
 		if tag != "" && !matchesTag(it.Tags, tag) || !matchesLibraryWords(it, words) {
 			continue
 		}
-		result.indexes = append(result.indexes, i)
+		result.Indexes = append(result.Indexes, i)
 	}
-	switch f.order {
+	switch f.Order {
 	case "title", "-title":
 		titles := make([]string, len(items))
-		for _, i := range result.indexes {
+		for _, i := range result.Indexes {
 			titles[i] = strings.ToLower(items[i].Title)
 		}
-		slices.SortStableFunc(result.indexes, func(i, j int) int {
-			if f.order == "-title" {
+		slices.SortStableFunc(result.Indexes, func(i, j int) int {
+			if f.Order == "-title" {
 				i, j = j, i
 			}
 			return strings.Compare(titles[i], titles[j])
 		})
 	case "year", "-year":
-		slices.SortStableFunc(result.indexes, func(i, j int) int {
+		slices.SortStableFunc(result.Indexes, func(i, j int) int {
 			a, b := items[i].Year, items[j].Year
 			if a == 0 || b == 0 {
 				return cmp.Compare(b, a)
 			}
-			if f.order == "-year" {
+			if f.Order == "-year" {
 				a, b = b, a
 			}
 			return cmp.Compare(a, b)
@@ -125,11 +126,11 @@ func (f libraryFilter) selectItems(items []wire.Item) librarySelection {
 	return result
 }
 
-func (r librarySelection) page(n int) ([]int, int) {
-	pages := (len(r.indexes) + libraryPageSize - 1) / libraryPageSize
+func (r Selection) Page(n int) ([]int, int) {
+	pages := (len(r.Indexes) + PageSize - 1) / PageSize
 	if n < 0 || n >= pages {
 		return nil, pages
 	}
-	start := n * libraryPageSize
-	return r.indexes[start:min(start+libraryPageSize, len(r.indexes))], pages
+	start := n * PageSize
+	return r.Indexes[start:min(start+PageSize, len(r.Indexes))], pages
 }

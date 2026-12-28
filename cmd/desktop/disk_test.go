@@ -4,7 +4,9 @@ import (
 	"context"
 	"testing"
 
+	"github.com/aki-colt/lightstack/cmd/desktop/internal/mediafilter"
 	"github.com/aki-colt/lightstack/internal/wire"
+
 	"github.com/egoist/mygo/ui"
 )
 
@@ -35,10 +37,10 @@ func TestPhysicalControls(t *testing.T) {
 }
 func TestWorkTagsAndUnsorted(t *testing.T) {
 	items := []wire.Item{{Directory: "A", Tags: "summer, sea"}, {Directory: "B", Tags: "SEA，summer"}, {Tags: "sea"}, {Unsorted: true}}
-	if n := len((libraryFilter{tag: "sea, summer"}).selectItems(items).indexes); n != 2 {
+	if n := len((mediafilter.Filter{Tag: "sea, summer"}).Select(items).Indexes); n != 2 {
 		t.Fatal("combined tags", n)
 	}
-	if n := len((libraryFilter{}).selectItems(items).indexes); n != 3 {
+	if n := len((mediafilter.Filter{}).Select(items).Indexes); n != 3 {
 		t.Fatal("unmatched items leaked into catalog", n)
 	}
 }
