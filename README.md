@@ -10,12 +10,16 @@ Keep a personal media library offline or host it at home. Resume a film or a boo
 - Play music and videos, browse images and read TXT, text EPUB and CBZ. Progress stays with each account.
 - Family members can organize each other’s collections and view bookmarks. Only authors can edit their bookmarks.
 
+**Choose a package**　Client includes desktop and CLI for offline or connected use. Server includes the headless host and browser UI. Choose Both for all three programs. Installation starts no services.
+
+[Installation and PATH](docs/operations/install.md) · [CLI reference and coverage](docs/user/cli.md)
+
 ## Build from source
 
 Use Go 1.27.5 at the repository root. Each build needs a fresh output directory.
 
 ```sh
-go run ./cmd/bundle
+go run ./cmd/bundle -component both
 ```
 
 Open `out/lightstack-<os>-<arch>` and keep `web/` beside `server`. Build targets are macOS, Linux and Windows on amd64 and arm64. Playback depends on device and browser codecs. Canvas screen reader support is partial.
@@ -30,6 +34,13 @@ mkdir -p Media
 ```
 
 In Windows PowerShell use `mkdir Media` and `.\desktop.exe -media .\Media -state .\local.db`.
+
+Close the desktop before using the same profile from the terminal. PATH registration is optional. Windows Setup selects it initially. Portable and macOS clients include a registration script. Open a fresh terminal to check `lightstack --help`.
+
+```sh
+./lightstack --version
+./lightstack --json --media ./Media --state ./local.db library list
+```
 
 ## Headless server and browser
 
@@ -54,6 +65,6 @@ Open the [Web client](http://127.0.0.1:8174/) and sign in as `viewer` with that 
 
 [User guide](docs/user/guide.md) · [Windows, storage, scans and upgrades](docs/operations/server.md) · [Development and tests](docs/development/README.md) · [Architecture](docs/architecture/README.md)
 
-Detailed guides live in the source tree. Start contributions with an acceptance case, then run `go test ./...` and `go vet ./...`. Use shareable test fixtures only.
+Start contributions with an acceptance case, then run `go test ./...` and `go vet ./...`. Use shareable test fixtures only.
 
 [MIT](LICENSE) · [NOTICE](NOTICE.md) · [Third-party licenses](third_party/notices/THIRD-PARTY.txt)

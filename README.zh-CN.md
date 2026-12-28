@@ -10,12 +10,16 @@
 - 播放影音，浏览图片，阅读 TXT、文字 EPUB 和 CBZ。进度按账号保存。
 - 家庭成员可共同整理收藏夹，查看彼此的书签。只有作者能修改自己的书签。
 
+**选组件**　Client 自带桌面和 CLI，可完全离线，也可连接远程服务。Server 只带无头服务与网页。两者都需要时选 Both。安装不会自动启动服务。
+
+[安装与 PATH](docs/operations/install.md) · [CLI 命令和覆盖范围](docs/user/cli.md)
+
 ## 从源码构建
 
 在仓库根目录使用 Go 1.27.5。每次构建需要新的输出目录。
 
 ```sh
-go run ./cmd/bundle
+go run ./cmd/bundle -component both
 ```
 
 进入 `out/lightstack-<os>-<arch>`，保留 `server` 旁的 `web/`。目标为 macOS、Linux 和 Windows 的 amd64、arm64。实际播放取决于系统和浏览器解码器，画布读屏支持有限。
@@ -30,6 +34,13 @@ mkdir -p Media
 ```
 
 Windows PowerShell 使用 `mkdir Media` 和 `.\desktop.exe -media .\Media -state .\local.db`。
+
+关闭桌面后，可用同一份本机库运行以下命令。Client 可选注册 PATH。Windows 安装器默认勾选，便携包与 macOS 可运行随包的注册脚本。重开终端后执行 `lightstack --help` 验证。
+
+```sh
+./lightstack --version
+./lightstack --json --media ./Media --state ./local.db library list
+```
 
 ## 无头服务与浏览器
 
@@ -54,6 +65,6 @@ LIGHTSTACK_ACCOUNTS="$(cat "$state/viewer.json")" ./server -media ./Media -state
 
 [使用指南](docs/user/guide.zh-CN.md) · [Windows、存储、扫描与升级](docs/operations/server.zh-CN.md) · [开发与验收](docs/development/README.md) · [架构](docs/architecture/README.md)
 
-详细文档在源码仓库中。贡献前请先写验收用例，再运行 `go test ./...` 和 `go vet ./...`。只提交可公开的测试数据。
+贡献前请先写验收用例，再运行 `go test ./...` 和 `go vet ./...`。只提交可公开的测试数据。
 
 [MIT](LICENSE) · [NOTICE](NOTICE.md) · [第三方许可](third_party/notices/THIRD-PARTY.txt)

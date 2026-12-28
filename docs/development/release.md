@@ -1,19 +1,31 @@
 # Release rehearsal
 
-Use a clean checkout and an empty output directory. These steps prepare a candidate and do not publish it.
+Use a clean checkout with Go 1.27.5, Python 3.9+, Node.js 22.20+ and OpenSpec 2.4.2. Review [installation](../operations/install.md), [development checks](README.md), [product criteria](../PRD.md) and [third-party notices](../../NOTICE.md). Review reachable history, author identities, fixtures, ignored files, redistribution rights and dependency advisories. Verify source availability. Keep test data, account files and private material out of packages.
 
-1. Record the commit, supported targets, dependency versions, change notes, known gaps and rollback path. Review open tasks in the [runtime](../../openspec/changes/native-desktop-server/tasks.md), [library](../../openspec/changes/portable-library/tasks.md) and [connection](../../openspec/changes/desktop-connections/tasks.md) proposals. Use the [development checks](README.md) and [acceptance criteria](../PRD.md).
-2. Review all reachable history, identities, fixtures, ignored files and staged artifacts for secrets, private endpoints and personal material. Keep the build tree separate from test state. Check permission to redistribute each asset and dependency, refresh [notices](../../NOTICE.md), verify matching source availability and review vulnerability reports.
-3. Build each intended target. The bundler accepts macOS (`darwin`), Linux and Windows for amd64 and arm64. From the project root run the following for each selected pair. The additional copy step includes the guides and referenced design records because the bundler copies only a subset. Review the files before archiving.
+## Local dry run
+
+From the repository root run the following for the matching host. Use a new prerelease identifier each time. No tag or network publication is needed.
 
 ```sh
-os=darwin
-arch=arm64
-go run ./cmd/bundle -os "$os" -arch "$arch"
-pkg="out/lightstack-$os-$arch"
-git archive HEAD docs openspec | tar -xf - -C "$pkg"
+python3 -B scripts/test_release.py
+python3 -B scripts/release.py build darwin-arm64 v0.0.0-rehearsal.1
 ```
 
-4. Test a disposable copy on each target. Use `./desktop --help` and `./server --help` (Windows uses `.exe`). These are portable executables. There is no PATH installer, standalone remote console client or built-in version flag. Record the source revision separately. Check `./server -check-extensions internal/extensions`, then follow the [quick start](../../README.md).
-5. Verify login, static resources, range requests and a private replay session. Test loopback and a mounted HTTPS service. Verify native playback, keyboard and accessibility on the intended OS. Check Linux server startup without a GUI and verify database upgrades and rollback on disposable copies. Cross-compilation alone cannot establish runtime support.
-6. Audit final contents against a clean file list. Include LICENSE, NOTICE.md, the full notices including the browser copy and the matching Go loader. Never distribute account files, credentials, test state, media or application logs. Decide signing, notarization and distribution formats before generating checksums for the final artifacts.
+Targets are linux, darwin and windows with amd64 and arm64. Linux needs dpkg-deb, macOS needs pkgbuild, productbuild and pkgutil. Windows needs Inno Setup 6 on PATH and Python on the same architecture. Check native architecture via `go env GOOS GOARCH`. Unset cross-build overrides.
+
+The script builds Client, Server and Both, checks component contents, records build.json, archives clean program directories, then runs [installed command checks](../../scripts/check_cli.py) using disposable accounts. It builds native installers and hashes the result. Outputs live under `out/assets`. For a quick unpackaged build use `go run ./cmd/bundle -component client` or `-component server`. Supply `-version` to label the CLI. The original server and desktop use `--help` and have no version switch.
+
+For a six-target rehearsal collect only the assets for one version into a clean directory. Run `python3 -B scripts/release.py verify DIRECTORY VERSION`. Recheck native graphics and decoding, headless startup, mounted HTTPS, rollback, installer removal and path conflicts on each target. A green compile or simulated test does not establish runtime support.
+
+## GitHub Actions
+
+[Workflow](../../.github/workflows/release.yml) runs on branch pushes, pull requests, manual dispatch and version tag pushes. Dispatch is a non-publishing rehearsal, including when a tag is selected. Use a full rerun to collect all six artifacts from the same attempt. The jobs require the [standard native runner labels](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), supported architecture-specific tools and available Actions minutes.
+
+Only after owner approval and a successful rehearsal, review the exact main commit, update [change notes](../../CHANGELOG.md), and sign or annotate a new tag. Example for an approved release candidate only:
+
+```sh
+git tag -a v1.2.3-rc.1 -m "LightStack release candidate" APPROVED_COMMIT
+git push origin refs/tags/v1.2.3-rc.1
+```
+
+Only `vX.Y.Z` and validated prerelease suffixes are accepted. No build metadata. Only the publication job can write. It requires the complete matrix and matching checksums, uses [gh release create](https://cli.github.com/manual/gh_release_create) with an existing tag, stages a draft and marks prereleases. A failed upload may leave a draft. Inspect it before retrying. Do not replace tags or overwrite existing assets. This pipeline produces unsigned, unnotarized candidates. Checksums verify bytes, not publisher identity. Require a separate signing and trust review before a general release.

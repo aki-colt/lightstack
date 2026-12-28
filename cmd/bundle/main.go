@@ -80,7 +80,7 @@ func bundle(target, arch, component, version, output string) error {
 			return err
 		}
 	}
-	files := []string{"LICENSE", "README.md", "README.zh-CN.md", "NOTICE.md", "web/lightstack.svg", "third_party/notices/THIRD-PARTY.txt", "internal/extensions/README.md", "internal/extensions/manifest.json", "internal/extensions/discovery.json", "internal/extensions/theme.json"}
+	files := []string{"LICENSE", "CHANGELOG.md", "README.md", "README.zh-CN.md", "NOTICE.md", "web/lightstack.svg", "third_party/notices/THIRD-PARTY.txt", "internal/extensions/README.md", "internal/extensions/manifest.json", "internal/extensions/discovery.json", "internal/extensions/theme.json"}
 	if server {
 		files = append(files, "web/index.html")
 	}
