@@ -8,7 +8,7 @@ The desktop and server use the unmodified [Go MySQL driver v1.11.0 source archiv
 
 ## Dependency inventory
 
-This inventory covers Go 1.27.5 and the union of native desktop, headless server and js/wasm client dependency graphs. Of the 26 pinned modules, 24 occur in the release build graphs. The MyGo updater dependencies marked optional are absent from the default builds. Target families include platform-specific dependencies. The Go runtime, standard library and matching wasm_exec.js are covered by the Go notices. Browser code uses the Go loader directly.
+This inventory covers Go 1.27.5 and the union of native desktop, headless server and js/wasm client dependency graphs. Of the 33 pinned modules, 32 occur in the release build graphs. The optional updater dependency is absent from the default builds. Target families include platform-specific dependencies. The Go runtime, standard library and matching wasm_exec.js are covered by the Go notices. Browser code uses the Go loader directly.
 
 | Module | Version | Primary terms | Target family |
 | --- | --- | --- | --- |
@@ -37,8 +37,8 @@ This inventory covers Go 1.27.5 and the union of native desktop, headless server
 | github.com/mattn/go-isatty | v0.0.24 | MIT | desktop, server |
 | github.com/ncruces/go-strftime | v1.1.0 | MIT | desktop, server |
 | github.com/remyoudompheng/bigfft | v0.0.0-20230129092748-24d4a6f8daec | BSD-3-Clause | desktop, server |
-| golang.org/x/crypto | v0.57.0 | BSD-3-Clause | server, optional desktop (mygo_updates_pq) |
-| golang.org/x/image | v0.46.0 | BSD-3-Clause | desktop |
+| golang.org/x/crypto | v0.57.0 | BSD-3-Clause | desktop, server |
+| golang.org/x/image | v0.46.0 | BSD-3-Clause | desktop, server, Web |
 | golang.org/x/sync | v0.24.0 | BSD-3-Clause | desktop, server |
 | golang.org/x/sys | v0.50.0 | BSD-3-Clause | desktop, server |
 | golang.org/x/text | v0.43.0 | BSD-3-Clause | desktop, server, Web |
