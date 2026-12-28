@@ -149,7 +149,7 @@ func (x *screen) artworkImport(c wire.Command, downloads artworkDownloads) {
 			if c.CollectionID != "" {
 				name = ""
 			} else if strings.TrimSpace(name) != "" {
-				_, ids, ok := g.resolveUpload([]string{strings.TrimSpace(name)}, nil)
+				_, ids, ok := g.ResolveUpload([]string{strings.TrimSpace(name)}, nil)
 				if !ok {
 					message.Set(tr("artwork.selectASpecificCollectionWithThis"))
 					return
@@ -214,7 +214,7 @@ func (x *screen) artworkImport(c wire.Command, downloads artworkDownloads) {
 		if prior := rec.request; prior != nil {
 			note(tr("artwork.submissionUnconfirmedCheckDownloadsRetryingUses") + prior.Destination + tr("common.period"))
 			if prior.CollectionID != "" {
-				note(tr("artwork.collection") + g.label(prior.CollectionID))
+				note(tr("artwork.collection") + g.Label(prior.CollectionID))
 			} else if prior.Folder != "" {
 				note(tr("artwork.collection") + prior.Folder)
 			}
@@ -239,12 +239,12 @@ func (x *screen) artworkImport(c wire.Command, downloads artworkDownloads) {
 			})
 		}
 		line(func() {
-			if len(g.ids) > 0 {
-				ui.SelectNamed(selected, append([]string{""}, g.ids...), func(id string) string {
+			if len(g.IDs()) > 0 {
+				ui.SelectNamed(selected, append([]string{""}, g.IDs()...), func(id string) string {
 					if id == "" {
 						return tr("artwork.noneNew")
 					}
-					return g.label(id)
+					return g.Label(id)
 				}).Label(tr("collections.existingCollections")).Style(s.Width(200))
 			}
 			ui.Dynamic(func() {

@@ -1,4 +1,4 @@
-package main
+package shelf
 
 import (
 	"crypto/sha256"
@@ -8,27 +8,27 @@ import (
 )
 
 // Snapshots from older servers do not carry separate identifiers.
-func folderKey(f wire.CollectionFolder) string {
+func FolderKey(f wire.CollectionFolder) string {
 	if f.ID != "" {
 		return f.ID
 	}
 	return f.Name
 }
-func membershipKey(m wire.Membership) string {
+func MembershipKey(m wire.Membership) string {
 	if m.FolderID != "" {
 		return m.FolderID
 	}
 	return m.Folder
 }
 
-func (g collectionIndex) label(id string) string {
+func (g Index) Label(id string) string {
 	if label := g.labels[id]; label != "" {
 		return label
 	}
 	return id
 }
 
-func (g collectionIndex) cardName(id string) string {
+func (g Index) CardName(id string) string {
 	if ref := g.suffix[id]; ref != "" {
 		return g.folders[id].Name + ref
 	}
@@ -37,7 +37,7 @@ func (g collectionIndex) cardName(id string) string {
 
 // Only ambiguous labels need a path. A short stable suffix distinguishes
 // siblings, including the same collection reachable via multiple paths.
-func (g collectionIndex) buildLabels() {
+func (g Index) buildLabels() {
 	count := map[string]int{}
 	for _, f := range g.folders {
 		count[f.Name]++
@@ -69,15 +69,9 @@ func (g collectionIndex) buildLabels() {
 		}
 	}
 }
-func (x *screen) shelfIndex() collectionIndex {
-	if x.data.Collections == nil {
-		return collectionIndex{}
-	}
-	return indexCollections(x.data.Collections.Folders)
-}
 
 // Typed names can create new folders, but must never choose between duplicates.
-func (g collectionIndex) resolveUpload(raw, selected []string) (names, ids []string, ok bool) {
+func (g Index) ResolveUpload(raw, selected []string) (names, ids []string, ok bool) {
 	ids = append(ids, selected...)
 	for _, name := range raw {
 		match := ""

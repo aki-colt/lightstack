@@ -1,8 +1,10 @@
 package main
 
 import (
-	"github.com/aki-colt/lightstack/internal/wire"
 	"testing"
+
+	"github.com/aki-colt/lightstack/cmd/desktop/internal/shelf"
+	"github.com/aki-colt/lightstack/internal/wire"
 )
 
 func TestExplorerBoundaries(t *testing.T) {
@@ -43,11 +45,11 @@ func TestFavoriteDrop(t *testing.T) {
 func TestFavoriteFilterAndRename(t *testing.T) {
 	it := wire.Item{Title: "April", Author: "五月", Tags: "night, field"}
 	for _, q := range []string{"apr", "  NIGHT ", "五月", "周末", ""} {
-		if !matchesFavorite(q, "周末书单", it) {
+		if !shelf.Matches(q, "周末书单", it) {
 			t.Errorf("missed %q", q)
 		}
 	}
-	if matchesFavorite("zzz", "周末书单", it) {
+	if shelf.Matches("zzz", "周末书单", it) {
 		t.Fatal("unrelated match")
 	}
 	if renameEnd("春日.txt", false) != 2 || renameEnd("A.B", true) != 3 {

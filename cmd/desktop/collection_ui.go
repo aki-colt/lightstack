@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/aki-colt/lightstack/cmd/desktop/internal/mediafilter"
+	"github.com/aki-colt/lightstack/cmd/desktop/internal/shelf"
 	"github.com/aki-colt/lightstack/internal/locale"
 	"github.com/aki-colt/lightstack/internal/wire"
 
@@ -24,8 +25,8 @@ func (x *screen) collectionBrowser() {
 		x.collectionItems(x.shelfIndex(), "", "")
 		return
 	}
-	g := indexCollections(snapshot.Folders)
-	x.collectionTrail = g.trail(x.collectionTrail)
+	g := shelf.New(snapshot.Folders)
+	x.collectionTrail = g.Trail(x.collectionTrail)
 	current := ""
 	if len(x.collectionTrail) > 0 {
 		current = x.collectionTrail[len(x.collectionTrail)-1]
@@ -47,7 +48,7 @@ func (x *screen) collectionBrowser() {
 		}
 		mode := ui.NewSignal("")
 		query := ui.NewSignal("")
-		options := g.linkOptions(parent)
+		options := g.LinkOptions(parent)
 		line(func() {
 			heading(title)
 			ui.TextInput(query).Placeholder(tr("collections.searchCollectionsTitlesOrTags")).Label(tr("collections.searchCollections")).Style(s.Width(210))
@@ -58,10 +59,10 @@ func (x *screen) collectionBrowser() {
 			tool(tr("collections.newCollectionLabel"), func() { mode.Set("create") })
 		})
 		if parent != "" {
-			g.collectionPath(trail, open)
+			collectionPath(g, trail, open)
 		}
-		if parent != "" && len(g.children[parent]) > 0 {
-			note(fmt.Sprintf(tr("collections.worksIncludingSubcollectionsD"), g.folders[parent].Count))
+		if parent != "" && len(g.Children(parent)) > 0 {
+			note(fmt.Sprintf(tr("collections.worksIncludingSubcollectionsD"), g.Folder(parent).Count))
 		}
 		ui.Dynamic(func() {
 			cancel := func() { mode.Set("") }
@@ -72,7 +73,7 @@ func (x *screen) collectionBrowser() {
 				})
 			case "link":
 				note(tr("collections.addAShortcutToAnExisting"))
-				g.collectionDestination(options, tr("collections.confirmLink"), cancel, func(name string) {
+				collectionDestination(g, options, tr("collections.confirmLink"), cancel, func(name string) {
 					x.editCollection(wire.CollectionEdit{Action: "link", ID: name, Parent: parent})
 				})
 			}
@@ -88,21 +89,21 @@ func (x *screen) collectionBrowser() {
 		}
 		for _, edge := range x.data.Memberships {
 			if it, ok := byID[edge.Item]; ok {
-				covers[membershipKey(edge)] = it
+				covers[shelf.MembershipKey(edge)] = it
 			}
 		}
 		ui.Dynamic(func() {
 			q := strings.TrimSpace(query.Get())
 			var children []string
-			for _, name := range g.children[parent] {
-				if matchesFavorite(q, g.label(name), wire.Item{}) {
+			for _, name := range g.Children(parent) {
+				if shelf.Matches(q, g.Label(name), wire.Item{}) {
 					children = append(children, name)
 				}
 			}
 			if len(children) > 0 {
 				line(func() {
 					collectionPages(len(children), func(i int) {
-						child := g.folders[children[i]]
+						child := g.Folder(children[i])
 						x.collectionFolder(g, child, parent, func() { open(append(trail, child.ID)) }, covers[child.ID], selected)
 					})
 				})
@@ -114,7 +115,7 @@ func (x *screen) collectionBrowser() {
 
 // Keep each separator with its label when a long path wraps. Use the actual
 // trail because the same folder can be reached through several parents.
-func (g collectionIndex) collectionPath(trail []string, open func([]string)) {
+func collectionPath(g shelf.Index, trail []string, open func([]string)) {
 	ui.Row().Style(full, s.Align(s.Center), s.Wrap(true), s.Gap(3)).Children(func() {
 		link := func(label string, path []string) {
 			tool(label, func() { open(path) }).Style(s.TextColor(accent), s.MaxWidth(230), s.MaxLines(1)).TooltipTruncated()
@@ -123,7 +124,7 @@ func (g collectionIndex) collectionPath(trail []string, open func([]string)) {
 		for i, id := range trail {
 			ui.Row().Style(s.Align(s.Center), s.Gap(3)).Children(func() {
 				note("›")
-				name := g.cardName(id)
+				name := g.CardName(id)
 				if i == len(trail)-1 {
 					ui.Text(name).Style(s.PaddingX(8), s.PaddingY(8), s.MaxWidth(230), s.FontSize(16), s.TextColor(ink), s.MaxLines(1)).TooltipTruncated()
 					return
@@ -136,7 +137,7 @@ func (g collectionIndex) collectionPath(trail []string, open func([]string)) {
 
 // Show the user's complete membership list at the root, including online
 // links and offline entries. Nested views only show their direct members.
-func (x *screen) collectionItems(g collectionIndex, parent, query string) {
+func (x *screen) collectionItems(g shelf.Index, parent, query string) {
 	byID := map[string]wire.Item{}
 	for _, it := range x.data.Links {
 		byID[it.ID] = it
@@ -148,9 +149,9 @@ func (x *screen) collectionItems(g collectionIndex, parent, query string) {
 	groups := map[string][]wire.Membership{}
 	for _, edge := range x.data.Memberships {
 		if edge.FolderID != "" {
-			edge.Folder = g.label(edge.FolderID)
+			edge.Folder = g.Label(edge.FolderID)
 		}
-		if (parent == "" || membershipKey(edge) == parent) && matchesFavorite(query, edge.Folder, byID[edge.Item]) {
+		if (parent == "" || shelf.MembershipKey(edge) == parent) && shelf.Matches(query, edge.Folder, byID[edge.Item]) {
 			if edge.Item == "" || len(groups[edge.Item]) == 0 {
 				entries = append(entries, edge)
 			}
@@ -162,7 +163,7 @@ func (x *screen) collectionItems(g collectionIndex, parent, query string) {
 	if len(entries) == 0 {
 		if query != "" {
 			note(tr("collections.noMatchingFavorites"))
-		} else if parent == "" || g.folders[parent].Count == 0 {
+		} else if parent == "" || g.Folder(parent).Count == 0 {
 			note(tr("collections.useSaveInTheLibraryMenu"))
 		}
 		return
@@ -205,7 +206,7 @@ func collectionPages(count int, row func(int)) {
 	})
 }
 
-func (x *screen) collectionFolder(g collectionIndex, f wire.CollectionFolder, parent string, enter func(), cover wire.Item, selected *ui.Signal[string]) {
+func (x *screen) collectionFolder(g shelf.Index, f wire.CollectionFolder, parent string, enter func(), cover wire.Item, selected *ui.Signal[string]) {
 	mode := ui.NewSignal("")
 	closeMenu := func() { mode.Set("") }
 	edit := func(action, target string) {
@@ -216,12 +217,12 @@ func (x *screen) collectionFolder(g collectionIndex, f wire.CollectionFolder, pa
 		}
 		x.editCollection(c)
 	}
-	children := len(g.children[f.ID])
+	children := len(g.Children(f.ID))
 	menu := func(m *ui.Menu) {
 		selected.Set(f.ID)
 		m.Item(tr("collections.open")).OnClick(enter)
 		m.Item(tr("collections.rename")).OnClick(func() { mode.Set("rename") })
-		if len(g.moveOptions(f.ID)) > 0 {
+		if len(g.MoveOptions(f.ID)) > 0 {
 			m.Item(tr("collections.moveTo")).OnClick(func() { mode.Set("move") })
 		}
 		if len(f.Parents) > 1 || parent != "" {
@@ -241,10 +242,10 @@ func (x *screen) collectionFolder(g collectionIndex, f wire.CollectionFolder, pa
 		}
 		return surface
 	})).Children(func() {
-		card := ui.Row().Style(full, s.Align(s.Center), s.Gap(12)).Focusable().Label(g.cardName(f.ID)).OnClick(enter).PopoverMenu(menu)
-		card.OnDragOver(func(edge wire.Membership, on bool) { over.Set(on && membershipKey(edge) != f.ID) })
+		card := ui.Row().Style(full, s.Align(s.Center), s.Gap(12)).Focusable().Label(g.CardName(f.ID)).OnClick(enter).PopoverMenu(menu)
+		card.OnDragOver(func(edge wire.Membership, on bool) { over.Set(on && shelf.MembershipKey(edge) != f.ID) })
 		card.OnDrop(func(edge wire.Membership, _ ui.Point) {
-			edit := favoriteDrop(edge, f.ID, x.collectionIDs(edge.Item))
+			edit := favoriteDrop(edge, f.ID, shelf.Choices(x.data, edge.Item))
 			if edit.Action == "" {
 				x.notice.Set(tr("collections.alreadyInThisCollection"))
 				return
@@ -260,7 +261,7 @@ func (x *screen) collectionFolder(g collectionIndex, f wire.CollectionFolder, pa
 				})
 			}
 			ui.Column().Style(s.Width(0), s.Grow(1), s.Gap(5)).Children(func() {
-				ui.Text(g.cardName(f.ID)).Style(full, s.FontSize(17), s.TextColor(ink), s.MaxLines(1)).TooltipTruncated()
+				ui.Text(g.CardName(f.ID)).Style(full, s.FontSize(17), s.TextColor(ink), s.MaxLines(1)).TooltipTruncated()
 				summary := fmt.Sprintf(tr("collections.worksD"), f.Count)
 				if children > 0 {
 					summary = fmt.Sprintf(tr("collections.worksDSubcollectionsD"), f.Count, children)
@@ -277,9 +278,9 @@ func (x *screen) collectionFolder(g collectionIndex, f wire.CollectionFolder, pa
 			case "rename":
 				collectionNameForm(f.Name, closeMenu, func(name string) { edit("rename", name) })
 			case "move":
-				g.collectionDestination(g.moveOptions(f.ID), tr("collections.confirmMove"), closeMenu, func(to string) { edit("move", to) })
+				collectionDestination(g, g.MoveOptions(f.ID), tr("collections.confirmMove"), closeMenu, func(to string) { edit("move", to) })
 			case "delete":
-				note(tr("collections.deleteEmptyCollectionLabel") + g.label(f.ID) + tr("collections.andAllItsShortcutsFilesWill"))
+				note(tr("collections.deleteEmptyCollectionLabel") + g.Label(f.ID) + tr("collections.andAllItsShortcutsFilesWill"))
 				line(func() {
 					button(tr("common.cancel"), closeMenu)
 					primary(tr("bookmarks.confirmDeletion"), func() { edit("delete", "") })
@@ -330,7 +331,7 @@ func collectionNameForm(current string, cancel func(), save func(string)) {
 	})
 }
 
-func (g collectionIndex) collectionDestination(choices []string, label string, cancel func(), save func(string)) {
+func collectionDestination(g shelf.Index, choices []string, label string, cancel func(), save func(string)) {
 	line(func() {
 		if len(choices) > 0 {
 			selected := ui.NewSignal(choices[0])
@@ -338,7 +339,7 @@ func (g collectionIndex) collectionDestination(choices []string, label string, c
 				if name == "" {
 					return tr("collections.collectionsRoot")
 				}
-				return g.label(name)
+				return g.Label(name)
 			}).Label(tr("collections.destinationCollection")).Style(s.Grow(1), s.MinWidth(150))
 			primary(label, func() { save(selected.Peek()) })
 		} else {

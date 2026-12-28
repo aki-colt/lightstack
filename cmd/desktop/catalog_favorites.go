@@ -54,7 +54,7 @@ func (x *screen) favoriteLink(d *discoveryState, index int, hit wire.Hit) {
 			if !closed {
 				editing.Set(false)
 				if id != "" {
-					name = x.shelfIndex().label(id)
+					name = x.shelfIndex().Label(id)
 				}
 				message.Set(tr("links.savedTo") + name + tr("common.quote"))
 			}

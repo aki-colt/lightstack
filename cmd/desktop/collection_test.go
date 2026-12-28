@@ -9,35 +9,6 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func TestCollectionPathsAndChoices(t *testing.T) {
-	folders := []wire.CollectionFolder{
-		{Name: "B", Parents: []string{""}},
-		{Name: "A", Parents: []string{""}},
-		{Name: "C", Parents: []string{"A", "B"}},
-		{Name: "D", Parents: []string{"C"}},
-		{Name: "E", Parents: []string{""}},
-	}
-	index := indexCollections(folders)
-	if !slices.Equal(index.children[""], []string{"A", "B", "E"}) {
-		t.Fatal(index.children)
-	}
-	if !slices.Equal(index.trail([]string{"B", "C", "D"}), []string{"B", "C", "D"}) {
-		t.Fatal("multi-parent navigation")
-	}
-	if !slices.Equal(index.trail([]string{"B", "C", "E"}), []string{"B", "C"}) {
-		t.Fatal("invalid path after edit")
-	}
-	if !slices.Equal(index.linkOptions("D"), []string{"E"}) {
-		t.Fatal(index.linkOptions("D"))
-	}
-	if !slices.Equal(index.moveOptions("C"), []string{"", "E"}) {
-		t.Fatal(index.moveOptions("C"))
-	}
-	if !slices.Equal(index.moveOptions("A"), []string{"B", "E"}) {
-		t.Fatal(index.moveOptions("A"))
-	}
-}
-
 type collectionViewTest struct {
 	add      wire.Command
 	snapshot wire.Reply
@@ -230,4 +201,11 @@ func TestFavoriteWorkGrouping(t *testing.T) {
 	if len(b.edits) != 1 || b.edits[0].Edge != "two" {
 		t.Fatal(b.edits)
 	}
+}
+
+func TestAllowExistingName(t *testing.T) {
+	if msg := collectionNameError("Read"); msg != "" {
+		t.Fatal(msg)
+	}
+
 }

@@ -1,23 +1,26 @@
 package main
 
 import (
-	"github.com/aki-colt/lightstack/internal/wire"
-	s "github.com/egoist/mygo/style"
-	"github.com/egoist/mygo/ui"
 	"slices"
 	"strings"
+
+	"github.com/aki-colt/lightstack/cmd/desktop/internal/shelf"
+	"github.com/aki-colt/lightstack/internal/wire"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 )
 
 // Keep the direct-save shortcut for first use. Later saves show the existing
 // folders and an explicit choice to create another one.
 func (x *screen) collectionPicker(item, label, saveLabel string, save func(string, string, bool), cancel func()) {
 	g := x.shelfIndex()
-	options := x.collectionIDs(item)
+	options := shelf.Choices(x.data, item)
 	initial := ""
 	if len(options) > 0 {
 		initial = options[0]
 		for _, id := range options {
-			if g.label(id) == tr("collections.favorites") {
+			if g.Label(id) == tr("collections.favorites") {
 				initial = id
 				break
 			}
@@ -57,7 +60,7 @@ func (x *screen) collectionPicker(item, label, saveLabel string, save func(strin
 				if value == "" {
 					return tr("collections.newCollection")
 				}
-				return g.label(value)
+				return g.Label(value)
 			}).Label(tr("collections.chooseACollection")).Style(s.Width(170))
 		}
 		ui.Dynamic(func() {
@@ -76,14 +79,14 @@ func (x *screen) collectionPicker(item, label, saveLabel string, save func(strin
 }
 
 func (x *screen) organizeMembership(edge wire.Membership, close func()) {
-	options := x.collectionIDs(edge.Item)
+	options := shelf.Choices(x.data, edge.Item)
 	line(func() {
 		if len(options) > 0 {
 			target := ui.NewSignal(options[0])
 			apply := func(action string) {
 				x.editCollection(wire.CollectionEdit{Action: action, Edge: edge.ID, Destination: target.Peek()})
 			}
-			ui.SelectNamed(target, options, x.shelfIndex().label).Label(tr("collections.destinationCollection")).Style(s.MinWidth(150), s.Grow(1))
+			ui.SelectNamed(target, options, x.shelfIndex().Label).Label(tr("collections.destinationCollection")).Style(s.MinWidth(150), s.Grow(1))
 			button(tr("collections.alsoSaveTo"), func() { apply("linkItem") })
 			primary(tr("collections.moveTo"), func() { apply("moveItem") })
 		} else {
@@ -95,13 +98,13 @@ func (x *screen) organizeMembership(edge wire.Membership, close func()) {
 
 func (x *screen) uploadCollections(selected *ui.Signal[[]string]) {
 	g := x.shelfIndex()
-	if len(g.ids) == 0 {
+	if len(g.IDs()) == 0 {
 		return
 	}
 	ui.Dynamic(func() {
 		ids := selected.Get()
 		var choices []string
-		for _, id := range g.ids {
+		for _, id := range g.IDs() {
 			if !slices.Contains(ids, id) {
 				choices = append(choices, id)
 			}
@@ -109,11 +112,11 @@ func (x *screen) uploadCollections(selected *ui.Signal[[]string]) {
 		line(func() {
 			if len(choices) > 0 {
 				target := ui.NewSignal(choices[0])
-				ui.SelectNamed(target, choices, g.label).Label(tr("collections.existingCollections")).Style(s.Grow(1), s.MinWidth(145))
+				ui.SelectNamed(target, choices, g.Label).Label(tr("collections.existingCollections")).Style(s.Grow(1), s.MinWidth(145))
 				tool(tr("collections.addToCollection"), func() { selected.Set(append(slices.Clone(ids), target.Peek())) })
 			}
 			for i, id := range ids {
-				tool(g.label(id)+"  ×", func() { selected.Set(slices.Delete(slices.Clone(ids), i, i+1)) }).Tooltip(tr("collections.undoAddition"))
+				tool(g.Label(id)+"  ×", func() { selected.Set(slices.Delete(slices.Clone(ids), i, i+1)) }).Tooltip(tr("collections.undoAddition"))
 			}
 		})
 	})

@@ -121,7 +121,7 @@ func (x *screen) upload() {
 			problem.Set(tr("upload.chooseADestination"))
 			return
 		}
-		newNames, existing, ok := x.shelfIndex().resolveUpload(folderNames(folders.Peek()), selectedShelves.Peek())
+		newNames, existing, ok := x.shelfIndex().ResolveUpload(folderNames(folders.Peek()), selectedShelves.Peek())
 		if !ok {
 			problem.Set(tr("upload.duplicateCollectionNamePickAnExisting"))
 			return
