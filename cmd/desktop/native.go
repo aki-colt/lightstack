@@ -97,7 +97,7 @@ func openLocal(dir, profile, ext string, targets, trees, providers []string) (*s
 			return nil, errors.New("cannot create media directory")
 		}
 	}
-	a, e := app.Open(context.Background(), dir, "sqlite", profile)
+	a, e := app.OpenExclusive(context.Background(), dir, "sqlite", profile)
 	if errors.Is(e, paths.ErrPrivate) {
 		return nil, paths.ErrPrivate
 	}

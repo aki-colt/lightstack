@@ -53,6 +53,7 @@ type activeClaim struct {
 	epoch   int64
 }
 type App struct {
+	owner        *os.File
 	familyMu     sync.RWMutex
 	visible      map[string]wire.Item
 	editorial    map[string]wire.Item
@@ -75,7 +76,18 @@ type App struct {
 	previews     map[string]approval
 }
 
+// OpenExclusive reserves persistent SQLite profiles for the process lifetime.
+// Native entry points must use it before serving requests or changing state.
+func OpenExclusive(ctx context.Context, dir, driver, dsn string, privateFiles ...string) (*App, error) {
+	return openLibrary(ctx, true, dir, driver, dsn, privateFiles...)
+}
+
+// Open allows in-process hosts to exercise independent sessions in tests.
 func Open(ctx context.Context, dir, driver, dsn string, privateFiles ...string) (*App, error) {
+	return openLibrary(ctx, false, dir, driver, dsn, privateFiles...)
+}
+
+func openLibrary(ctx context.Context, exclusive bool, dir, driver, dsn string, privateFiles ...string) (*App, error) {
 	root, e := filepath.Abs(dir)
 	if e != nil {
 		return nil, e
@@ -116,12 +128,26 @@ func Open(ctx context.Context, dir, driver, dsn string, privateFiles ...string) 
 	if e != nil {
 		return nil, e
 	}
+	var owner *os.File
+	if exclusive && driver == "sqlite" && dsn != ":memory:" {
+		owner, e = openOwner(dsn)
+		if e != nil || lockProfile(owner) != nil {
+			if owner != nil {
+				owner.Close()
+			}
+			lib.Close()
+			return nil, errors.New("SQLite profile busy or unavailable")
+		}
+	}
 	db, e := store.Open(ctx, driver, dsn)
 	if e != nil {
 		lib.Close()
+		if owner != nil {
+			owner.Close()
+		}
 		return nil, e
 	}
-	a := &App{private: private, blockedPaths: blocked, root: root, writers: map[[2]string]activeClaim{}, Media: lib, db: db, Extensions: extensions.New(), previews: map[string]approval{}}
+	a := &App{owner: owner, private: private, blockedPaths: blocked, root: root, writers: map[[2]string]activeClaim{}, Media: lib, db: db, Extensions: extensions.New(), previews: map[string]approval{}}
 	if e := a.restoreEditorial(ctx); e != nil {
 		a.Close()
 		return nil, e
@@ -134,7 +160,11 @@ func Open(ctx context.Context, dir, driver, dsn string, privateFiles ...string) 
 }
 func (a *App) Close() error {
 	a.downloads.close()
-	return errors.Join(a.db.Close(), a.Media.Close())
+	err := errors.Join(a.db.Close(), a.Media.Close())
+	if a.owner != nil {
+		return errors.Join(err, a.owner.Close())
+	}
+	return err
 }
 
 func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r wire.Reply, e error) {

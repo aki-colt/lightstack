@@ -155,7 +155,7 @@ func main() {
 		log.Fatal("uploads require persistent state, a target and an uploader")
 	}
 	ctx := context.Background()
-	a, err := app.Open(ctx, *dir, *driver, dsn, private...)
+	a, err := app.OpenExclusive(ctx, *dir, *driver, dsn, private...)
 	if errors.Is(err, paths.ErrPrivate) {
 		log.Fatal(paths.ErrPrivate)
 	}

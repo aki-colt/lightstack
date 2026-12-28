@@ -43,3 +43,6 @@ go.work.sum
 .env.*
 node_modules/
 *.wasm
+
+*.db.owner
+*.sqlite.owner
