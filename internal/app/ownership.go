@@ -1,8 +1,9 @@
 package app
 
 import (
-	"github.com/aki-colt/lightstack/internal/paths"
 	"os"
+
+	"github.com/aki-colt/lightstack/internal/paths"
 )
 
 // Use a persistent sibling file. On macOS a flock on SQLite itself can
