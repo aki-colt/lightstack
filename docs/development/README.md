@@ -1,6 +1,6 @@
 # Developing LightStack
 
-[Architecture](../architecture/README.md) · [Acceptance criteria](../PRD.md) · [Management scenarios](management-acceptance.md)
+[Architecture](../architecture/README.md) · [Acceptance criteria](../PRD.md) · [Management scenarios](management-acceptance.md) · [Release checks](release.md)
 
 Use Go 1.27.5, Node.js 22 for the shell tests and the OpenSpec CLI for specification checks. Run from the source root with disposable libraries. Keep personal paths, keys, accounts, logs and media out of fixtures, issues and screenshots.
 
