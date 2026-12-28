@@ -101,6 +101,13 @@ jobs:
           $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6'
           if (-not (Test-Path -LiteralPath "$compiler\ISCC.exe")) { throw 'Inno Setup 6 required' }
           Add-Content -LiteralPath $env:GITHUB_PATH -Value $compiler
+      - name: Use a physical temporary root for watched-folder tests
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          scratch="$(mktemp -d "$RUNNER_TEMP/lightstack.XXXXXXXX")"
+          physical="$(cd "$scratch" && pwd -P)"
+          printf 'GOTMPDIR=%s\nTMPDIR=%s\n' "$physical" "$physical" >> "$GITHUB_ENV"
       - run: go test -count=1 ./...
       - name: Native build and isolated CLI smoke test
         shell: bash

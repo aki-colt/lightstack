@@ -18,6 +18,8 @@ openspec validate --all --strict
 
 Set `LIGHTSTACK_TEST_POSTGRES` and `LIGHTSTACK_TEST_MARIADB` only for dedicated, disposable databases. Run `go test -count=1 -v ./internal/store` and inspect skips. Without these variables the network engine tests are skipped.
 
+On macOS, Go's default temporary root may pass through a symlink such as /var. The watched-directory tests deliberately reject symlink ancestors. Set `GOTMPDIR` to an existing physical directory (for example, `export GOTMPDIR="$(cd "$TMPDIR" && pwd -P)"`) before running the tests. Keep security checks enabled.
+
 ## Translations
 
 To add a language, copy `internal/locale/messages/en.json` into that directory under a BCP 47 tag, set `language.name`, translate the values and preserve all formatting arguments. Run `go test ./internal/locale ./cmd/desktop` and rebuild. The client discovers catalogs at build time.
