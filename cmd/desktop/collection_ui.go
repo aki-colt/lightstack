@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"strings"
 
@@ -354,11 +353,8 @@ func (x *screen) editCollection(edit wire.CollectionEdit) {
 		return
 	}
 	edit.Revision = x.data.Collections.Revision
-	cmd := wire.Command{Op: "collections.edit", Shelf: x.data.Shelf, Collection: edit}
-	api := x.api
-	x.withFeedback(func() (wire.Reply, error) {
-		return api.Run(context.Background(), cmd)
-	}, func(wire.Reply) { x.refresh() }, func(error) {
+	cmd := wire.Command{Op: "collections.edit", Collection: edit}
+	x.withFeedback(x.command(cmd), func(wire.Reply) { x.refresh() }, func(error) {
 		x.notice.Set(tr("collections.changeUnconfirmedRefreshAndCheckThe"))
 	})
 }
