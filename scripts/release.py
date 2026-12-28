@@ -69,6 +69,11 @@ def check_tree(root, os, choice):
         want = choice == "both" or (name == "server") == (choice == "server")
         if (root / (name + exe)).is_file() != want:
             raise ValueError("Component mismatch")
+    for doc in root.rglob("*.md"):
+        for ref in re.findall(r"\]\(([^)\s]+)\)", doc.read_text(encoding="utf8")):
+            path = ref.split("#")[0]
+            if path and "://" not in path and not (doc.parent / path).exists():
+                raise ValueError("Broken packaged link in " + doc.name)
     for file in ("LICENSE", "NOTICE.md", "third_party/notices/THIRD-PARTY.txt"):
         if not (root / file).is_file():
             raise ValueError("Missing license")
