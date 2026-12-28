@@ -28,12 +28,20 @@ def check(*args, code=0, password=""):
 
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
-    os.chdir(root)
     media = root / "Media"
     media.mkdir()
     (media / "Cloud.txt").write_text("Short story", encoding="utf8")
     local = ["--media", media, "--state", root / "local.db"]
     print(check("--version"))
+    if os.name != "nt" and (cli / "cli-path.sh").exists():
+        isolated = dict(env, HOME=tmp, PATH=str(root / ".local/bin") + ":/usr/bin:/bin")
+        def path_mode(option):
+            sp.run(["sh", cli / "cli-path.sh", option], env=isolated, check=True)
+        path_mode("--no-path")
+        path_mode("--path")
+        sp.run(["sh", "-c", "lightstack --help"], env=isolated, cwd=root, check=True, stdout=sp.DEVNULL)
+        path_mode("--remove")
+        assert not (root / ".local/bin/lightstack").is_symlink()
     assert check(*local, "library", "search", "cloud")["items"]
     check(*local, "collections", "create", "Local")
     assert "Local" in str(check(*local, "collections", "list"))

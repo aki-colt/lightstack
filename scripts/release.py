@@ -101,6 +101,8 @@ def build(target, tag):
     if sp.check_output(["go", "env", "GOOS", "GOARCH"], text=True).split() != [os, arch]:
         raise ValueError("Native runner required")
     base = prefix(tag, target)
+    if sp.check_output(["git", "status", "--porcelain", "--untracked-files=all"]):
+        raise ValueError("Build from a clean checkout")
     work = Path("out", base).resolve()
     work.mkdir(parents=True)
     dist = Path("out", "assets").resolve()

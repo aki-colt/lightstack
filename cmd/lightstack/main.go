@@ -20,7 +20,6 @@ import (
 
 var version = "dev"
 var usage = errors.New("invalid arguments or missing confirmation")
-var denied = errors.New("authentication failed")
 var offline = errors.New("connection or profile unavailable")
 
 type options struct {
@@ -89,7 +88,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errout io.Writer
 		case errors.Is(err, usage):
 			r.Code = 2
 			r.Error = "Invalid arguments or missing --yes. Run lightstack --help."
-		case errors.Is(err, denied) || errors.Is(err, client.ErrLogin):
+		case errors.Is(err, client.ErrLogin):
 			r.Code = 3
 			r.Error = "Authentication failed."
 		case errors.Is(err, client.ErrConflict) || errors.Is(err, store.ErrConflict) || errors.Is(err, client.ErrStale):
