@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/aki-colt/lightstack/cmd/desktop/internal/mediafilter"
+	"github.com/aki-colt/lightstack/internal/mediafilter"
 	"github.com/aki-colt/lightstack/cmd/desktop/internal/shelf"
 	"github.com/aki-colt/lightstack/internal/locale"
 	"github.com/aki-colt/lightstack/internal/wire"
