@@ -1,6 +1,6 @@
 # LightStack · portable library acceptance
 
-The existing React application remains the production reference until parity testing passes. It stays in its original workspace. Do not import its runtime directories, personal catalogs, provider sessions or development history.
+These are acceptance criteria for the portable library. The historical React baseline is outside this repository. Verify each claim independently with isolated data. Keep personal catalogs, live sessions and private media out of the test environment.
 
 1. Open a local folder independently of the server. With a remote profile use one authenticated HTTP library in desktop and browser. Do not expose server paths, enable public binding by default or pass credentials to the decoder.
 2. Open a video, pause and seek, and verify a valid sidecar against its version. Display metadata, captions and timed comments without requiring an external service. Open a UTF-8 book, advance, reopen and restore its last confirmed position.
@@ -29,5 +29,8 @@ The existing React application remains the production reference until parity tes
 21. Check resume labels for books, comics and movies in both library and collection rows. Filter by saved positions and check account isolation, restart, rewind, takeover and a failed save.
 
 22. Disable WebGL2 and verify book navigation with Canvas 2D. Check current text and time in the accessibility tree and remove it when leaving. With both renderers blocked or the client missing, offer a keyboard-accessible retry on the same mount.
+
+23. Invite a second account, accept, organize a shared collection, check bookmark visibility and deny edits by a different author. Leave and verify access is revoked. Playback progress must remain private.
+24. Switch between English and Simplified Chinese, reload and check preference isolation. Preserve user-provided text and verify the document language against the visible UI.
 
 See the [approved architecture](../openspec/changes/native-desktop-server/proposal.md) for the full product target. Acceptance requires observed results.
