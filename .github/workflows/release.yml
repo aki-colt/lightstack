@@ -1,0 +1,158 @@
+name: Native verification and release
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+env:
+  OPENSPEC_TELEMETRY: '0'
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: test
+        ports: ['127.0.0.1:5432:5432']
+        options: --health-cmd="pg_isready -U postgres" --health-interval=5s --health-retries=15
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: '1'
+          MARIADB_DATABASE: test
+        ports: ['127.0.0.1:3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '22'
+      - id: version
+        run: |
+          tag=v0.0.0-ci.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag ]]; then
+            tag=$GITHUB_REF_NAME
+          fi
+          python3 scripts/release.py check "$tag"
+          echo "version=$tag" >> "$GITHUB_OUTPUT"
+      - run: |
+          go mod verify
+          go vet ./...
+          node --test web/shell_test.cjs
+          npx --yes @fission-ai/openspec@2.4.2 validate --all --strict
+          python3 scripts/test_release.py
+      - name: Disposable SQL contracts
+        env:
+          LIGHTSTACK_TEST_POSTGRES: postgres://postgres@127.0.0.1:5432/test?sslmode=disable
+          LIGHTSTACK_TEST_MARIADB: root@tcp(127.0.0.1:3306)/test
+        run: go test -v -count=1 ./internal/store
+      - name: Headless dependency boundaries
+        run: |
+          CGO_ENABLED=0 go list -deps ./cmd/server ./cmd/lightstack > "$RUNNER_TEMP/headless"
+          if grep -q 'github.com/egoist/mygo' "$RUNNER_TEMP/headless"; then exit 1; fi
+          GOOS=js GOARCH=wasm go list -deps ./cmd/desktop > "$RUNNER_TEMP/web"
+          if grep -Eq 'internal/(store|app)$|modernc.org/sqlite|yuin/gopher-lua' "$RUNNER_TEMP/web"; then exit 1; fi
+
+  build:
+    needs: check
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: linux-amd64, runner: ubuntu-24.04}
+          - {target: linux-arm64, runner: ubuntu-24.04-arm}
+          - {target: darwin-amd64, runner: macos-15-intel}
+          - {target: darwin-arm64, runner: macos-15}
+          - {target: windows-amd64, runner: windows-2025}
+          - {target: windows-arm64, runner: windows-11-arm}
+    runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6.0.0
+        with:
+          python-version: '3.13'
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6'
+          if (-not (Test-Path -LiteralPath "$compiler\ISCC.exe")) { throw 'Inno Setup 6 required' }
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $compiler
+      - run: go test -count=1 ./...
+      - name: Native build and isolated CLI smoke test
+        shell: bash
+        run: python scripts/release.py build "$TARGET" "$VERSION"
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: packages-${{ matrix.target }}-${{ github.run_attempt }}
+          path: out/assets/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  verify:
+    needs: [check, build]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          pattern: packages-*-${{ github.run_attempt }}
+          path: assets
+          merge-multiple: true
+      - env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: python3 scripts/release.py verify assets "$VERSION"
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v')
+    needs: [check, verify]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency: publish-${{ github.ref }}
+    steps:
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          pattern: packages-*-${{ github.run_attempt }}
+          path: assets
+          merge-multiple: true
+      - name: Upload as draft, then publish the complete release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.check.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$VERSION" = "$GITHUB_REF_NAME"
+          (cd assets && sha256sum --strict --check *.sha256)
+          opts=()
+          if [[ "$VERSION" == *-* ]]; then opts+=(--prerelease); fi
+          gh release create "$VERSION" --draft --verify-tag --generate-notes --title "LightStack $VERSION" --notes "Unsigned builds. No notarization. Verify checksums before use." "${opts[@]}" assets/*
+          gh release edit "$VERSION" --draft=false
