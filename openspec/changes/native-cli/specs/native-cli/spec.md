@@ -12,7 +12,7 @@ The CLI SHALL offer documented help, version and JSON output, use authenticated 
 - **THEN** the second opener fails before modifying the library.
 
 ### Requirement: Component selection
-The distribution SHALL always include the CLI and support independent desktop and server selection.
+The distribution SHALL include the CLI with Client and exclude it from Server-only.
 
 #### Scenario: Offline desktop
 - **WHEN** a user installs the desktop selection without server or network
@@ -24,4 +24,4 @@ The distribution SHALL always include the CLI and support independent desktop an
 
 #### Scenario: Server only
 - **WHEN** the server selection starts without a display
-- **THEN** it serves the bundled browser client without loading MyGo.
+- **THEN** it serves the bundled browser client without installing the desktop or CLI and without loading MyGo.

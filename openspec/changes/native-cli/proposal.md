@@ -5,7 +5,7 @@ Provide a supported terminal entry point for automation and make a network servi
 ## What Changes
 
 - Add a native lightstack command, structured output and shared client projections.
-- Let operators install the CLI with either or both optional runtime components.
+- Let operators select Client with CLI, Server alone or both.
 - Preserve server flags, standalone desktop and database schema.
 
 ## Impact
