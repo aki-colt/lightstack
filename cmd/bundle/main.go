@@ -11,28 +11,52 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"slices"
 )
 
 func main() {
 	target := flag.String("os", runtime.GOOS, "target OS")
 	arch := flag.String("arch", runtime.GOARCH, "target architecture")
+	component := flag.String("component", "both", "client, server, or both")
+	version := flag.String("version", "dev", "CLI build identifier")
+	output := flag.String("out", "out", "build parent directory")
 	flag.Parse()
+	if flag.NArg() != 0 || programs(*component) == nil || !regexp.MustCompile("^[a-zA-Z0-9][a-zA-Z0-9.+_-]{0,79}$").MatchString(*version) {
+		log.Fatal("invalid component, version or arguments")
+	}
 	if *target != "windows" && *target != "linux" && *target != "darwin" || *arch != "amd64" && *arch != "arm64" {
 		log.Fatal("unsupported target")
 	}
-	if e := bundle(*target, *arch); e != nil {
+	if e := bundle(*target, *arch, *component, *version, *output); e != nil {
 		log.Fatal(e)
 	}
 }
-func bundle(target, arch string) error {
-	dir := filepath.Join("out", "lightstack-"+target+"-"+arch)
-	if err := os.MkdirAll("out", 0755); err != nil {
+func programs(component string) []string {
+	switch component {
+	case "server":
+		return []string{"server"}
+	case "client":
+		return []string{"desktop", "lightstack"}
+	case "both":
+		return []string{"server", "desktop", "lightstack"}
+	}
+	return nil
+}
+
+func bundle(target, arch, component, version, output string) error {
+	dir := filepath.Join(output, "lightstack-"+target+"-"+arch)
+	if component != "both" {
+		dir += "-" + component
+	}
+	if err := os.MkdirAll(output, 0755); err != nil {
 		return err
 	}
 	if err := os.Mkdir(dir, 0755); err != nil {
 		return fmt.Errorf("choose a clean output directory: %w", err)
 	}
+	server := slices.Contains(programs(component), "server")
 	if err := os.Mkdir(filepath.Join(dir, "web"), 0755); err != nil {
 		return err
 	}
@@ -41,24 +65,47 @@ func bundle(target, arch string) error {
 		suffix = ".exe"
 	}
 	build := func(goos, goarch, name, pkg string) error {
-		c := exec.Command("go", "build", "-buildvcs=false", "-trimpath", "-tags", "mygo_noinspector", "-ldflags=-s -w", "-o", filepath.Join(dir, name), pkg)
+		c := exec.Command("go", "build", "-buildvcs=false", "-trimpath", "-tags", "mygo_noinspector", "-ldflags=-s -w -X main.version="+version, "-o", filepath.Join(dir, name), pkg)
 		c.Env = append(os.Environ(), "GOOS="+goos, "GOARCH="+goarch, "CGO_ENABLED=0")
 		c.Stderr = os.Stderr
 		return c.Run()
 	}
-	if err := build(target, arch, "server"+suffix, "./cmd/server"); err != nil {
-		return err
+	for _, name := range programs(component) {
+		if err := build(target, arch, name+suffix, "./cmd/"+name); err != nil {
+			return err
+		}
 	}
-	if err := build(target, arch, "desktop"+suffix, "./cmd/desktop"); err != nil {
-		return err
+	if server {
+		if err := build("js", "wasm", "web/app.wasm", "./cmd/desktop"); err != nil {
+			return err
+		}
 	}
-	if err := build("js", "wasm", "web/app.wasm", "./cmd/desktop"); err != nil {
-		return err
+	files := []string{"LICENSE", "README.md", "README.zh-CN.md", "NOTICE.md", "web/lightstack.svg", "third_party/notices/THIRD-PARTY.txt", "internal/extensions/README.md", "internal/extensions/manifest.json", "internal/extensions/discovery.json", "internal/extensions/theme.json"}
+	if server {
+		files = append(files, "web/index.html")
 	}
-	for _, name := range []string{"LICENSE", "README.md", "README.zh-CN.md", "docs/PRD.md", "openspec/changes/native-desktop-server/proposal.md", "openspec/changes/portable-library/tasks.md", "openspec/changes/movie-formats/proposal.md", "NOTICE.md", "web/index.html", "web/lightstack.svg", "third_party/notices/THIRD-PARTY.txt", "internal/extensions/README.md", "internal/extensions/manifest.json", "internal/extensions/discovery.json", "internal/extensions/theme.json"} {
+	for _, name := range files {
 		if err := copyFile(name, filepath.Join(dir, name)); err != nil {
 			return err
 		}
+	}
+	for _, root := range []string{"docs", "openspec"} {
+		err := filepath.WalkDir(root, func(name string, d os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.Type().IsRegular() && filepath.Ext(name) == ".md" {
+				return copyFile(name, filepath.Join(dir, name))
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+	}
+	if !server {
+		fmt.Println(dir)
+		return nil
 	}
 	if err := copyFile("third_party/notices/THIRD-PARTY.txt", filepath.Join(dir, "web", "THIRD-PARTY.txt")); err != nil {
 		return err
