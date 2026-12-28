@@ -85,6 +85,26 @@ with tempfile.TemporaryDirectory() as tmp:
         assert call("bookmarks", "list", item)["own"]
         call("progress", "set", item, "0")
         call("scan", "list")
+        assert not call("bookmarks", "list", item, user="reader")["own"]
+        mark = call("bookmarks", "list", item)["own"][0]
+        call("bookmarks", "edit", item, mark["ID"], str(mark["Revision"]), "Start")
+        call("family", "create")
+        call("family", "invite", "reader")
+        invitation = call("family", "show", user="reader")["Incoming"][0]["ID"]
+        call("family", "accept", invitation, user="reader")
+        assert call("bookmarks", "list", item, user="reader")["family"][0]["Author"] == "editor"
+        assert call("--shelf", "editor", "collections", "list", user="reader")["memberships"]
+        call("family", "leave", user="reader")
+        call("family", "disband")
+        assert not call("bookmarks", "list", item, user="reader")["family"]
+        snapshot = call("collections", "list")
+        call("collections", "remove", snapshot["memberships"][0]["ID"], snapshot["collections"]["Revision"])
+        revision = call("collections", "list")["collections"]["Revision"]
+        call("collections", "delete", folder, revision)
+        assert not call("collections", "list")["collections"]["Folders"]
+        assert (media / "Cloud.txt").read_text() == "Short story"
+        assert call("library", "page", item, "0")["Text"]
+        call("scan", "run")
         book = root / "Extra.txt"
         book.write_text("Second story", encoding="utf8")
         call("upload", "add", book, "Books", "Second story")
