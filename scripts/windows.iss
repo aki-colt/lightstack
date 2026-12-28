@@ -32,9 +32,5 @@ Source: "{#Server}\*"; DestDir: "{app}\server"; Components: server; Flags: recur
 [Icons]
 Name: "{userprograms}\LightStack"; Filename: "{app}\client\desktop.exe"; Components: client
 
-[Run]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -File ""{app}\client\cli-path.ps1"" -Mode Enable"; Components: client; Tasks: clipath; Flags: waituntilterminated
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -File ""{app}\client\cli-path.ps1"" -Mode Disable"; Components: client; Tasks: not clipath; Flags: waituntilterminated
-
-[UninstallRun]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -File ""{app}\client\cli-path.ps1"" -Mode Remove"; Check: FileExists(ExpandConstant('{app}\client\cli-path.ps1')); Flags: waituntilterminated; RunOnceId: "RemoveLightStackCLIPath"
+[Code]
+#include "windows-path.iss"

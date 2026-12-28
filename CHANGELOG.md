@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix Windows Client PATH registration under restricted PowerShell policies and test the installer before uploading artifacts.
+
 - Separate Client (desktop and CLI), headless Server, and combined builds. Standalone desktop use still needs no server.
 - Add offline and authenticated terminal actions, JSON output and explicit confirmations. See the [command matrix](docs/user/cli.md).
 - Keep the same database schema. Native processes reserve each persistent SQLite profile while open. Close older clients before upgrading.

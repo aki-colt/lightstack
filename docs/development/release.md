@@ -15,6 +15,8 @@ Targets are linux, darwin and windows with amd64 and arm64. Linux needs dpkg-deb
 
 The script builds Client, Server and Both, checks component contents, records build.json, archives clean program directories, then runs the installed command checks in `scripts/check_cli.py` from the source tree using disposable accounts. It builds native installers and hashes the result. Outputs live under `out/assets`. For a quick unpackaged build use `go run ./cmd/bundle -component client` or `-component server`. Supply `-version` to label the CLI. The original server and desktop use `--help` and have no version switch.
 
+Windows CI also runs `python scripts/check_windows.py SETUP.exe amd64 --disposable-user` (or `arm64`) before uploading assets. This test installs real programs, registers the current user's CLI and uninstalls the application. Run only in a clean disposable Windows profile. It checks the default, repeated setup, opt-out, a conflicting command, component selection and restoration of the original registry values. Verify native playback separately.
+
 For a six-target rehearsal collect only the assets for one version into a clean directory. Run `python3 -B scripts/release.py verify DIRECTORY VERSION`. Recheck native graphics and decoding, headless startup, mounted HTTPS, rollback, installer removal and path conflicts on each target. A green compile or simulated test does not establish runtime support.
 
 ## GitHub Actions

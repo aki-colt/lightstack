@@ -112,6 +112,12 @@ jobs:
       - name: Native build and isolated CLI smoke test
         shell: bash
         run: python scripts/release.py build "$TARGET" "$VERSION"
+      - name: Verify per-user setup on the disposable Windows runner
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = Get-Item -Path 'out/assets/*-setup.exe'
+          python scripts/check_windows.py $setup.FullName ($env:TARGET -replace '^windows-', '') --disposable-user
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: packages-${{ matrix.target }}-${{ github.run_attempt }}

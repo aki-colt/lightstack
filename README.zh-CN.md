@@ -35,7 +35,7 @@ mkdir -p Media
 
 Windows PowerShell 使用 `mkdir Media` 和 `.\desktop.exe -media .\Media -state .\local.db`。
 
-关闭桌面后，可用同一份本机库运行以下命令。Client 可选注册 PATH。Windows 安装器默认勾选，便携包与 macOS 可运行随包的注册脚本。重开终端后执行 `lightstack --help` 验证。
+关闭桌面后，可用同一份本机库运行以下命令。Client 可选注册 PATH。Windows 安装器默认勾选，直接更新当前用户的 PATH，无需调整 PowerShell 执行策略。便携包与 macOS 可运行随包的注册脚本。重开终端后执行 `lightstack --help` 验证。
 
 ```sh
 ./lightstack --version

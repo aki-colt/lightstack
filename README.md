@@ -35,7 +35,7 @@ mkdir -p Media
 
 In Windows PowerShell use `mkdir Media` and `.\desktop.exe -media .\Media -state .\local.db`.
 
-Close the desktop before using the same profile from the terminal. PATH registration is optional. Windows Setup selects it initially. Portable and macOS clients include a registration script. Open a fresh terminal to check `lightstack --help`.
+Close the desktop before using the same profile from the terminal. PATH registration is optional. Windows Setup selects it initially and updates user PATH without a PowerShell script. Portable and macOS clients include a registration script. Open a fresh terminal to check `lightstack --help`.
 
 ```sh
 ./lightstack --version
