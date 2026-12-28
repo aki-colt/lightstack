@@ -4,7 +4,10 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
+	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -14,18 +17,29 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+func messageSources(root string) ([]string, error) {
+	var files []string
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.Type().IsRegular() && strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, "_test.go") {
+			files = append(files, path)
+		}
+		return nil
+	})
+	return files, err
+}
+
 // Include source files for other targets so a missing key fails even when
 // only the host platform is tested.
 func TestMessageReferences(t *testing.T) {
-	for _, glob := range []string{"*.go", "../../internal/client/*.go"} {
-		files, err := filepath.Glob(glob)
+	for _, root := range []string{".", "../../internal/client"} {
+		files, err := messageSources(root)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, file := range files {
-			if strings.HasSuffix(file, "_test.go") {
-				continue
-			}
 			tree, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
 			if err != nil {
 				t.Fatal(err)
@@ -77,4 +91,21 @@ func TestEnglishFamilyNavigation(t *testing.T) {
 	click("Settings")
 	wait("Language")
 	wait("Display and collections")
+}
+
+func TestMessageSourcesIncludeNestedPlatforms(t *testing.T) {
+	root := t.TempDir()
+	sub := filepath.Join(root, "internal", "example")
+	if err := os.MkdirAll(sub, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{"view_js.go", "view_native.go", "view_test.go", "notes.md"} {
+		if err := os.WriteFile(filepath.Join(sub, file), nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := messageSources(root)
+	if err != nil || !slices.Equal(got, []string{filepath.Join(sub, "view_js.go"), filepath.Join(sub, "view_native.go")}) {
+		t.Fatal(got, err)
+	}
 }

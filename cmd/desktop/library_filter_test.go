@@ -70,3 +70,19 @@ func TestLibrarySelectionPage(t *testing.T) {
 		t.Fatal(rows, n)
 	}
 }
+
+func TestSelectionKeepsOriginalPositionsAcrossPages(t *testing.T) {
+	items := make([]wire.Item, libraryPageSize+4)
+	for i := range items {
+		items[i] = wire.Item{Title: "same", Tags: "Sea；夏天", Resume: 2}
+	}
+	items[0].Unsorted = true
+	items[1].Resume = 0
+	items[2].Tags = "seaside, 夏天"
+	result := (libraryFilter{resumed: true, tag: "sea,夏天", order: "title"}).selectItems(items)
+	for n, want := range map[int][]int{-1: nil, 1: {len(items) - 1}, 2: nil} {
+		if rows, total := result.page(n); total != 2 || !slices.Equal(rows, want) {
+			t.Fatal(n, rows, total)
+		}
+	}
+}

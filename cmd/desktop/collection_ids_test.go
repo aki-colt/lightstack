@@ -34,3 +34,28 @@ func TestSameNamedDestinations(t *testing.T) {
 		t.Fatal(names, ids)
 	}
 }
+
+func TestSameNameTracksStableIDsAfterRelink(t *testing.T) {
+	folders := []wire.CollectionFolder{
+		{ID: "a", Name: "North", Parents: []string{""}},
+		{ID: "b", Name: "South", Parents: []string{""}},
+		{ID: "c", Name: "Books", Parents: []string{"a", "b"}},
+		{ID: "d", Name: "Books", Parents: []string{"a"}},
+	}
+	old := indexCollections(folders)
+	path := []string{"b", "c"}
+	if len(old.trail(path)) != 2 || old.cardName("c") == old.cardName("d") {
+		t.Fatal("ambiguous path")
+	}
+	folders[2].Parents = []string{"a"}
+	fresh := indexCollections(folders)
+	if got := fresh.trail(path); len(got) != 1 || got[0] != "b" {
+		t.Fatal(got)
+	}
+	if fresh.label("c") != old.label("c") {
+		t.Fatal("stable ID changed label")
+	}
+	if membershipKey(wire.Membership{Folder: "legacy"}) != "legacy" {
+		t.Fatal("legacy membership")
+	}
+}
