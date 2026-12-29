@@ -14,6 +14,8 @@
 
 [安装与 PATH](docs/operations/install.md) · [CLI 命令和覆盖范围](docs/user/cli.md)
 
+视频详情和播放器可切换同目录 ASS 或 WebVTT 字幕。[查看字幕使用说明与限制](docs/user/guide.zh-CN.md)。
+
 ## 从源码构建
 
 在仓库根目录使用 Go 1.27.5。每次构建需要新的输出目录。

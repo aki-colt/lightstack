@@ -14,6 +14,8 @@ Keep a personal media library offline or host it at home. Resume a film or a boo
 
 [Installation and PATH](docs/operations/install.md) · [CLI reference and coverage](docs/user/cli.md)
 
+Select adjacent ASS or WebVTT tracks from video details or the player. [Subtitle support and limits](docs/user/guide.md).
+
 ## Build from source
 
 Use Go 1.27.5 at the repository root. Each build needs a fresh output directory.

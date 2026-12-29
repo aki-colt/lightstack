@@ -450,6 +450,9 @@ func (x *screen) workRow(it wire.Item, edge *wire.Membership, selected *ui.Signa
 			case "edit":
 				x.editPanel(it, func() { mode.Set("") })
 			case "info":
+				if it.Kind == "video" {
+					x.subtitlePicker(it.ID).render(false)
+				}
 				if it.Directory != "" {
 					note(tr("library.folder") + displayDirectory(it.Directory))
 				}

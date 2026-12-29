@@ -38,7 +38,7 @@ Choose English or Simplified Chinese at sign-in or under **Settings → Language
 
 ## Appearance
 
-Choose system, light or dark under **Settings → Appearance on this device**. The device saves appearance independently from density by account and instance. Captions and timed comments keep white text on a dark backing.
+Choose system, light or dark under **Settings → Appearance on this device**. The device saves appearance independently from density by account and instance. WebVTT captions and timed comments keep white text on a dark backing.
 
 Place the [example palette](../../internal/extensions/theme.json) in the server or local desktop `-extensions` directory. Refresh and choose **Use library colors** in settings. See the [extension guide](../../internal/extensions/README.md) for supported fields, hot updates and rollback.
 
@@ -60,7 +60,10 @@ Choose **Add bookmark** in the reader or player. The editor captures the current
 - CBZ displays JPEG, PNG, still GIF and still WebP pages in natural file order. Earlier mixed uploads keep their original pagination. Scanned mixed comics with newly recognized pages receive new version IDs. Supported archives are ordinary single-volume ZIP files up to 512 MiB with at most 4,096 entries and a 512 KiB central directory. Each page is limited to 8 MiB and 12 megapixels with neither dimension above 8,192 pixels.
 
 - Deleting a bookmark keeps an ID receipt to prevent duplicate writes.
-- Put plain WebVTT cues in `Film.vtt` next to `Film.mp4`. Optional `Film.mp4.danmaku.json` contains a lowercase `sha256` for the movie and a `comments` array of objects with integer `ms` and plain `text`. Text books are limited to 8 MiB.
+- Put UTF-8 subtitles beside the video. For `Film.mp4` or `Film.mkv`, automatic selection prefers `Film.ass`, then a language variant like `Film.zh-CN.ass`, then equivalent WebVTT tracks. Choose **Subtitles** in details or the player to switch, turn off or associate another file from this folder. Refresh after copying new files. Selection is per account and video. Moving the video alone leaves subtitles behind.
+- Common ASS styles include available font families, size, bold, italic, colors, approximate outlines, shadow, alignment, margins, line breaks, positioning, motion, fades and overlapping lines. A warning indicates unsupported styling. Embedded fonts, karaoke, drawings, animated transforms, inline style changes and exact libass typography are unsupported. No fonts are fetched. The server sends structured cues and never burns subtitles into video. Codec support still depends on the player.
+- Limits per track are 2 MiB and 10,000 ASS events (12 active at once) or 5,000 WebVTT cues. The menu lists up to 128 candidates plus the current choice, prioritizing matches among the first 4,096 candidates. A missing manual choice stays unavailable until restored or changed.
+- Optional `Film.mp4.danmaku.json` contains a lowercase `sha256` for the movie and a `comments` array of objects with integer `ms` and plain `text`. Text books are limited to 8 MiB.
 
 ## Upload a work
 

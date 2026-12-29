@@ -60,6 +60,17 @@ func TestContract(t *testing.T) {
 				}
 			}
 			const item = "册/一"
+			for _, choice := range []string{"off", "test-track", "auto"} {
+				if err := s.SetSubtitle(ctx, user, item, choice); err != nil {
+					t.Fatal(err)
+				}
+				if got, err := peer.Subtitle(ctx, user, item); err != nil || got != choice {
+					t.Fatal(got, err)
+				}
+				if got, err := peer.Subtitle(ctx, user+"-peer", item); err != nil || got != "auto" {
+					t.Fatal(got, err)
+				}
+			}
 			initial, err := s.Read(ctx, user, item)
 			if err != nil || initial != (Progress{}) {
 				t.Fatal(initial, err)

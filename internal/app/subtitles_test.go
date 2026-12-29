@@ -2,10 +2,11 @@ package app
 
 import (
 	"context"
-	"github.com/aki-colt/lightstack/internal/wire"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/aki-colt/lightstack/internal/wire"
 )
 
 func TestSubtitleAccounts(t *testing.T) {
@@ -17,7 +18,6 @@ func TestSubtitleAccounts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("Moon.mkv", "ignored")
 	write("Moon.mp4", "sample")
 	const ass = "[Script Info]\nPlayResX: 640\nPlayResY: 360\n[Events]\nDialogue: 0,0:00:00.00,0:00:02.25,Default,,0,0,0,,Hello"
 	write("Moon.zh-CN.ass", ass)
@@ -26,7 +26,10 @@ func TestSubtitleAccounts(t *testing.T) {
 	write(".private.ass", ass)
 	write("Moon.partial.ass", ass)
 	write("Bad.ass", "not subtitles")
-	os.Symlink(filepath.Join(dir, "Manual.ass"), filepath.Join(dir, "linked.ass"))
+	if e := os.Symlink(filepath.Join(dir, "Manual.ass"), filepath.Join(dir, "linked.ass")); e != nil {
+		t.Log("Symlink fixture unavailable", e)
+	}
+	write("Huge.ass", string(make([]byte, (2<<20)+1)))
 	open := func() *App {
 		a, e := Open(ctx, dir, "sqlite", db)
 		if e != nil {

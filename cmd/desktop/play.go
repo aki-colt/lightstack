@@ -385,7 +385,10 @@ func (x *screen) playbackControls(q *progress, p playback, stop func()) {
 	clock := ui.NewSignal(int64(0))
 	playbackStatus(x.current, clock)
 	comments := ui.NewSignal(true)
-	subs := ui.NewSignal(true)
+	var subs *subtitlePicker
+	if x.current.Kind == "video" {
+		subs = x.subtitlePicker(x.current.ID)
+	}
 	closed := false
 	var cancel func()
 	ui.OnCleanup(func() {
@@ -422,7 +425,8 @@ func (x *screen) playbackControls(q *progress, p playback, stop func()) {
 				}
 				return max(162, min(560, (v.Width-44)*9/16, v.Height-290))
 			}
-			picture := ui.Box().Style(full, s.Height(height), s.Background(s.RGB(11, 17, 21)))
+			picture := ui.Box().Style(full, s.Height(height), s.Overflow(s.Clip), s.Background(s.RGB(11, 17, 21)))
+			frame := picture.Size()
 			bar.picture(picture)
 			picture.Children(func() {
 				ui.Video(movie).Fit(ui.Contain).Style(full, s.Height(s.Fill))
@@ -440,33 +444,24 @@ func (x *screen) playbackControls(q *progress, p playback, stop func()) {
 							}
 						}
 					}
-					if subs.Get() {
-						for _, c := range x.entry.Captions {
-							if c.Start <= pos && pos < c.End {
-								ui.Column().Style(s.Position(s.Absolute), s.Bottom(18), full, s.Align(s.Center)).Children(func() {
-									ui.Text(c.Text).Style(s.TextColor(s.RGB(255, 255, 255)), s.FontSize(19), s.Padding(5), s.Background(s.RGBA(0, 0, 0, 0.75)))
-								})
-								break
-							}
-						}
+					if subs != nil {
+						v := frame.Get()
+						subs.overlay(pos, movie, v.Width, v.Height, x.entry.Captions)
 					}
 				})
 			})
 		}
 		bar.extra = func() {
-			for _, a := range []struct {
-				name  string
-				on    *ui.Signal[bool]
-				count int
-			}{{tr("player.subtitles"), subs, len(x.entry.Captions)}, {tr("player.overlayComments"), comments, len(x.entry.Comments)}} {
-				if a.count > 0 {
-					tool(a.name, func() { bar.focus.Focus(); a.on.Set(!a.on.Peek()) }).Style(s.TextColor(func() s.Color {
-						if a.on.Get() {
-							return barAccent
-						}
-						return s.RGB(155, 165, 170)
-					}))
-				}
+			if subs != nil {
+				subs.render(true)
+			}
+			if len(x.entry.Comments) > 0 {
+				tool(tr("player.overlayComments"), func() { bar.focus.Focus(); comments.Set(!comments.Peek()) }).Style(s.TextColor(func() s.Color {
+					if comments.Get() {
+						return barAccent
+					}
+					return s.RGB(155, 165, 170)
+				}))
 			}
 			if bar.movie != nil {
 				bar.screenMode()
