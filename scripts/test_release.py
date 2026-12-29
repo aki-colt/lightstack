@@ -30,11 +30,20 @@ class Release(unittest.TestCase):
         self.assertNotIn("gstreamer", deb_control("server", "arm64", "1.0.0"))
 
     def test_version(self):
-        for tag in ("v1.0.0", "v1.2.3-beta.1", "v0.1.0-rc"):
+        for tag in ("0.0.1", "1.2.3-beta.1", "v1.0.0", "v1.2.3-beta.1", "v0.1.0-rc"):
             self.assertEqual(version(tag), tag)
-        for tag in ("", "dev", "v1.2", "v01.1.0", "v1.2.0-01", "v1.2.3-..", "v2.3.4\n", "v1.0.0;cmd"):
+        for tag in ("", "dev", "0.0", "00.0.1", "0.0.1-01", "0.0.1+build", "vv1.0.0",
+                    "v1.2", "v01.1.0", "v1.2.0-01", "v1.2.3-..", "v2.3.4\n", "v1.0.0;cmd"):
             with self.assertRaises(ValueError):
                 version(tag)
+
+    def test_native_package_versions(self):
+        from installers import package_version
+        for tag in ("0.0.1", "v0.0.1"):
+            self.assertEqual(package_version(tag, "linux"), "0.0.1")
+            self.assertEqual(package_version(tag, "darwin"), "0.0.1")
+            self.assertEqual(package_version(tag + "-rc.1", "linux"), "0.0.1~rc.1")
+            self.assertEqual(package_version(tag + "-rc.1", "darwin"), "0.0.1")
 
     def test_missing_assets(self):
         with tempfile.TemporaryDirectory() as tmp:

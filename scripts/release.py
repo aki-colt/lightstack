@@ -13,12 +13,12 @@ TARGETS = {f"{os}-{arch}" for os in ("linux", "windows", "darwin")
            for arch in ("amd64", "arm64")}
 NUMBER = r"(?:0|[1-9][0-9]*)"
 IDENT = rf"(?:{NUMBER}|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)"
-TAG = rf"v{NUMBER}\.{NUMBER}\.{NUMBER}(?:-{IDENT}(?:\.{IDENT})*)?"
+TAG = rf"v?{NUMBER}\.{NUMBER}\.{NUMBER}(?:-{IDENT}(?:\.{IDENT})*)?"
 
 
 def version(tag):
     if len(tag) > 80 or not re.fullmatch(TAG, tag):
-        raise ValueError("Expected vX.Y.Z or vX.Y.Z-prerelease")
+        raise ValueError("Expected X.Y.Z with optional v prefix and prerelease suffix")
     return tag
 
 

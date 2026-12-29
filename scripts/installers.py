@@ -16,13 +16,20 @@ def deb_control(item, arch, version):
             f"{runtime}Description: LightStack personal media library {item}\n")
 
 
+def package_version(tag, platform):
+    version = tag.removeprefix("v")
+    if platform == "linux":
+        return version.replace("-", "~", 1)
+    return version.split("-", 1)[0]
+
+
 def deb(work, roots, dist, base, arch, tag):
     for item in ("client", "server"):
         root = work / ("deb-" + item)
         dest = root / "usr/lib/lightstack" / item
         shutil.copytree(roots[item], dest)
         (root / "DEBIAN").mkdir()
-        version = tag[1:].replace("-", "~", 1)
+        version = package_version(tag, "linux")
         (root / "DEBIAN/control").write_text(deb_control(item, arch, version))
         bin_dir = root / "usr/bin"
         bin_dir.mkdir()
@@ -42,7 +49,7 @@ def mac(work, roots, dist, base, tag):
         ident = "org.lightstack." + item
         filename = item + ".pkg"
         sp.run(["pkgbuild", "--root", roots[item], "--identifier", ident,
-                "--version", tag[1:].split("-")[0],
+                "--version", package_version(tag, "darwin"),
                 "--install-location", "/Applications/LightStack/" + item,
                 work / filename], check=True)
         title = "Client and CLI" if item == "client" else "Headless server"
