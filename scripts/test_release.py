@@ -10,6 +10,17 @@ from release import version, verify
 
 
 class Release(unittest.TestCase):
+    def test_debian_native_window_dependencies(self):
+        from installers import deb_control
+        for arch in ("amd64", "arm64"):
+            with self.subTest(arch=arch):
+                client = deb_control("client", arch, "1.0.0")
+                deps = next(line for line in client.splitlines() if line.startswith("Depends: "))
+                self.assertIn("libgtk-4-1 (>= 4.14)", deps.removeprefix("Depends: ").split(", "))
+                self.assertNotIn("webkit", client.lower())
+                server = deb_control("server", arch, "1.0.0")
+                self.assertNotRegex(server.lower(), "gtk|webkit|gstreamer|libgst")
+
     def test_debian_video_dependencies(self):
         from installers import deb_control
         client = deb_control("client", "amd64", "1.0.0")
