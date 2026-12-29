@@ -6,6 +6,35 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+func TestSeekClearsOldHoverTimestamp(t *testing.T) {
+	win := ui.NewTester(func() {
+		b := newTransportBar(func() {}, func(int64) bool { return true })
+		b.sync(0, 120000, false)
+		b.render()
+	}, 760, 196)
+	defer win.Close()
+	win.Frame()
+	start, finish := ui.Point{X: 120, Y: 22}, ui.Point{X: 580, Y: 22}
+	win.MoveTo(start)
+	win.Frame()
+	var label string
+	for _, v := range win.Texts() {
+		if len(v) == 5 && v[2] == ':' {
+			label = v
+		}
+	}
+	if label == "" {
+		t.Fatalf("expected hover at start: %v", win.Texts())
+	}
+	win.Press(start, 0)
+	win.MoveTo(finish)
+	win.Release(finish)
+	win.Frame()
+	if win.HasText(label) {
+		t.Fatalf("stale seek hint: %v", win.Texts())
+	}
+}
+
 func TestTimelineBounds(t *testing.T) {
 	for _, c := range []struct {
 		f    float64

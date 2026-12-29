@@ -111,9 +111,11 @@ func (b *transportBar) render() {
 			}
 			return true
 		})
+		hover := ui.NewSignal(float32(-1))
 		slider.OnPointer(func(ev ui.PointerEvent) {
 			switch ev.Kind {
 			case ui.PointerPress:
+				hover.Set(-1)
 				b.scrubbing = ev.Button == 0
 			case ui.PointerRelease:
 				b.finish(false)
@@ -127,12 +129,15 @@ func (b *transportBar) render() {
 			}
 		})
 		width := slider.Size()
-		hover := ui.NewSignal(float32(-1))
 		slider.OnHover(func(in bool) {
 			if !in {
 				hover.Set(-1)
 			}
-		}).OnPointerMove(func(x, y float32) { hover.Set(x) })
+		}).OnPointerMove(func(x, y float32) {
+			if !b.scrubbing {
+				hover.Set(x)
+			}
+		})
 		ui.Dynamic(func() {
 			if hover.Get() < 0 || b.duration.Peek() <= 0 {
 				return

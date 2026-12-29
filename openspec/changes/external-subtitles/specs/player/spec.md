@@ -14,3 +14,7 @@ A video SHALL expose bounded adjacent ASS and WebVTT tracks through the authenti
 #### Scenario: Playback
 - **WHEN** a viewer pauses or seeks a video
 - **THEN** styled subtitles follow the decoder clock including simultaneous cues and exclusive end times, and unsupported formatting is disclosed.
+
+#### Scenario: Scrub with a hover timestamp
+- **WHEN** the viewer drags the timeline to another cue
+- **THEN** the old hover timestamp disappears and the playback timer shows the scrub position.
