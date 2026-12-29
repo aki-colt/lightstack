@@ -4,6 +4,16 @@ import shutil
 import subprocess as sp
 
 
+def deb_control(item, arch, version):
+    playback = ""
+    if item == "client":
+        playback = ("Depends: gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, "
+                    "gstreamer1.0-libav\nRecommends: gstreamer1.0-tools\n")
+    return (f"Package: lightstack-{item}\nVersion: {version}\nArchitecture: {arch}\n"
+            "Maintainer: LightStack <noreply@github.com>\n"
+            f"{playback}Description: LightStack personal media library {item}\n")
+
+
 def deb(work, roots, dist, base, arch, tag):
     for item in ("client", "server"):
         root = work / ("deb-" + item)
@@ -11,10 +21,7 @@ def deb(work, roots, dist, base, arch, tag):
         shutil.copytree(roots[item], dest)
         (root / "DEBIAN").mkdir()
         version = tag[1:].replace("-", "~", 1)
-        (root / "DEBIAN/control").write_text(
-            f"Package: lightstack-{item}\nVersion: {version}\nArchitecture: {arch}\n"
-            "Maintainer: LightStack <noreply@github.com>\n"
-            f"Description: LightStack personal media library {item}\n")
+        (root / "DEBIAN/control").write_text(deb_control(item, arch, version))
         bin_dir = root / "usr/bin"
         bin_dir.mkdir()
         for link, target in ([("lightstack", "lightstack"), ("lightstack-desktop", "desktop")]

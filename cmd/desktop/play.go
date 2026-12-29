@@ -335,7 +335,7 @@ func (x *screen) player() {
 	p, stop, e := x.movie(x.current.ID)
 	if e != nil {
 		button(tr("common.back"), q.discard)
-		note(tr("player.playerUnavailableCheckYourEnvironment"))
+		note(decoderMessage(runtime.GOOS, e, tr("player.playerUnavailableCheckYourEnvironment")))
 		return
 	}
 	x.playbackControls(q, p, stop)
@@ -475,10 +475,10 @@ func (x *screen) playbackControls(q *progress, p playback, stop func()) {
 		if closed || q.closed {
 			return
 		}
-		if p.Err() != nil {
+		if err := p.Err(); err != nil {
 			if q.failed == nil {
 				q.pending = wire.Command{}
-				q.failed = errors.New(tr("player.canTPlayCheckPermissionsNetwork"))
+				q.failed = errors.New(decoderMessage(runtime.GOOS, err, tr("player.canTPlayCheckPermissionsNetwork")))
 				q.status(q.failed)
 			}
 			return

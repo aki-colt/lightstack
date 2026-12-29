@@ -10,6 +10,14 @@ from release import version, verify
 
 
 class Release(unittest.TestCase):
+    def test_debian_video_dependencies(self):
+        from installers import deb_control
+        client = deb_control("client", "amd64", "1.0.0")
+        deps = next(line for line in client.splitlines() if line.startswith("Depends: "))
+        for plugin in ("gstreamer1.0-plugins-base", "gstreamer1.0-plugins-good", "gstreamer1.0-libav"):
+            self.assertIn(plugin, deps)
+        self.assertNotIn("gstreamer", deb_control("server", "arm64", "1.0.0"))
+
     def test_version(self):
         for tag in ("v1.0.0", "v1.2.3-beta.1", "v0.1.0-rc"):
             self.assertEqual(version(tag), tag)

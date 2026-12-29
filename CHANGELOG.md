@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Fix Windows Client PATH registration under restricted PowerShell policies and test the installer before uploading artifacts.
+- Declare the Linux Client GStreamer runtime and explain identifiable missing decoders in the player.
 
 - Separate Client (desktop and CLI), headless Server, and combined builds. Standalone desktop use still needs no server.
 - Add offline and authenticated terminal actions, JSON output and explicit confirmations. See the [command matrix](docs/user/cli.md).
