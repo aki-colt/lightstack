@@ -112,6 +112,10 @@ jobs:
       - name: Native build and isolated CLI smoke test
         shell: bash
         run: python scripts/release.py build "$TARGET" "$VERSION"
+      - name: Verify Client and Server DEB runtime dependencies on Ubuntu 24.04 arm64
+        if: matrix.target == 'linux-arm64'
+        run: |
+          docker run --rm -v "$PWD/out/assets:/packages:ro" -i ubuntu:24.04 sh -s -- --runtime-only < scripts/check_deb.sh
       - name: Install DEBs and decode synthetic H.264 and AAC in Ubuntu
         if: matrix.target == 'linux-amd64'
         run: |

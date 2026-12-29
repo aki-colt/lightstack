@@ -5,13 +5,15 @@ import subprocess as sp
 
 
 def deb_control(item, arch, version):
-    playback = ""
+    runtime = ""
     if item == "client":
-        playback = ("Depends: gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, "
-                    "gstreamer1.0-libav\nRecommends: gstreamer1.0-tools\n")
+        # Match MyGo's native window minimum (cmd/mygo/deb.go).
+        runtime = ("Depends: libgtk-4-1 (>= 4.14), gstreamer1.0-plugins-base, "
+                   "gstreamer1.0-plugins-good, gstreamer1.0-libav\n"
+                   "Recommends: gstreamer1.0-tools\n")
     return (f"Package: lightstack-{item}\nVersion: {version}\nArchitecture: {arch}\n"
             "Maintainer: LightStack <noreply@github.com>\n"
-            f"{playback}Description: LightStack personal media library {item}\n")
+            f"{runtime}Description: LightStack personal media library {item}\n")
 
 
 def deb(work, roots, dist, base, arch, tag):

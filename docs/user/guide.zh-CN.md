@@ -48,7 +48,7 @@
 
 双击画面或按 F 切换全屏，Esc 退出全屏。上下键调节视频音量，M 切换静音。倍速菜单提供 0.5× 到 2× 播放，实际支持取决于系统和浏览器。
 
-Linux 桌面端使用 GStreamer。Debian 和 Ubuntu 建议用 apt 安装本地 Client DEB，自动安装基础插件、good 插件及 `gstreamer1.0-libav`。便携版也需要这些系统组件。可用 `gstreamer1.0-tools` 中的 `gst-inspect-1.0 avdec_h264` 和 `gst-inspect-1.0 avdec_aac` 分别检查解码器，安装后重启客户端。底层只报告通用错误或忽略不支持的音轨时，无法确定具体缺失的解码器。DEB 固定提供 `/usr/bin/lightstack`，不更改 PATH 变量。希望跳过命令注册时可选便携版。
+Linux 原生窗口需要 GTK 4.14 或更高版本，视频播放使用 GStreamer。Debian 和 Ubuntu 建议用 apt 安装本地 Client DEB，自动安装 `libgtk-4-1`、基础插件、good 插件及 `gstreamer1.0-libav`。便携版也需要这些系统组件。可用 `gstreamer1.0-tools` 中的 `gst-inspect-1.0 avdec_h264` 和 `gst-inspect-1.0 avdec_aac` 分别检查解码器，安装后重启客户端。底层只报告通用错误或忽略不支持的音轨时，无法确定具体缺失的解码器。DEB 固定提供 `/usr/bin/lightstack`，不更改 PATH 变量。希望跳过命令注册时可选便携版。
 
 ## 阅读和书签
 

@@ -48,7 +48,7 @@ Click the picture or press Space or K to play or pause. Click the timeline or dr
 
 Double-click the picture or press F for full screen. Escape exits. Use Up and Down for video volume, M for mute, and the speed menu for 0.5× to 2× playback. Browser and system support varies.
 
-The Linux desktop uses GStreamer. Check `gst-inspect-1.0 avdec_h264` and `gst-inspect-1.0 avdec_aac` with the optional tools package. For Debian/Ubuntu, check that `gstreamer1.0-libav` is installed alongside the base and good plugins. Restart after changing plugins. Portable packages rely on the same host runtime. When the backend reports only a generic failure or drops an unsupported audio track, an exact missing codec may be unavailable.
+The Linux desktop requires GTK 4.14 or later for native windows and GStreamer for video playback. Check `gst-inspect-1.0 avdec_h264` and `gst-inspect-1.0 avdec_aac` with the optional tools package. For Debian/Ubuntu, check that `gstreamer1.0-libav` is installed alongside the base and good plugins. Restart after changing plugins. Portable packages rely on the same host runtime. When the backend reports only a generic failure or drops an unsupported audio track, an exact missing codec may be unavailable.
 
 ## Reading and bookmarks
 
