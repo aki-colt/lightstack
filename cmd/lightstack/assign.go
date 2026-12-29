@@ -69,6 +69,12 @@ func (q *request) assign(n [6]int64) error {
 				e.Destination = a[1]
 			}
 		}
+	case "subtitles.list", "subtitles.select":
+		c.Item = a[0]
+		c.SubtitleID = a[1]
+		if c.Op == "subtitles.select" && a[1] != "auto" && a[1] != "off" && (len(a[1]) != 32 || strings.Trim(a[1], "0123456789abcdef") != "") {
+			return usage
+		}
 	case "progress.set":
 		c.Op = "save"
 		c.Item = a[0]

@@ -26,6 +26,7 @@ var routes = []route{
 	{"collections rename ID NAME REV", true}, {"collections delete ID REV", true},
 	{"collections move ID PARENT DEST REV", true}, {"collections link ID PARENT REV", false}, {"collections unlink ID PARENT REV", true},
 	{"collections remove EDGE REV", true}, {"collections move-item EDGE DEST REV", true},
+	{"subtitles list ITEM", false}, {"subtitles select ITEM TRACK", false},
 	{"progress get ITEM", false}, {"progress set ITEM POSITION", true},
 	{"bookmarks list ITEM", false}, {"bookmarks add ITEM POSITION NAME [DESCRIPTION]", false},
 	{"bookmarks edit ITEM ID REV NAME [DESCRIPTION]", true}, {"bookmarks delete ITEM ID REV", true},

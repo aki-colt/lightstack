@@ -100,6 +100,13 @@ func (q request) perform(ctx context.Context, s session, shelf string) (any, err
 		return nil, e
 	}
 	switch c.Op {
+	case "subtitles.list", "subtitles.select":
+		if r.Subtitles == nil {
+			return nil, errors.New("subtitle selection unavailable")
+		}
+		r.Subtitles.Script = nil
+		r.Subtitles.Cues = nil
+		return r.Subtitles, nil
 	case "metadata":
 		return r.Metadata, nil
 	case "page":

@@ -253,7 +253,7 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	if c.Op == "thumbnail" {
 		return a.thumbnail(ctx, item)
 	}
-	if c.Op == "claim" || c.Op == "page" || item.Kind == "comic" && (c.Op == "save" || c.Op == "bookmark.put" || c.Op == "bookmark.resolve") {
+	if c.Op == "subtitles.list" || c.Op == "subtitles.select" || c.Op == "claim" || c.Op == "page" || item.Kind == "comic" && (c.Op == "save" || c.Op == "bookmark.put" || c.Op == "bookmark.resolve") {
 		if err := reserveMedia(ctx); err != nil {
 			return r, err
 		}
@@ -262,6 +262,30 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 	key := [2]string{user, item.ID}
 	peer := sha256.Sum256([]byte(session))
 	switch c.Op {
+	case "subtitles.list", "subtitles.select":
+		choice := c.SubtitleID
+		if c.Op == "subtitles.list" {
+			choice, e = a.db.Subtitle(ctx, user, item.ID)
+			if e != nil {
+				return r, e
+			}
+		}
+		if item.Kind != "video" || choice == "" || len(choice) > 32 {
+			return r, store.ErrInvalid
+		}
+		tracks, err := a.Media.Subtitles(ctx, item.ID, choice)
+		if err != nil {
+			return r, store.ErrInvalid
+		}
+		if c.Op == "subtitles.select" {
+			if tracks.Unavailable && choice != "auto" {
+				return r, store.ErrInvalid
+			}
+			if err := a.db.SetSubtitle(ctx, user, item.ID, choice); err != nil {
+				return r, err
+			}
+		}
+		r.Subtitles = tracks
 	case "metadata":
 		a.publishMu.RLock()
 		a.decorate(&item)

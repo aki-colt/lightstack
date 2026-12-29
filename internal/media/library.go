@@ -290,17 +290,20 @@ func (x file) matches(f *os.File) bool {
 func (l *Library) Lookup(id string) (Item, bool) { _, x, ok := l.lookup(id); return x.item, ok }
 
 func (l *Library) aux(name string) []byte {
-	st, e := l.root.Lstat(name)
+	return l.auxAt(l.root, name)
+}
+func (l *Library) auxAt(root *os.Root, name string) []byte {
+	st, e := root.Lstat(name)
 	if e != nil || !st.Mode().IsRegular() || st.Size() > 2<<20 {
 		return nil
 	}
-	f, e := l.root.Open(name)
+	f, e := root.Open(name)
 	if e != nil {
 		return nil
 	}
 	defer f.Close()
 	after, e := f.Stat()
-	if e != nil || !os.SameFile(st, after) || l.isPrivate(after) {
+	if e != nil || !os.SameFile(st, after) || l.isPrivate(after) || multipleLinks(after) || identity(f, after) == "" {
 		return nil
 	}
 	b, e := io.ReadAll(io.LimitReader(f, (2<<20)+1))

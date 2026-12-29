@@ -1,7 +1,10 @@
 // Package wire contains only portable projections and client commands.
 package wire
 
-import "github.com/aki-colt/lightstack/internal/extensions/settings"
+import (
+	"github.com/aki-colt/lightstack/internal/extensions/settings"
+	"github.com/aki-colt/lightstack/internal/subtitle"
+)
 
 const Protocol = 1
 
@@ -39,6 +42,7 @@ type Download struct {
 	Created                                       int64
 }
 type Command struct {
+	SubtitleID                                string         `json:",omitempty"`
 	Shelf                                     string         `json:",omitempty"`
 	Target                                    string         `json:",omitempty"`
 	Invitation                                string         `json:",omitempty"`
@@ -85,10 +89,11 @@ type Item struct {
 	DurationMS       int64 `json:",omitempty"`
 }
 type Detail struct {
-	Picture  []byte `json:",omitempty"`
-	Text     string
-	Comments []Comment
-	Captions []Cue
+	Subtitles *Subtitles `json:",omitempty"`
+	Picture   []byte     `json:",omitempty"`
+	Text      string
+	Comments  []Comment
+	Captions  []Cue
 }
 type Comment struct {
 	MS   int64
@@ -97,6 +102,17 @@ type Comment struct {
 type Cue struct {
 	Start, End int64
 	Text       string
+}
+type SubtitleTrack struct {
+	ID, Name string
+	Matched  bool
+}
+type Subtitles struct {
+	Tracks                 []SubtitleTrack
+	Choice, Active         string
+	Unavailable, Truncated bool
+	Script                 *subtitle.Script `json:",omitempty"`
+	Cues                   []Cue            `json:",omitempty"`
 }
 type Reply struct {
 	Shelf                   string            `json:",omitempty"`
