@@ -64,8 +64,13 @@ type themeDialog struct {
 
 func (x *screen) themeDialog() {
 	ui.Dialog(x.manager, func(panel ui.Element) {
-		styled(panel.Style(s.Width(s.Percent(94)), s.MaxWidth(690), s.Height(s.Percent(85)), s.MaxHeight(650), s.Background(paper), s.Padding(18), s.Radius(3), s.Gap(12)), "dialog", "themes.dialog")
 		d := &themeDialog{x: x, status: ui.NewSignal(""), confirm: ui.NewSignal(""), previewID: ui.NewSignal(""), preview: ui.NewSignal[*ui.Bitmap](nil), entries: ui.NewSignal[*addons.Index](nil)}
+		styled(panel.Style(s.Width(s.Percent(94)), s.MaxWidth(690), s.Height(s.Percent(85)), s.MaxHeight(func() float32 {
+			if d.entries.Get() == nil && len(x.themes.Get().Themes) == 0 {
+				return 248
+			}
+			return 650
+		}), s.Background(paper), s.Padding(18), s.Radius(3), s.Gap(12)), "dialog", "themes.dialog")
 		ui.OnCleanup(func() { d.closed = true })
 		line(func() {
 			x.heading(tr("addons.themes"))
@@ -78,21 +83,26 @@ func (x *screen) themeDialog() {
 					st := x.themes.Get()
 					if len(st.Themes) > 0 {
 						note(themeLabel("addons.installed", "addons.onServer"))
+					} else {
+						note(themeLabel("addons.emptyLocal", "addons.emptyServer"))
 					}
 					for _, p := range st.Themes {
 						d.installed(p, *st)
 					}
 				})
-				button(tr("addons.zip"), d.importZIP)
-				if x.data.HasAddons {
-					ui.Dynamic(func() {
-						title := tr("addons.browse")
-						if d.entries.Get() != nil {
-							title = tr("addons.refresh")
-						}
-						button(title, d.browse)
-					})
-				} else {
+				line(func() {
+					if x.data.HasAddons {
+						ui.Dynamic(func() {
+							if d.entries.Get() == nil {
+								primary(tr("addons.browse"), d.browse)
+							} else {
+								tool(tr("addons.refresh"), d.browse)
+							}
+						})
+					}
+					button(tr("addons.zip"), d.importZIP)
+				})
+				if !x.data.HasAddons {
 					note(tr("addons.offline"))
 				}
 				ui.Dynamic(func() {

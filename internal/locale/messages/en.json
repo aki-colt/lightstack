@@ -1,5 +1,7 @@
 {
   "addons.themes": "Themes",
+  "addons.emptyLocal": "New themes stay on this device, even when connected to a remote library.",
+  "addons.emptyServer": "New themes are saved on the server for your account only.",
   "addons.zip": "Install from ZIP",
   "addons.onServer": "On the server · your account",
   "addons.serverSaved": "Saved to your server account",

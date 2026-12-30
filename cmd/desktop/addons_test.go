@@ -18,8 +18,15 @@ func TestThemeManagerEntry(t *testing.T) {
 	click("Settings")
 	wait("Themes")
 	click("Themes")
+	wait(themeLabel("addons.emptyLocal", "addons.emptyServer"))
 	wait("Browse themes")
 	wait("Install from ZIP")
+	for _, label := range []string{"Browse themes", "Install from ZIP"} {
+		a, ok := win.AccessByRole(ui.RoleButton, label)
+		if !ok || a.Offscreen || a.Bounds.W > 184 || a.Bounds.W < a.UnclippedBounds.W {
+			t.Fatalf("expected a compact, visible action for %s: %+v", label, a.Bounds)
+		}
+	}
 	click("Close")
 	wait("Interface")
 	wait("Collection settings")

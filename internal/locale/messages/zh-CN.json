@@ -1,5 +1,7 @@
 {
   "addons.themes": "主题扩展",
+  "addons.emptyLocal": "新主题将保存在这台设备上，连接远程资料库时也一样。",
+  "addons.emptyServer": "新主题将保存在服务器上，只有你的账号可以使用。",
   "addons.zip": "从 ZIP 安装",
   "addons.onServer": "服务端已安装 · 当前账号",
   "addons.serverSaved": "已保存至服务端当前账号",
