@@ -48,7 +48,7 @@ func (p *diskPanel) actions(dir string, e wire.DiskEntry, add func(string, func(
 }
 
 func (p *diskPanel) commands(dir string, items []wire.DiskEntry) {
-	ui.Row().Style(full, s.PaddingX(8), s.PaddingY(4), s.Wrap(true), s.Align(s.Center), s.Gap(6)).Children(func() {
+	ui.Row().Style(full, s.PaddingX(8), s.PaddingY(4), s.Wrap(true), s.Align(s.Center), s.Gap(6), control("toolbar")).Children(func() {
 		if p.pick != nil {
 			primary(tr("disk.useThisFolder"), func() { p.pick(dir) })
 		}
@@ -59,7 +59,7 @@ func (p *diskPanel) commands(dir string, items []wire.DiskEntry) {
 			selected := p.selected.Get()
 			for _, e := range items {
 				if e.Name == selected {
-					ui.Button("···").Label(tr("disk.selectionActions")).Style(s.Background(s.Transparent), s.BorderWidth(0)).PopoverMenuButton(func(m *ui.Menu) { p.actions(dir, e, func(label string, fn func()) { m.Item(label).OnClick(fn) }) })
+					menuTrigger(tr("disk.selectionActions")).PopoverMenuButton(func(m *ui.Menu) { p.actions(dir, e, func(label string, fn func()) { m.Item(label).OnClick(fn) }) })
 					break
 				}
 			}
@@ -92,7 +92,7 @@ func (p *diskPanel) nameForm(old, submit string, directory bool, save func(strin
 		save(v)
 	}
 	ui.Row().Style(full, s.Wrap(true), s.Padding(6), s.Align(s.Center), s.Gap(4)).Children(func() {
-		ui.TextInput(name).SetTextSelection(0, renameEnd(old, directory)).OnSubmit(commit).OnTextKey(func(k ui.TextKey) bool {
+		textField(name).SetTextSelection(0, renameEnd(old, directory)).OnSubmit(commit).OnTextKey(func(k ui.TextKey) bool {
 			if k.Key == ui.KeyEscape {
 				p.clear()
 				return true

@@ -42,13 +42,13 @@ func (b *transportBar) videoOptions() {
 			b.icon(tr("player.mute"), "M", soundIcon, mute)
 		}
 	})
-	ui.Slider(volume, 0, 1).Style(s.Width(82)).Label(tr("player.volume")).OnChange(func() { adjust(volume.Peek()) }).OnPointer(func(e ui.PointerEvent) {
+	ui.Slider(volume, 0, 1).Style(s.Width(82), control("slider")).Label(tr("player.volume")).OnChange(func() { adjust(volume.Peek()) }).OnPointer(func(e ui.PointerEvent) {
 		if e.Kind == ui.PointerRelease {
 			b.focus.Focus()
 		}
 	})
 	ui.Dynamic(func() {
-		ui.Button(fmt.Sprintf("%g×", rate.Get())).Style(s.BorderWidth(0), s.Background(s.Transparent), s.TextColor(barText), s.Hover(s.Background(wash)), s.Pressed(s.Background(wash)), s.Padding(8)).Label(tr("player.speed")).PopoverMenuButton(func(menu *ui.Menu) {
+		ui.Button(fmt.Sprintf("%g×", rate.Get())).Style(s.BorderWidth(0), s.Background(s.Transparent), s.TextColor(playerInk()), s.Hover(s.Background(wash)), s.Pressed(s.Background(wash)), s.Padding(8)).Label(tr("player.speed")).Style(control("menu")).PopoverMenuButton(func(menu *ui.Menu) {
 			for _, v := range []float64{.5, .75, 1, 1.25, 1.5, 1.75, 2} {
 				menu.Item(fmt.Sprintf("%g×", v)).OnClick(func() { m.SetRate(v); rate.Set(v); b.focus.Focus() })
 			}

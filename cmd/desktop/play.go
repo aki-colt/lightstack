@@ -456,9 +456,10 @@ func (x *screen) playbackControls(q *progress, p playback, stop func()) {
 				subs.render(true)
 			}
 			if len(x.entry.Comments) > 0 {
+				highlight := playerHighlight()
 				tool(tr("player.overlayComments"), func() { bar.focus.Focus(); comments.Set(!comments.Peek()) }).Style(s.TextColor(func() s.Color {
 					if comments.Get() {
-						return barAccent
+						return highlight()
 					}
 					return s.RGB(155, 165, 170)
 				}))

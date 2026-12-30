@@ -55,7 +55,7 @@ type themeDialog struct {
 
 func (x *screen) themeDialog() {
 	ui.Dialog(x.manager, func(panel ui.Element) {
-		panel.Style(s.Width(s.Percent(94)), s.MaxWidth(690), s.Height(s.Percent(85)), s.MaxHeight(650), s.Background(paper), s.Padding(18), s.Radius(3), s.Gap(12))
+		panel.Style(s.Width(s.Percent(94)), s.MaxWidth(690), s.Height(s.Percent(85)), s.MaxHeight(650), s.Background(paper), s.Padding(18), s.Radius(3), s.Gap(12), control("dialog"))
 		d := &themeDialog{x: x, status: ui.NewSignal(""), confirm: ui.NewSignal(""), previewID: ui.NewSignal(""), preview: ui.NewSignal[*ui.Bitmap](nil), entries: ui.NewSignal[*addons.Index](nil)}
 		ui.OnCleanup(func() { d.closed = true })
 		line(func() {

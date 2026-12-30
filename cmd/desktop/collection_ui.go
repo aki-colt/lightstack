@@ -50,7 +50,7 @@ func (x *screen) collectionBrowser() {
 		options := g.LinkOptions(parent)
 		line(func() {
 			x.heading(title)
-			ui.TextInput(query).Placeholder(tr("collections.searchCollectionsTitlesOrTags")).Label(tr("collections.searchCollections")).Style(s.Width(210))
+			searchInput(query, tr("collections.searchCollectionsTitlesOrTags"), tr("collections.searchCollections"), nil, s.Width(210))
 			ui.Box().Style(s.Grow(1))
 			if len(options) > 0 {
 				tool(tr("collections.linkExisting"), func() { mode.Set("link") })
@@ -115,17 +115,17 @@ func (x *screen) collectionBrowser() {
 // Keep each separator with its label when a long path wraps. Use the actual
 // trail because the same folder can be reached through several parents.
 func collectionPath(g shelf.Index, trail []string, open func([]string)) {
-	ui.Row().Style(full, s.Align(s.Center), s.Wrap(true), s.Gap(3)).Children(func() {
+	ui.Row().Style(full, s.Align(s.Center), s.Wrap(true), s.Gap(3), control("path")).Children(func() {
 		link := func(label string, path []string) {
-			tool(label, func() { open(path) }).Style(s.TextColor(accent), s.MaxWidth(230), s.MaxLines(1)).TooltipTruncated()
+			tool(label, func() { open(path) }).Style(s.TextColor(accent), s.MaxWidth(230), s.MaxLines(1), control("crumb")).TooltipTruncated()
 		}
 		link(tr("collections.allCollections"), nil)
 		for i, id := range trail {
 			ui.Row().Style(s.Align(s.Center), s.Gap(3)).Children(func() {
-				note("›")
+				separator()
 				name := g.CardName(id)
 				if i == len(trail)-1 {
-					ui.Text(name).Style(s.PaddingX(8), s.PaddingY(8), s.MaxWidth(230), s.FontSize(16), s.TextColor(ink), s.MaxLines(1)).TooltipTruncated()
+					ui.Text(name).Style(s.PaddingX(8), s.PaddingY(8), s.MaxWidth(230), s.FontSize(16), s.TextColor(ink), s.MaxLines(1), control("current")).TooltipTruncated()
 					return
 				}
 				link(name, trail[:i+1])
@@ -319,7 +319,7 @@ func collectionNameForm(current string, cancel func(), save func(string)) {
 		save(name)
 	}
 	line(func() {
-		ui.TextInput(value).OnSubmit(submit).Label(tr("collections.collectionName")).Placeholder(tr("collections.collectionName")).Style(s.Grow(1), s.MinWidth(150))
+		textField(value).OnSubmit(submit).Label(tr("collections.collectionName")).Placeholder(tr("collections.collectionName")).Style(s.Grow(1), s.MinWidth(150))
 		primary(label, submit)
 		button(tr("common.cancel"), cancel)
 	})
@@ -334,7 +334,7 @@ func collectionDestination(g shelf.Index, choices []string, label string, cancel
 	line(func() {
 		if len(choices) > 0 {
 			selected := ui.NewSignal(choices[0])
-			ui.SelectNamed(selected, choices, func(name string) string {
+			selectField(selected, choices, func(name string) string {
 				if name == "" {
 					return tr("collections.collectionsRoot")
 				}

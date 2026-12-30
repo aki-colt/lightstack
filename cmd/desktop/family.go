@@ -61,7 +61,7 @@ func (x *screen) familySettings() {
 			send(wire.Command{Op: "family.invite", Target: name})
 		}
 		line(func() {
-			ui.TextInput(target).OnSubmit(invite).Label(tr("family.target")).Placeholder(tr("family.account")).Style(s.Width(204))
+			textField(target).OnSubmit(invite).Label(tr("family.target")).Placeholder(tr("family.account")).Style(s.Width(204))
 			primary(tr("family.invite"), invite)
 		})
 	}

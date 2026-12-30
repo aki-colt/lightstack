@@ -11,6 +11,24 @@ import (
 func TestSemanticSlots(t *testing.T) {
 	e, body, _ := sample(t, "1.0.0")
 	p, _ := e.decode(body)
+	check := func(want bool) {
+		t.Helper()
+		data, err := json.Marshal(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.Package.SHA256 = digest(data)
+		_, err = e.decode(data)
+		if (err == nil) != want {
+			t.Fatalf("control capability check %v", err)
+		}
+	}
+	p.Controls = map[Role]Control{"input": {Border: 1}}
+	check(false)
+	e.Capabilities = append(e.Capabilities, "theme.layout")
+	check(true)
+	e.Capabilities = e.Capabilities[:len(e.Capabilities)-1]
+	p.Controls = nil
 	picture := func(n int) []byte {
 		var buf bytes.Buffer
 		png.Encode(&buf, image.NewGray(image.Rect(0, 0, n, n)))
@@ -18,15 +36,6 @@ func TestSemanticSlots(t *testing.T) {
 	}
 	p.Icons = map[Slot][]byte{Brand: picture(64)}
 	p.Layout = Layout{Navigation: "inline", IconSize: 24}
-	check := func(want bool) {
-		t.Helper()
-		b, _ := json.Marshal(p)
-		e.Package.SHA256 = digest(b)
-		_, err := e.decode(b)
-		if (err == nil) != want {
-			t.Fatalf("validation %v", err)
-		}
-	}
 	check(false)
 	e.Capabilities = append(e.Capabilities, "theme.icons", "theme.layout")
 	check(true)

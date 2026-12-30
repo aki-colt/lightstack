@@ -111,13 +111,13 @@ func (p *subtitlePicker) render(player bool) {
 		if player && msg != "" {
 			label += " !"
 		}
-		color := ink
+		color := func() s.Color { return ink }
 		if player {
-			color = barText
+			color = playerInk()
 		}
 		if t != nil {
 			if t.Active != "" && player {
-				color = barAccent
+				color = playerHighlight()
 			}
 			if !player {
 				name := tr("subs.off")
@@ -132,7 +132,7 @@ func (p *subtitlePicker) render(player bool) {
 				label += " · " + name
 			}
 		}
-		b := ui.Button(label).Style(s.BorderWidth(0), s.Background(s.Transparent), s.TextColor(color), s.Hover(s.Background(wash)), s.Padding(8), s.MaxLines(1)).PopoverMenuButton(p.menu)
+		b := ui.Button(label).Style(s.BorderWidth(0), s.Background(s.Transparent), s.TextColor(color), s.Hover(s.Background(wash)), s.Padding(8), s.MaxLines(1)).Style(control("menu")).PopoverMenuButton(p.menu)
 		if msg != "" {
 			b.Tooltip(msg)
 			if !player {

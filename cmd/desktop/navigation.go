@@ -9,10 +9,6 @@ import (
 
 var wash = s.RGBA(85, 150, 155, .10)
 
-func tool(label string, fn func()) ui.Element {
-	return button(label, fn).Style(s.Background(s.Transparent), s.TextColor(ink), s.BorderWidth(0), s.PaddingX(8), s.PaddingY(8), s.Hover(s.Background(wash)))
-}
-
 func rule() {
 	ui.Box().Style(full, s.Height(1), s.Background(s.RGBA(120, 142, 148, .22)))
 }
@@ -26,7 +22,11 @@ func (x *screen) navigation(tab *ui.Signal[string], choose func(string)) {
 				active := func() bool { return tab.Get() == key || (tab.Get() == "" && key == "nav.library") }
 				ui.Column().Style(s.Gap(4)).Children(func() {
 					click := func() { choose(key) }
-					x.skin.Tab(addons.Slot(key), label, click, func() {
+					slot := addons.Slot(key)
+					if key == discoveryTab {
+						slot = "nav.discovery"
+					}
+					x.skin.Tab(slot, label, click, func() {
 						tool(label, click).Style(s.Radius(float32(layout.Radius)), s.FontSize(float32(layout.FontSize)), s.TextColor(func() s.Color {
 							if active() {
 								return accent
@@ -49,7 +49,7 @@ func (x *screen) navigation(tab *ui.Signal[string], choose func(string)) {
 				link(discoveryLabel(x.data.DiscoveryTitle), discoveryTab)
 			}
 			ui.Box().Style(s.Grow(1))
-			ui.Row().Style(s.Align(s.Center), s.Gap(4)).Children(func() {
+			ui.Row().Style(s.Align(s.Center), s.Gap(4), control("toolbar")).Children(func() {
 				if x.data.DownloadsEnabled {
 					tool(tr("nav.downloads"), func() {
 						if !x.busy {
@@ -71,7 +71,7 @@ func (x *screen) navigation(tab *ui.Signal[string], choose func(string)) {
 					return quiet
 				}))
 				if len(x.data.Destinations) > 0 {
-					primary(tr("nav.upload"), func() {
+					uploadAction(tr("nav.upload"), func() {
 						if !x.busy {
 							x.notice.Set("")
 							if x.data.Shelf != "" {
@@ -88,5 +88,5 @@ func (x *screen) navigation(tab *ui.Signal[string], choose func(string)) {
 }
 
 func moreMenu(menu func(*ui.Menu)) {
-	ui.Button("···").Label(tr("disk.more")).Style(s.Background(s.Transparent), s.TextColor(quiet), s.BorderWidth(0), s.FontSize(17), s.Padding(10), s.Hover(s.Background(wash))).PopoverMenuButton(menu)
+	menuTrigger(tr("disk.more")).PopoverMenuButton(menu)
 }

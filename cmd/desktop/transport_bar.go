@@ -88,7 +88,7 @@ func (b *transportBar) keyboard() {
 
 func (b *transportBar) render() {
 	b.keyboard()
-	b.focus = ui.Column().Focusable().AutoFocus().Label(tr("player.playbackControls")).Style(full, s.Padding(12), s.Gap(5), s.Background(barColor))
+	b.focus = ui.Column().Focusable().AutoFocus().Label(tr("player.playbackControls")).Style(full, s.Padding(12), s.Gap(5), s.Background(barColor), control("player"))
 	size := b.focus.Size()
 	ui.Effect(func() {
 		if h := size.Get().Height; h > 0 {
@@ -96,7 +96,7 @@ func (b *transportBar) render() {
 		}
 	})
 	b.focus.Children(func() {
-		slider := ui.Slider(b.ratio, 0, 1).Label(tr("player.playbackProgress")).Style(full)
+		slider := ui.Slider(b.ratio, 0, 1).Style(control("slider")).Label(tr("player.playbackProgress")).Style(full)
 		slider.OnKey(func(k ui.KeyEvent) bool {
 			if k.Mods != 0 {
 				return false
@@ -145,7 +145,7 @@ func (b *transportBar) render() {
 			ui.Text(func() string {
 				f := float64(hover.Get()-8) / float64(max(1, width.Get().Width-16))
 				return timestamp(timelineMS(f, b.duration.Get()))
-			}).Style(s.Position(s.Absolute), s.Left(func() float32 { return min(max(0, width.Get().Width-72), max(0, hover.Get()-32)) }), s.Top(-26), s.FontSize(13), s.Background(barColor), s.TextColor(barText), s.Padding(6))
+			}).Style(s.Position(s.Absolute), s.Left(func() float32 { return min(max(0, width.Get().Width-72), max(0, hover.Get()-32)) }), s.Top(-26), s.FontSize(13), s.Background(barColor), s.TextColor(playerInk()), s.Padding(6))
 		})
 		ui.Row().Style(full, s.Wrap(true), s.Align(s.Center), s.Gap(5)).Children(func() {
 			ui.Dynamic(func() {
@@ -155,15 +155,15 @@ func (b *transportBar) render() {
 					b.icon(tr("library.play"), tr("player.spaceK"), playIcon, b.toggle)
 				}
 			})
-			tool("−10", func() { b.focus.Focus(); b.step(-10000) }).Style(s.TextColor(barText)).Tooltip(tr("player.back10SJ"))
-			tool("+10", func() { b.focus.Focus(); b.step(10000) }).Style(s.TextColor(barText)).Tooltip(tr("player.forward10SL"))
+			tool("−10", func() { b.focus.Focus(); b.step(-10000) }).Style(s.TextColor(playerInk()), control("transport")).Tooltip(tr("player.back10SJ"))
+			tool("+10", func() { b.focus.Focus(); b.step(10000) }).Style(s.TextColor(playerInk()), control("transport")).Tooltip(tr("player.forward10SL"))
 			ui.Text(func() string {
 				d := b.duration.Get()
 				if d <= 0 {
 					return tr("player.loading")
 				}
 				return fmt.Sprintf("%s / %s", timestamp(timelineMS(b.ratio.Get(), d)), timestamp(d))
-			}).Style(s.FontSize(14), s.TextColor(barText))
+			}).Style(s.FontSize(14), s.TextColor(playerInk()))
 			ui.Box().Style(s.Grow(1))
 			ui.Row().Style(s.Wrap(true), s.Align(s.Center), s.Gap(4)).Children(func() {
 				if b.movie != nil {

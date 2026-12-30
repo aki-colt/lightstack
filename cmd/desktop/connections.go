@@ -124,7 +124,7 @@ func (x *screen) connections() {
 	note(tr("connections.switchingKeepsRememberedDevicesSignOut"))
 	address := ui.NewSignal(sw.address)
 	candidate := ui.NewSignal[*client.Remote](nil)
-	ui.TextInput(address).Label(tr("connections.serverAddress")).Placeholder("https://server.example/lightstack/").Style(full)
+	textField(address).Label(tr("connections.serverAddress")).Placeholder("https://server.example/lightstack/").Style(full)
 	var checked string
 	check := func() {
 		if x.busy {

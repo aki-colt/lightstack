@@ -71,12 +71,6 @@ func main() {
 		log.Fatal(e)
 	}
 }
-func button(label string, fn func()) ui.Element {
-	return ui.Button(label).Style(s.Radius(3), s.FontSize(14), s.PaddingX(14), s.PaddingY(9)).OnClick(fn)
-}
-func primary(label string, fn func()) {
-	button(label, fn).Style(s.Background(accent), s.TextColor(s.Palette.AccentText), s.Hover(s.Background(s.Palette.AccentHover)), s.Pressed(s.Background(s.Palette.AccentPressed)))
-}
 func (x *screen) styles() skin.Live { return x.currentSkin }
 func (x *screen) currentSkin() skin.Resolver {
 	if x.themes == nil {
@@ -102,6 +96,7 @@ func (x *screen) view() {
 	x.language = ui.NewSignal("")
 	x.cinema = ui.NewSignal(false)
 	x.context = ui.Current()
+	skin.Bind(x.styles())
 	x.applyTheme("system")
 	x.page = ui.NewSignal("loading")
 	x.notice = ui.NewSignal(tr("connections.loadingLibrary"))
@@ -194,17 +189,17 @@ func (x *screen) view() {
 func (x *screen) login() {
 	name, key := ui.NewSignal(""), ui.NewSignal("")
 	remember, deviceName := ui.NewSignal(false), ui.NewSignal("")
-	ui.Column().Style(s.MaxWidth(380), full, s.Gap(16), s.PaddingTop(45)).Children(func() {
+	ui.Column().Style(s.MaxWidth(380), full, s.Gap(16), s.PaddingTop(45), control("form")).Children(func() {
 		x.heading(tr("account.connectToLibrary"))
 		if x.remote != nil {
 			note(strings.TrimSuffix(x.remote.Base, "/api/v1/"))
 		}
-		ui.TextInput(name).Label(tr("account.account")).Placeholder(tr("account.account")).Style(full)
-		ui.TextInput(key).Password(true).Label(tr("account.accessKey")).Placeholder(tr("account.accessKey")).Style(full)
-		ui.Checkbox(remember, tr("account.rememberThisDeviceFor30Days"))
+		textField(name).Label(tr("account.account")).Placeholder(tr("account.account")).Style(full)
+		textField(key).Password(true).Label(tr("account.accessKey")).Placeholder(tr("account.accessKey")).Style(full)
+		checkField(remember, tr("account.rememberThisDeviceFor30Days"))
 		ui.Dynamic(func() {
 			if remember.Get() {
-				ui.TextInput(deviceName).Label(tr("account.deviceName")).Placeholder(tr("account.deviceNameOptional")).Style(full)
+				textField(deviceName).Label(tr("account.deviceName")).Placeholder(tr("account.deviceNameOptional")).Style(full)
 				note(deviceHint())
 			}
 		})

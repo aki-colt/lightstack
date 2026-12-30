@@ -1,11 +1,16 @@
 package main
 
 import (
+	"github.com/aki-colt/lightstack/cmd/desktop/internal/skin"
+	"github.com/aki-colt/lightstack/internal/addons"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
+
+func playerInk() func() s.Color       { return skin.PlayerText(barText, false) }
+func playerHighlight() func() s.Color { return skin.PlayerText(barAccent, true) }
 
 var (
 	barText    = s.RGB(234, 242, 242)
@@ -24,8 +29,8 @@ func playerGlyph(d string) *ui.SVG {
 }
 
 func (b *transportBar) icon(label, keys string, mark *ui.SVG, action func()) {
-	ui.Box().Focusable().Label(label).Tooltip(label+"  "+keys).Style(s.Padding(9), s.Radius(3), s.Hover(s.Background(wash))).OnClick(func() { b.focus.Focus(); action() }).Children(func() {
-		ui.Icon(mark).Style(s.Width(20), s.Height(20), s.TextColor(barText))
+	ui.Box().Focusable().Label(label).Tooltip(label+"  "+keys).Style(s.Padding(9), s.Radius(3), s.Hover(s.Background(wash)), control("transport")).OnClick(func() { b.focus.Focus(); action() }).Children(func() {
+		skin.Icon("transport", transportSlots[mark], 20, func() { ui.Icon(mark).Style(s.Width(20), s.Height(20), s.TextColor(playerInk())) })
 	})
 }
 
@@ -51,3 +56,5 @@ func (b *transportBar) picture(el ui.Element) {
 		pending = ctx.After(240*time.Millisecond, func() { pending = nil; b.toggle() })
 	})
 }
+
+var transportSlots = map[*ui.SVG]addons.Slot{playIcon: "player.play", pauseIcon: "player.pause", soundIcon: "player.sound", muteIcon: "player.mute", expandIcon: "player.expand", shrinkIcon: "player.shrink"}

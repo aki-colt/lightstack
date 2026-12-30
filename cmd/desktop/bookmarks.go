@@ -133,12 +133,12 @@ func (x *screen) titleAndMarks(q *progress, back func(), capture func() (int64, 
 		if mode.Get() == "" {
 			return
 		}
-		ui.Column().Style(full, s.Padding(14), s.Gap(10), s.Background(surface)).Children(func() {
+		ui.Column().Style(full, s.Padding(14), s.Gap(10), s.Background(surface), control("form")).Children(func() {
 			switch mode.Get() {
 			case "edit":
 				note(locationLabel(kind, selection.Position) + tr("bookmarks.nameUpTo80CharactersDescription"))
-				ui.TextInput(name).Label(tr("bookmarks.bookmarkName")).Placeholder(tr("bookmarks.bookmarkName")).Style(full)
-				ui.TextArea(desc).Label(tr("bookmarks.bookmarkDescription")).Placeholder(tr("bookmarks.descriptionOptional")).Style(full, s.Height(68))
+				textField(name).Label(tr("bookmarks.bookmarkName")).Placeholder(tr("bookmarks.bookmarkName")).Style(full)
+				textArea(desc).Label(tr("bookmarks.bookmarkDescription")).Placeholder(tr("bookmarks.descriptionOptional")).Style(full, s.Height(68))
 				line(func() {
 					primary(tr("bookmarks.saveBookmark"), func() {
 						b := selection

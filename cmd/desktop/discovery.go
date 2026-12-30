@@ -113,12 +113,12 @@ func (x *screen) discovery(d discoveryControls, settings func()) {
 	line(func() {
 		for _, p := range x.data.Providers {
 			if picked := selected[p.ID]; picked != nil {
-				ui.Checkbox(picked, locale.Builtin(p.Label, "discover.artic"))
+				checkField(picked, locale.Builtin(p.Label, "discover.artic"))
 			}
 		}
 	})
 	line(func() {
-		ui.TextInput(query).Placeholder(tr("discover.titleAuthorOrKeyword")).OnSubmit(search).Label(tr("discover.keywords")).Style(s.Grow(1), s.MinWidth(170))
+		searchInput(query, tr("discover.titleAuthorOrKeyword"), tr("discover.keywords"), search, s.Grow(1), s.MinWidth(170))
 		primary(tr("discover.search"), search)
 	})
 	ui.Dynamic(func() {

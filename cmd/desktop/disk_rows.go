@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"github.com/aki-colt/lightstack/cmd/desktop/internal/skin"
+	"github.com/aki-colt/lightstack/internal/addons"
 	"github.com/aki-colt/lightstack/internal/wire"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -14,15 +16,15 @@ var folderMark = ui.MustParseSVG([]byte(`<svg width="24" height="24" viewBox="0 
 var fileMark = ui.MustParseSVG([]byte(`<svg width="24" height="24" viewBox="0 0 24 24"><path fill="none" stroke="#799499" stroke-width="1.5" d="M5 2H14L19 7V22H5ZM14 2V7H19M8 12H16M8 16H14"/></svg>`))
 
 func fileGlyph(folder bool) {
-	mark := fileMark
+	mark, key := fileMark, addons.Slot("file.document")
 	if folder {
-		mark = folderMark
+		mark, key = folderMark, "file.folder"
 	}
 	color := quiet
 	if folder {
 		color = accent
 	}
-	ui.Icon(mark).Style(s.TextColor(color), s.Width(22), s.Height(22))
+	skin.Icon("row", key, 22, func() { ui.Icon(mark).Style(s.TextColor(color), s.Width(22), s.Height(22)) })
 }
 
 func diskSize(n int64) string {
@@ -85,7 +87,7 @@ func (p *diskPanel) entry(dir string, e wire.DiskEntry, small bool) {
 		var clicks int
 		var touch bool
 		over := ui.NewSignal(false)
-		row := ui.Row().Style(full, s.PaddingX(14), s.PaddingY(9), s.Align(s.Center), s.Gap(10),
+		row := ui.Row().Style(full, s.PaddingX(14), s.PaddingY(9), s.Align(s.Center), s.Gap(10), control("row"),
 			s.Background(func() s.Color {
 				if over.Get() {
 					return dropWash
@@ -155,7 +157,7 @@ func (p *diskPanel) entry(dir string, e wire.DiskEntry, small bool) {
 			if p.pick != nil {
 				note("›")
 			} else if small {
-				ui.Button("···").Label(tr("disk.more")).Style(s.Background(s.Transparent), s.BorderWidth(0), s.FontSize(18), s.Padding(10)).PopoverMenuButton(menu)
+				menuTrigger(tr("disk.more")).PopoverMenuButton(menu)
 			} else {
 				cells(kind, size, modified)
 			}

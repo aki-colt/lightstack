@@ -17,6 +17,9 @@ type Resolver struct {
 	Layout             addons.Layout
 	Type               addons.Typography
 	current            *addons.Package
+	controls           map[addons.Role]s.Attr
+	insets             map[addons.Role]s.Attr
+	cinema, caption    s.Color
 	icons, backgrounds map[addons.Slot]*ui.Bitmap
 }
 
@@ -24,6 +27,18 @@ func Resolve(p *addons.Package) Resolver {
 	var r Resolver
 	if p != nil {
 		r.current = p
+		dark := ui.DarkTheme()
+		r.cinema, r.caption = dark.Surface, dark.Text
+		if p.Palette.Dark.Surface != "" {
+			r.cinema = s.Hex(p.Palette.Dark.Surface)
+		}
+		if p.Dark.Text != "" {
+			r.caption = s.Hex(p.Dark.Text)
+		}
+		r.controls = make(map[addons.Role]s.Attr, len(p.Controls))
+		for role, c := range p.Controls {
+			r.controls[role] = r.compile(c)
+		}
 		r.Type = p.Type
 		r.Layout = p.Layout
 		r.icons = map[addons.Slot]*ui.Bitmap{}
@@ -33,6 +48,14 @@ func Resolve(p *addons.Package) Resolver {
 			}
 		}
 		r.backgrounds = map[addons.Slot]*ui.Bitmap{}
+		for role, key := range fieldIcons {
+			if r.icons[key] != nil {
+				if r.insets == nil {
+					r.insets = make(map[addons.Role]s.Attr)
+				}
+				r.insets[role] = fieldInset(p.Controls[role])
+			}
+		}
 		for k, data := range p.Backgrounds {
 			r.backgrounds[k] = feather(data)
 		}

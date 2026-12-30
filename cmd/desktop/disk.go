@@ -81,12 +81,12 @@ func (p *diskPanel) navigate(dir string, back bool) {
 }
 
 func (p *diskPanel) pathBar(dir string) {
-	ui.Row().Style(full, s.Align(s.Center), s.Wrap(true), s.Padding(6), s.Gap(3)).Children(func() {
+	ui.Row().Style(full, s.Align(s.Center), s.Wrap(true), s.Padding(6), s.Gap(3), control("path")).Children(func() {
 		if len(p.history) > 0 {
-			tool("←", func() { p.navigate(p.history[len(p.history)-1], true) }).Label(tr("common.back")).Style(s.FontSize(19))
+			pathAction("path.back", tr("common.back"), "←", func() { p.navigate(p.history[len(p.history)-1], true) })
 		}
 		if dir != "" {
-			tool("↑", func() { p.open(diskParent(p.data.DiskRoots, dir)) }).Label(tr("disk.up")).Style(s.FontSize(19))
+			pathAction("path.up", tr("disk.up"), "↑", func() { p.open(diskParent(p.data.DiskRoots, dir)) })
 		}
 		var trail []string
 		for d := dir; d != ""; d = diskParent(p.data.DiskRoots, d) {
@@ -94,21 +94,21 @@ func (p *diskPanel) pathBar(dir string) {
 		}
 		slices.Reverse(trail)
 		if dir == "" {
-			note(tr("disk.storage"))
+			ui.Text(tr("disk.storage")).Style(s.FontSize(14), s.TextColor(quiet), control("current"))
 			return
 		}
-		tool(tr("disk.storage"), func() { p.open("") }).Style(s.TextColor(quiet))
+		tool(tr("disk.storage"), func() { p.open("") }).Style(s.TextColor(quiet), control("crumb"))
 		for _, target := range trail {
-			note("›")
+			separator()
 			label := path.Base(target)
 			if slices.Contains(p.data.DiskRoots, target) {
 				label = target
 			}
 			if target == dir {
-				ui.Text(label).Style(s.TextColor(ink), s.FontSize(15), s.MaxLines(2))
+				ui.Text(label).Style(s.TextColor(ink), s.FontSize(15), s.MaxLines(2), control("current"))
 				continue
 			}
-			tool(label, func() { p.open(target) })
+			tool(label, func() { p.open(target) }).Style(control("crumb"))
 		}
 	})
 }
@@ -133,11 +133,11 @@ func (p *diskPanel) render() {
 			rule()
 			if v.Path == "" {
 				for _, root := range p.data.DiskRoots {
-					ui.Row().Style(full, s.PaddingX(14), s.PaddingY(4), s.Align(s.Center), s.Gap(8), s.Hover(s.Background(wash))).OnClick(func() { p.open(root) }).Children(func() {
+					ui.Row().Style(full, s.PaddingX(14), s.PaddingY(4), s.Align(s.Center), s.Gap(8), s.Hover(s.Background(wash)), control("row")).OnClick(func() { p.open(root) }).Children(func() {
 						fileGlyph(true)
 						tool(root, func() { p.open(root) }).Style(s.FontSize(16))
 						ui.Box().Style(s.Grow(1))
-						note("›")
+						separator()
 					})
 				}
 				return

@@ -74,13 +74,13 @@ func filterSummary(f mediafilter.Filter) string {
 
 func (f libraryControls) fields(items []wire.Item) {
 	line(func() {
-		ui.TextInput(f.query).Placeholder(tr("library.titleAliasAuthorOrTag")).Label(tr("library.searchLibrary")).Style(s.Grow(1), s.MinWidth(150))
+		searchInput(f.query, tr("library.titleAliasAuthorOrTag"), tr("library.searchLibrary"), nil, s.Grow(1), s.MinWidth(150))
 		ui.Dynamic(func() {
 			label := tr("library.filterAndSort")
 			if f.expanded.Get() {
 				label = tr("filters.hideFilters")
 			}
-			button(label, func() { f.expanded.Set(!f.expanded.Peek()) })
+			action("filter", "action.filter", label, func() { f.expanded.Set(!f.expanded.Peek()) }, s.Attr{})
 		})
 	})
 	ui.Dynamic(func() {
@@ -88,9 +88,9 @@ func (f libraryControls) fields(items []wire.Item) {
 			return
 		}
 		line(func() {
-			ui.SelectNamed(f.kind, []string{"", "video", "audio", "image", "comic", "book"}, kindLabel).Label(tr("library.mediaType")).Style(s.Width(134))
+			selectField(f.kind, []string{"", "video", "audio", "image", "comic", "book"}, kindLabel).Label(tr("library.mediaType")).Style(s.Width(134))
 			f.sortAndTags(mediafilter.Tags(items), tr("library.exactTags"))
-			ui.Checkbox(f.resumed, tr("library.onlyShowWorksInProgress"))
+			checkField(f.resumed, tr("library.onlyShowWorksInProgress"))
 		})
 	})
 }
@@ -182,8 +182,8 @@ func (f libraryControls) sortAndTags(tags []string, label string) {
 		}
 		return out
 	}
-	ui.SelectNamed(f.order, []string{"", "title", "-title", "year", "-year"}, orderLabel).Label(tr("library.sortBy")).Style(s.Width(134))
+	selectField(f.order, []string{"", "title", "-title", "year", "-year"}, orderLabel).Label(tr("library.sortBy")).Style(s.Width(134))
 	if len(tags) > 0 {
-		ui.Autocomplete(f.tag, choices, ui.AutocompleteOptions{OpenOnClick: true}).Label(label).Placeholder(tr("library.commaSeparatedTagsMatchAll")).Style(s.Grow(1), s.MinWidth(164))
+		ui.Autocomplete(f.tag, choices, ui.AutocompleteOptions{OpenOnClick: true}).Label(label).Placeholder(tr("library.commaSeparatedTagsMatchAll")).Style(s.Grow(1), s.MinWidth(164), control("input"))
 	}
 }

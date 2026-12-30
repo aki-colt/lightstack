@@ -32,9 +32,9 @@ func (x *screen) byDirectory(at *ui.Signal[string]) {
 			parts[child] = true
 		}
 	}
-	line(func() {
+	pathLine(func() {
 		if current != "" {
-			button(tr("disk.up"), func() {
+			pathAction("path.up", tr("disk.up"), "↑", func() {
 				parent := path.Dir(current)
 				if parent == "." {
 					parent = ""
@@ -42,7 +42,7 @@ func (x *screen) byDirectory(at *ui.Signal[string]) {
 				at.Set(parent)
 			})
 		}
-		note("/" + displayDirectory(current))
+		currentPath("/" + displayDirectory(current))
 	})
 	var folders []string
 	for k := range parts {
@@ -60,7 +60,7 @@ func (x *screen) byDirectory(at *ui.Signal[string]) {
 			if current == "" {
 				label = locale.Builtin(name, "library.main")
 			}
-			button(label, func() { at.Set(path.Join(current, name)) })
+			action("crumb", "file.folder", label, func() { at.Set(path.Join(current, name)) }, control("button"))
 			return
 		}
 		x.row(rows[i-len(folders)], nil)
@@ -70,7 +70,7 @@ func (x *screen) byDirectory(at *ui.Signal[string]) {
 func (x *screen) editPanel(it wire.Item, cancel func()) {
 	val := func(label, old string) *ui.Signal[string] {
 		v := ui.NewSignal(old)
-		ui.TextInput(v).Label(label).Placeholder(label).Style(full)
+		textField(v).Label(label).Placeholder(label).Style(full)
 		return v
 	}
 	note(tr("editor.allAccountsSeeTheseChangesOriginal"))

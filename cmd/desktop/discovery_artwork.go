@@ -240,7 +240,7 @@ func (x *screen) artworkImport(c wire.Command, downloads artworkDownloads) {
 		}
 		line(func() {
 			if len(g.IDs()) > 0 {
-				ui.SelectNamed(selected, append([]string{""}, g.IDs()...), func(id string) string {
+				selectField(selected, append([]string{""}, g.IDs()...), func(id string) string {
 					if id == "" {
 						return tr("artwork.noneNew")
 					}
@@ -249,7 +249,7 @@ func (x *screen) artworkImport(c wire.Command, downloads artworkDownloads) {
 			}
 			ui.Dynamic(func() {
 				if selected.Get() == "" {
-					ui.TextInput(folder).Label(tr("artwork.importCollection")).Placeholder(tr("artwork.collectionOptional")).Style(s.MinWidth(140), s.Grow(1))
+					textField(folder).Label(tr("artwork.importCollection")).Placeholder(tr("artwork.collectionOptional")).Style(s.MinWidth(140), s.Grow(1))
 				}
 			})
 			primary(tr("artwork.downloadToLibrary"), submit)

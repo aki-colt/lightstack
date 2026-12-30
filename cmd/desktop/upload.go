@@ -190,9 +190,9 @@ func (x *screen) upload() {
 			})
 			return
 		}
-		ui.Column().Style(full, s.Padding(18), s.Gap(12), s.Background(surface)).Children(func() {
+		ui.Column().Style(full, s.Padding(18), s.Gap(12), s.Background(surface), control("form")).Children(func() {
 			line(func() {
-				primary(tr("upload.chooseFiles"), choose)
+				uploadAction(tr("upload.chooseFiles"), choose)
 				if canPickDirectory && x.data.CanManageFolders && len(x.data.DiskRoots) > 0 {
 					button(tr("upload.chooseFolder"), func() {
 						if !x.busy {
@@ -211,7 +211,7 @@ func (x *screen) upload() {
 					return
 				}
 				if images.Get() {
-					ui.Checkbox(comic, tr("upload.combineImagesIntoACbzIn"))
+					checkField(comic, tr("upload.combineImagesIntoACbzIn"))
 				}
 				if browsing.Get() {
 					pick := func(dir string) { target.Set(dir); problem.Set(""); browsing.Set(false) }
@@ -220,13 +220,13 @@ func (x *screen) upload() {
 					}
 					for _, dir := range x.data.Destinations {
 						if !slices.Contains(x.data.DiskRoots, dir) {
-							button(dir, func() { pick(dir) })
+							action("crumb", "file.folder", dir, func() { pick(dir) }, control("button"))
 						}
 					}
 					return
 				}
-				line(func() {
-					note(tr("upload.saveTo") + target.Get())
+				pathLine(func() {
+					currentPath(tr("upload.saveTo") + target.Get())
 					button(tr("scan.changeFolder"), func() { browsing.Set(true) })
 				})
 				if len(files) == 1 || comic.Get() {
@@ -235,7 +235,7 @@ func (x *screen) upload() {
 						hint = strings.TrimSuffix(hint, path.Ext(hint)) + ".cbz"
 					}
 					if slices.ContainsFunc(x.data.DiskRoots, func(root string) bool { return target.Get() == root || strings.HasPrefix(target.Get(), root+"/") }) {
-						ui.TextInput(output).Label(tr("upload.fileNameOnDisk")).Placeholder(tr("upload.keepOriginal") + hint).Style(full)
+						textField(output).Label(tr("upload.fileNameOnDisk")).Placeholder(tr("upload.keepOriginal") + hint).Style(full)
 					}
 				} else {
 					note(tr("upload.importFilesUnderTheirOriginalNames"))
@@ -246,20 +246,20 @@ func (x *screen) upload() {
 						return
 					}
 					if len(files) == 1 || comic.Get() {
-						ui.TextInput(title).Label(tr("upload.title")).Placeholder(tr("upload.title")).Style(full)
+						textField(title).Label(tr("upload.title")).Placeholder(tr("upload.title")).Style(full)
 					}
 					x.uploadCollections(selectedShelves)
-					ui.TextInput(folders).Label(tr("nav.collections")).Placeholder(tr("upload.collectionsSeparatedByCommas")).Style(full)
+					textField(folders).Label(tr("nav.collections")).Placeholder(tr("upload.collectionsSeparatedByCommas")).Style(full)
 					line(func() {
-						ui.TextInput(author).Label(tr("metadata.author")).Placeholder(tr("metadata.author")).Style(s.Grow(1))
-						ui.TextInput(year).Label(tr("editor.year")).Placeholder(tr("editor.year")).Style(s.Width(112))
+						textField(author).Label(tr("metadata.author")).Placeholder(tr("metadata.author")).Style(s.Grow(1))
+						textField(year).Label(tr("editor.year")).Placeholder(tr("editor.year")).Style(s.Width(112))
 					})
-					ui.TextInput(alias).Label(tr("metadata.alias")).Placeholder(tr("metadata.alias")).Style(full)
-					ui.TextInput(tags).Label(tr("metadata.tags")).Placeholder(tr("metadata.tags")).Style(full)
-					ui.TextArea(summary).Label(tr("metadata.summary")).Placeholder(tr("metadata.summary")).Style(full, s.Height(66))
+					textField(alias).Label(tr("metadata.alias")).Placeholder(tr("metadata.alias")).Style(full)
+					textField(tags).Label(tr("metadata.tags")).Placeholder(tr("metadata.tags")).Style(full)
+					textArea(summary).Label(tr("metadata.summary")).Placeholder(tr("metadata.summary")).Style(full, s.Height(66))
 				})
 				line(func() {
-					primary(tr("upload.uploadAndImport"), submit)
+					uploadAction(tr("upload.uploadAndImport"), submit)
 					note(tr("upload.existingFilesAreKeptCollectionsAre"))
 				})
 			})

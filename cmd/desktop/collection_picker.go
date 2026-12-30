@@ -56,7 +56,7 @@ func (x *screen) collectionPicker(item, label, saveLabel string, save func(strin
 	}
 	line(func() {
 		if len(options) > 0 {
-			ui.SelectNamed(chosen, append(options, ""), func(value string) string {
+			selectField(chosen, append(options, ""), func(value string) string {
 				if value == "" {
 					return tr("collections.newCollection")
 				}
@@ -65,7 +65,7 @@ func (x *screen) collectionPicker(item, label, saveLabel string, save func(strin
 		}
 		ui.Dynamic(func() {
 			if chosen.Get() == "" {
-				ui.TextInput(name).OnSubmit(submit).Label(label).Placeholder(tr("collections.newCollectionName")).Style(s.MinWidth(150), s.Grow(1))
+				textField(name).OnSubmit(submit).Label(label).Placeholder(tr("collections.newCollectionName")).Style(s.MinWidth(150), s.Grow(1))
 			}
 		})
 		primary(saveLabel, submit)
@@ -86,7 +86,7 @@ func (x *screen) organizeMembership(edge wire.Membership, close func()) {
 			apply := func(action string) {
 				x.editCollection(wire.CollectionEdit{Action: action, Edge: edge.ID, Destination: target.Peek()})
 			}
-			ui.SelectNamed(target, options, x.shelfIndex().Label).Label(tr("collections.destinationCollection")).Style(s.MinWidth(150), s.Grow(1))
+			selectField(target, options, x.shelfIndex().Label).Label(tr("collections.destinationCollection")).Style(s.MinWidth(150), s.Grow(1))
 			button(tr("collections.alsoSaveTo"), func() { apply("linkItem") })
 			primary(tr("collections.moveTo"), func() { apply("moveItem") })
 		} else {
@@ -112,7 +112,7 @@ func (x *screen) uploadCollections(selected *ui.Signal[[]string]) {
 		line(func() {
 			if len(choices) > 0 {
 				target := ui.NewSignal(choices[0])
-				ui.SelectNamed(target, choices, g.Label).Label(tr("collections.existingCollections")).Style(s.Grow(1), s.MinWidth(145))
+				selectField(target, choices, g.Label).Label(tr("collections.existingCollections")).Style(s.Grow(1), s.MinWidth(145))
 				tool(tr("collections.addToCollection"), func() { selected.Set(append(slices.Clone(ids), target.Peek())) })
 			}
 			for i, id := range ids {
