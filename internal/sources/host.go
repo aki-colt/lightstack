@@ -1,4 +1,4 @@
-// Package sources hosts reviewed, embedded metadata adapters. Providers cannot
+// Package sources hosts bounded metadata adapters. Providers cannot
 // choose an endpoint, access the library, or issue follow-up requests.
 package sources
 
@@ -54,6 +54,9 @@ const (
 )
 
 type Host struct {
+	load      sync.Mutex
+	publish   sync.RWMutex
+	loaded    [32]byte
 	pool      *pool
 	client    *http.Client
 	providers map[string]*provider
@@ -61,11 +64,11 @@ type Host struct {
 }
 
 type provider struct {
-	program *lua.FunctionProto
-	mu      sync.Mutex
-	active  bool
-	next    time.Time
-	cache   map[cacheKey]entry
+	program, builtin *lua.FunctionProto
+	mu               sync.Mutex
+	active           bool
+	next             time.Time
+	cache            map[cacheKey]entry
 }
 type cacheKey struct {
 	query [32]byte
@@ -89,7 +92,7 @@ func embedded(code string) *provider {
 	if err != nil {
 		panic(err)
 	}
-	return &provider{program: program, cache: make(map[cacheKey]entry)}
+	return &provider{program: program, builtin: program, cache: make(map[cacheKey]entry)}
 }
 func newHost(pool *pool) *Host {
 	// A dedicated transport avoids the default proxy environment and reuse
@@ -130,7 +133,10 @@ func (h *Host) Search(ctx context.Context, user, id, query string, page int) wir
 		return out
 	}
 
-	if result, ok := p.begin(key, h.now()); !ok {
+	h.publish.RLock()
+	result, program := p.begin(key, h.now())
+	h.publish.RUnlock()
+	if program == nil {
 		if result.Status == "ok" {
 			return result
 		}
@@ -139,7 +145,7 @@ func (h *Host) Search(ctx context.Context, user, id, query string, page int) wir
 	}
 	data, retry, err := h.fetch(ctx, id, endpoint(id, query, page), "application/json")
 	if err == nil {
-		err = h.pool.run(ctx, p.program, data, &out)
+		err = h.pool.run(ctx, program, data, &out)
 	}
 	if ctx.Err() != nil {
 		err = timeout
@@ -154,36 +160,36 @@ func (h *Host) Search(ctx context.Context, user, id, query string, page int) wir
 			out.Status = string(code)
 		}
 	}
-	p.finish(key, out, h.now(), retry)
+	p.finish(key, out, h.now(), retry, program)
 	return out
 }
 
 // A cache hit never consumes the provider's request allowance. Callers own
 // their hit slices; only immutable copies are retained by the cache.
-func (p *provider) begin(key cacheKey, now time.Time) (wire.SourceResult, bool) {
+func (p *provider) begin(key cacheKey, now time.Time) (wire.SourceResult, *lua.FunctionProto) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if saved, ok := p.cache[key]; ok && now.Before(saved.expires) {
 		result := saved.result
 		result.Hits = slices.Clone(result.Hits)
-		return result, false
+		return result, nil
 	}
 	if p.active || now.Before(p.next) {
-		return wire.SourceResult{}, false
+		return wire.SourceResult{}, nil
 	}
 	p.active = true
 	p.next = now.Add(time.Second)
-	return wire.SourceResult{}, true
+	return wire.SourceResult{}, p.program
 }
 
-func (p *provider) finish(key cacheKey, out wire.SourceResult, now, retry time.Time) {
+func (p *provider) finish(key cacheKey, out wire.SourceResult, now, retry time.Time, program *lua.FunctionProto) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.active = false
 	if retry.After(p.next) {
 		p.next = retry
 	}
-	if out.Status != "ok" {
+	if out.Status != "ok" || p.program != program {
 		return
 	}
 	var victim cacheKey

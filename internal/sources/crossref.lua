@@ -31,6 +31,6 @@ for i = 1, limit do
     end
     local dates = get(get(work, "published"), "date-parts")
     emit(get(get(work, "title"), 1), author, get(work, "publisher"),
-         get(get(dates, 1), 1), get(work, "DOI"), nil, get(work, "subject"))
+         get(get(dates, 1), 1), get(work, "DOI"), nil, get(work, "subject"), nil, work)
 end
 return total > page * limit

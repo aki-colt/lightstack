@@ -1,0 +1,28 @@
+# Add-ons preview
+
+[中文](addons.zh-CN.md)
+
+## Device themes
+
+Configure the **server or standalone desktop** with `-addons https://example.org/catalog/index.json`. Use a trusted operator mirror. For local testing, HTTP is allowed on literal loopback only. No catalog is contacted on startup. A remote client uses its server. The URL must end in `/index.json` without credentials, redirects, query strings or fragments.
+
+In Settings → Themes, browse and inspect a screenshot. Choose Install or Install and enable. The header mark reopens the manager during playback. Restore shows the previous appearance, including an operator palette if selected. The last update across the five installed themes can be rolled back. Removing an active theme reverts the device without modifying media, progress or other accounts. Browser storage clearing also clears installed themes.
+
+A schema 1 index lists immutable metadata with SHA-256 digests. Serve files beside the index or use a commit-pinned raw GitHub URL. The preview accepts API `>=1.0.0 <2.0.0` and host `>=0.0.1 <1.0.0` as exact contract strings. The package is data-only JSON up to 192 KiB. Inline PNG icons are limited to 128×128 and 24 KiB each. The library header is a bounded JPEG. Checksums bind the selected version to bytes. They do not authenticate the publisher.
+
+## Source adapters
+
+Add `-source openlibrary -source-addons /private/adapters` to the launch command. Use a private local directory outside all media and scan roots. The account must still enable Open Library in Settings. Existing embedded adapters remain available without this option.
+
+- Server only: `-lua-vm-pool-size 2` sets the total across accounts and sources, range 1–16. VMs are lazy and expire after one idle minute. The 500 ms execution budget includes waiting. Go handles HTTP separately.
+- A standalone client with sources has one resident VM. A remote-only client has none. Each request owns its VM exclusively with a fresh environment. Failed states are discarded.
+- Place schema 1 `index.json`, `enabled.json` (initially `[]`) and reviewed package files in the directory. Use sibling filenames for the local mirror. Up to 16 source entries are supported. Each entry must declare both `source.search` and `source.metadata`, only `network.host-allowlist`, and the exact SHA-256 of its package. The package ID and version must match the entry.
+- Example package, up to 4 KiB
+
+```json
+{"ID":"org.example.books","Version":"1.0.0","Connector":"openlibrary","Lua":"return title, first(\"author_name\"), publisher, year"}
+```
+
+Set `enabled.json` to `["org.example.books"]` to project the first author. Only one adapter per granted connector (`openlibrary`, `crossref`, `artic`) may be active. A restricted Lua return statement supplies title, author, publisher and year using those variables, `nil`, `field("key")` or `first("key")`. The host preserves IDs, URLs, pagination and rights checks. No new endpoints or arbitrary programs are accepted.
+
+Use immutable filenames. Write each new file first and atomically replace the index last. Keep the reviewed prior files to roll back by restoring their index and selection. Disable by removing the ID from the selection, then remove its entry and file to uninstall. The host checks every two seconds, keeps the previous revision on validation errors and fails closed on invalid startup. In-flight searches finish against the old revision. Their results cannot repopulate the new cache. Installation is operator-managed, separate from the theme UI.

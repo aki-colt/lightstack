@@ -121,4 +121,4 @@ try {
 - 固定的 `-media` 根目录需重启以识别外部变化。需增量检查时使用受监控目录。
 - 音频支持导入可识别的 WAV、MP3、FLAC、M4A、AAC、OGG、OGA、Opus 文件。实际播放取决于设备解码能力。建议用 WAV 检查基本播放。
 - 发布前可用 `server -check-extensions <dir>` 离线校验插件目录。此命令不会启动服务、安装或执行插件。
-- [收藏夹插件](../../internal/extensions/README.md)演示宿主控件、受限逻辑、管理员热更新和回滚。当前包不支持从外部加载 Lua 文件、任意 UI 控件或插件市场。
+- [收藏夹插件](../../internal/extensions/README.md)演示宿主控件、受限逻辑、管理员热更新和回滚。[扩展配置](addons.zh-CN.md)介绍设备主题、受限来源包和 Lua 实例池。

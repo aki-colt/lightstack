@@ -28,7 +28,7 @@ func (h *Host) Artwork(ctx context.Context, user, query string, page, index int,
 	}
 	address := "https://www.artic.edu/iiif/2/" + hit.ImageID + "/full/843,/0/default.jpg"
 	data, retry, err := h.fetch(ctx, "artic", address, "image/jpeg")
-	defer p.finish(key, wire.SourceResult{}, h.now(), retry)
+	defer p.finish(key, wire.SourceResult{}, h.now(), retry, nil)
 	if err == nil && !picture.Matches(data, ".jpg") {
 		err = unavailable
 	}

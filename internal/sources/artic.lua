@@ -12,7 +12,7 @@ for i = 1, limit do
     if get(work, "is_public_domain") == true then
         emit(get(work, "title"), get(work, "artist_title"), "Art Institute of Chicago",
              get(work, "date_start"), get(work, "id"), get(work, "image_id"),
-             get(work, "classification_titles"), get(work, "subject_titles"))
+             get(work, "classification_titles"), get(work, "subject_titles"), work)
     end
 end
 return total > page * limit

@@ -63,14 +63,15 @@ func setup() *screen {
 	profile := flag.String("state", "", "local SQLite file outside media")
 	ext := flag.String("extensions", "", "local extension directory")
 	index := flag.String("addons", "", "trusted theme catalog index.json URL for a local library")
+	mirror := flag.String("source-addons", "", "local source package directory outside media")
 	flag.Parse()
 	if *remote != "" {
-		if len(trees) > 0 || len(providers) > 0 || len(targets) > 0 || *dir != "" || *profile != "" || *ext != "" || *index != "" {
+		if len(trees) > 0 || len(providers) > 0 || len(targets) > 0 || *dir != "" || *profile != "" || *ext != "" || *index != "" || *mirror != "" {
 			log.Fatal("choose local or remote mode")
 		}
 		return desktop(nil, *remote)
 	}
-	lib, err := openLocal(*dir, *profile, *ext, targets, trees, providers)
+	lib, err := openLocalWithMirror(*dir, *profile, *ext, targets, trees, providers, *mirror)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -85,6 +86,9 @@ func setup() *screen {
 	return desktop(lib, "")
 }
 func openLocal(dir, profile, ext string, targets, trees, providers []string) (*screen, error) {
+	return openLocalWithMirror(dir, profile, ext, targets, trees, providers, "")
+}
+func openLocalWithMirror(dir, profile, ext string, targets, trees, providers []string, mirror string) (*screen, error) {
 	if ext != "" {
 		if err := extensions.CheckDirectory(ext); err != nil {
 			return nil, err
@@ -106,6 +110,9 @@ func openLocal(dir, profile, ext string, targets, trees, providers []string) (*s
 		if os.MkdirAll(dir, 0700) != nil {
 			return nil, errors.New("cannot create media directory")
 		}
+	}
+	if sources.CheckMirror(dir, mirror, providers) != nil {
+		return nil, errors.New("source add-ons need an approved source and a private directory outside media")
 	}
 	a, e := app.OpenExclusive(context.Background(), dir, "sqlite", profile)
 	if errors.Is(e, paths.ErrPrivate) {
@@ -129,11 +136,8 @@ func openLocal(dir, profile, ext string, targets, trees, providers []string) (*s
 	if a.ConfigureImports(targets, []string{"本机"}) != nil {
 		return nil, errors.New("invalid -upload-to directory")
 	}
-	if err := a.ConfigureFolders(context.Background(), trees, []string{"本机"}, ext); err != nil {
+	if err := a.ConfigureFolders(context.Background(), trees, []string{"本机"}, ext, mirror); err != nil {
 		return nil, errors.New("check -scan-tree")
-	}
-	if len(providers) > 0 && a.ConfigureSources(providers, sources.New()) != nil {
-		return nil, errors.New("unknown or duplicate source")
 	}
 	watch, stop := context.WithCancel(context.Background())
 	defer func() {
@@ -141,6 +145,16 @@ func openLocal(dir, profile, ext string, targets, trees, providers []string) (*s
 			stop()
 		}
 	}()
+	if len(providers) > 0 {
+		host := sources.New()
+		if a.ConfigureSources(providers, host) != nil {
+			host.Close()
+			return nil, errors.New("unknown or duplicate source")
+		}
+		if mirror != "" && host.StartMirror(watch, mirror, providers, func(error) { log.Print("source package update rejected") }) != nil {
+			return nil, errors.New("invalid source package directory")
+		}
+	}
 	if ext != "" {
 		go a.Extensions.Watch(watch, ext, time.Second, func(error) { log.Print("extension update rejected") })
 	}

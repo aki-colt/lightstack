@@ -120,4 +120,4 @@ In a local desktop library with persistent state, choose **Upload**. To enable t
 
 - For the fixed `-media` root only, restart to pick up external changes. Use watched roots for incremental checks.
 - Audio import accepts recognized WAV, MP3, FLAC, M4A, AAC, OGG, OGA and Opus files. Playback depends on device decoders. Use a WAV file for the basic playback check.
-- The [collection extension](../../internal/extensions/README.md) demonstrates host controls, constrained logic, operator updates and rollback. External Lua packages, arbitrary UI plugins and a marketplace are outside this preview.
+- The [collection extension](../../internal/extensions/README.md) demonstrates host controls, constrained logic, operator updates and rollback. See [Add-ons](addons.md) for device themes, restricted source adapters and Lua pool configuration.

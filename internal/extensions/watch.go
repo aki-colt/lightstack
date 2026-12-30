@@ -16,7 +16,7 @@ func (h *Host) Watch(ctx context.Context, dir string, interval time.Duration, on
 	if interval <= 0 {
 		return errors.New("invalid extension watch interval")
 	}
-	root, err := openExtensionDirectory(dir)
+	root, err := OpenDirectory(dir)
 	if err != nil {
 		return err
 	}

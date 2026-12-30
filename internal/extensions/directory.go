@@ -10,14 +10,15 @@ import (
 // CheckDirectory verifies the operator path before other startup code uses it.
 // Opening a validator or watcher always repeats the check on its own handles.
 func CheckDirectory(dir string) error {
-	root, err := openExtensionDirectory(dir)
+	root, err := OpenDirectory(dir)
 	if err != nil {
 		return err
 	}
 	return root.Close()
 }
 
-func openExtensionDirectory(dir string) (*os.Root, error) {
+// OpenDirectory opens the approved directory without traversing links.
+func OpenDirectory(dir string) (*os.Root, error) {
 	if dir == "" {
 		return nil, errors.New("provide a local extension directory")
 	}

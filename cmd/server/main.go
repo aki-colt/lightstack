@@ -72,6 +72,7 @@ func main() {
 	path := flag.String("state", "lightstack.db", "SQLite file outside media")
 	ext := flag.String("extensions", "", "administrator-managed collection package")
 	index := flag.String("addons", "", "trusted theme catalog index.json URL (opt-in)")
+	mirror := flag.String("source-addons", "", "operator-managed local source package directory")
 	var check string
 	flag.Func("check-extensions", "validate an extension directory offline and exit", func(dir string) error {
 		if dir == "" || check != "" {
@@ -130,6 +131,9 @@ func main() {
 	if *dir == "" {
 		log.Fatal("set -media")
 	}
+	if sources.CheckMirror(*dir, *mirror, providers) != nil {
+		log.Fatal("source add-ons need an approved source and a private directory outside media")
+	}
 	dsn := *path
 	if *driver != "sqlite" {
 		dsn = os.Getenv("LIGHTSTACK_DSN")
@@ -179,13 +183,16 @@ func main() {
 	if a.ConfigureImports(targets, users) != nil {
 		log.Fatal("check -uploader and -upload-to")
 	}
-	if err := a.ConfigureManaged(ctx, app.FolderGrants{ScanLogger: slog.New(slog.NewJSONHandler(os.Stderr, nil)), Trees: trees, Managers: managers, Excluded: []string{*ext}, ReadOnly: watched, WatchStorage: watchStorage, Initial: initial, WatchPrefix: "nas-", ScanInterval: *scanInterval}); err != nil {
+	if err := a.ConfigureManaged(ctx, app.FolderGrants{ScanLogger: slog.New(slog.NewJSONHandler(os.Stderr, nil)), Trees: trees, Managers: managers, Excluded: []string{*ext, *mirror}, ReadOnly: watched, WatchStorage: watchStorage, Initial: initial, WatchPrefix: "nas-", ScanInterval: *scanInterval}); err != nil {
 		log.Fatal("check folder grants and -folder-manager")
 	}
 	if len(providers) > 0 {
 		host, err := sources.NewServer(*luaPoolSize)
 		if err != nil || a.ConfigureSources(providers, host) != nil {
 			log.Fatal("unknown or duplicate source")
+		}
+		if *mirror != "" && host.StartMirror(ctx, *mirror, providers, func(error) { log.Print("source package update rejected") }) != nil {
+			log.Fatal("invalid source package directory")
 		}
 	}
 	if *ext != "" {

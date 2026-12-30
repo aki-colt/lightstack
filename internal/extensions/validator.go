@@ -16,7 +16,7 @@ import (
 // ValidateDirectory checks a static snapshot against the embedded releases.
 // It never activates a contribution, starts a worker or calls guest code.
 func ValidateDirectory(dir string) (string, error) {
-	root, err := openExtensionDirectory(dir)
+	root, err := OpenDirectory(dir)
 	if err != nil {
 		return "", err
 	}
