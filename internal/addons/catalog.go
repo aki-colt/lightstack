@@ -55,7 +55,14 @@ func (e Entry) Compatible() bool {
 	if e.Type != "theme" || e.API != API || e.LightStack != Host || e.Permissions == nil || len(e.Permissions) != 0 {
 		return false
 	}
-	return slices.Contains(e.Capabilities, "theme.palette") && (len(e.Capabilities) == 1 || len(e.Capabilities) == 2 && slices.Contains(e.Capabilities, "theme.header"))
+	seen := map[string]bool{}
+	for _, name := range e.Capabilities {
+		if seen[name] || !slices.Contains([]string{"theme.palette", "theme.header", "theme.icons", "theme.layout"}, name) {
+			return false
+		}
+		seen[name] = true
+	}
+	return seen["theme.palette"]
 }
 func (e Entry) valid() bool {
 	return len(e.ID) <= 96 && idPattern.MatchString(e.ID) && versionPattern.MatchString(e.Version) && label(e.Name, 100) && label(e.Description, 600) && label(e.Changes, 600) && label(e.Author, 80) && label(e.Type, 32) && label(e.Repository, 300) && strings.HasPrefix(e.Repository, "https://") && e.Icon.valid() && e.Preview.valid() && e.Package.valid()

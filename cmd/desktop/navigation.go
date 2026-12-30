@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/aki-colt/lightstack/internal/addons"
 	"github.com/aki-colt/lightstack/internal/wire"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -17,64 +18,71 @@ func rule() {
 }
 
 func (x *screen) navigation(tab *ui.Signal[string], choose func(string)) {
-	ui.Row().Style(full, s.Align(s.Center), s.Wrap(true), s.Gap(10)).Children(func() {
-		link := func(label, key string) {
-			active := func() bool { return tab.Get() == key || (tab.Get() == "" && key == "nav.library") }
-			ui.Column().Style(s.Gap(4)).Children(func() {
-				tool(label, func() { choose(key) }).Style(s.FontSize(16), s.TextColor(func() s.Color {
-					if active() {
+	ui.Dynamic(func() {
+		x.themes.Get()
+		layout := x.skin.Layout
+		ui.Row().Style(full, s.Align(s.Center), s.Wrap(true), s.Gap(float32(layout.Gap))).Children(func() {
+			link := func(label, key string) {
+				active := func() bool { return tab.Get() == key || (tab.Get() == "" && key == "nav.library") }
+				ui.Column().Style(s.Gap(4)).Children(func() {
+					click := func() { choose(key) }
+					x.skin.Tab(addons.Slot(key), label, click, func() {
+						tool(label, click).Style(s.Radius(float32(layout.Radius)), s.FontSize(float32(layout.FontSize)), s.TextColor(func() s.Color {
+							if active() {
+								return accent
+							}
+							return quiet
+						}))
+					})
+					ui.Box().Style(full, s.Height(float32(layout.Indicator)), s.Background(func() s.Color {
+						if active() {
+							return accent
+						}
+						return s.Transparent
+					}))
+				})
+			}
+			for _, t := range []string{"nav.folders", "nav.library", "nav.collections"} {
+				link(tr(t), t)
+			}
+			if hasDiscovery(x.data) {
+				link(discoveryLabel(x.data.DiscoveryTitle), discoveryTab)
+			}
+			ui.Box().Style(s.Grow(1))
+			ui.Row().Style(s.Align(s.Center), s.Gap(4)).Children(func() {
+				if x.data.DownloadsEnabled {
+					tool(tr("nav.downloads"), func() {
+						if !x.busy {
+							x.notice.Set("")
+							x.page.Set("downloads")
+						}
+					})
+				}
+				tool(tr("nav.refresh"), func() {
+					if !x.busy {
+						x.covers.reset()
+						x.refresh()
+					}
+				})
+				tool(tr("nav.settings"), func() { choose("nav.settings") }).Style(s.TextColor(func() s.Color {
+					if tab.Get() == "nav.settings" {
 						return accent
 					}
 					return quiet
 				}))
-				ui.Box().Style(full, s.Height(3), s.Background(func() s.Color {
-					if active() {
-						return accent
-					}
-					return s.Transparent
-				}))
-			})
-		}
-		for _, t := range []string{"nav.folders", "nav.library", "nav.collections"} {
-			link(tr(t), t)
-		}
-		if hasDiscovery(x.data) {
-			link(discoveryLabel(x.data.DiscoveryTitle), discoveryTab)
-		}
-		ui.Box().Style(s.Grow(1))
-		ui.Row().Style(s.Align(s.Center), s.Gap(4)).Children(func() {
-			if x.data.DownloadsEnabled {
-				tool(tr("nav.downloads"), func() {
-					if !x.busy {
-						x.notice.Set("")
-						x.page.Set("downloads")
-					}
-				})
-			}
-			tool(tr("nav.refresh"), func() {
-				if !x.busy {
-					x.covers.reset()
-					x.refresh()
-				}
-			})
-			tool(tr("nav.settings"), func() { choose("nav.settings") }).Style(s.TextColor(func() s.Color {
-				if tab.Get() == "nav.settings" {
-					return accent
-				}
-				return quiet
-			}))
-			if len(x.data.Destinations) > 0 {
-				primary(tr("nav.upload"), func() {
-					if !x.busy {
-						x.notice.Set("")
-						if x.data.Shelf != "" {
-							x.send(wire.Command{Op: "library"}, func(r wire.Reply) { x.syncLibrary(r); x.page.Set("upload") })
-							return
+				if len(x.data.Destinations) > 0 {
+					primary(tr("nav.upload"), func() {
+						if !x.busy {
+							x.notice.Set("")
+							if x.data.Shelf != "" {
+								x.send(wire.Command{Op: "library"}, func(r wire.Reply) { x.syncLibrary(r); x.page.Set("upload") })
+								return
+							}
+							x.page.Set("upload")
 						}
-						x.page.Set("upload")
-					}
-				})
-			}
+					})
+				}
+			})
 		})
 	})
 }

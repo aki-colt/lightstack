@@ -47,6 +47,7 @@ func (x *screen) signedOut() {
 	x.generation++
 	x.busy = false
 	x.data = wire.Reply{}
+	x.resetThemes()
 	x.applyTheme("system")
 	x.entry = wire.Reply{}
 	x.current = wire.Item{}

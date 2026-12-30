@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aki-colt/lightstack/cmd/desktop/internal/skin"
+	"github.com/aki-colt/lightstack/internal/addons"
 	"github.com/aki-colt/lightstack/internal/client"
 	"github.com/aki-colt/lightstack/internal/extensions/settings"
 	"github.com/aki-colt/lightstack/internal/wire"
@@ -23,6 +25,10 @@ type backend interface {
 	Run(context.Context, wire.Command) (wire.Reply, error)
 }
 type screen struct {
+	skin            skin.Resolver
+	themes          *ui.Signal[*addons.State]
+	manager         *ui.Signal[bool]
+	themeScope      settings.Device
 	language        *ui.Signal[string]
 	covers          coverCache
 	cinema          *ui.Signal[bool]
@@ -80,6 +86,9 @@ func line(body func()) {
 var brandMark = ui.MustParseSVG([]byte(web.Logo))
 
 func (x *screen) view() {
+	x.themes = ui.NewSignal(&addons.State{})
+	x.skin = skin.Resolve(nil)
+	x.manager = ui.NewSignal(false)
 	x.language = ui.NewSignal("")
 	x.cinema = ui.NewSignal(false)
 	x.context = ui.Current()
@@ -96,8 +105,7 @@ func (x *screen) view() {
 				return
 			}
 			ui.Row().Style(full, s.Background(surface), s.Padding(18), s.Align(s.Center), s.Gap(12)).Children(func() {
-				ui.Image(brandMark).Style(s.Width(34), s.Height(34)).Label("LightStack").Tooltip("LightStack")
-				ui.Box().Style(s.Grow(1))
+				x.themeHeader()
 				ui.Dynamic(func() {
 					p := x.page.Get()
 					if p != "login" && p != "loading" {
@@ -164,6 +172,7 @@ func (x *screen) view() {
 			})
 		})
 	})
+	x.themeDialog()
 	x.context.After(time.Millisecond, x.initialConnection)
 }
 
@@ -224,6 +233,7 @@ func (x *screen) syncLibrary(r wire.Reply) {
 	r.Memberships = append(r.Memberships, r.InactiveMemberships...)
 	x.data = r
 	device := settings.NewDevice(x.instance, r.Account)
+	x.loadThemes(device)
 	x.density = device.Load()
 	x.applyTheme(device.Appearance())
 }
@@ -505,7 +515,14 @@ func (x *screen) preferences() {
 			}
 		})
 	}
-	heading(tr("settings.displayAndCollections"))
+	line(func() {
+		heading(tr("settings.displayAndCollections"))
+		ui.Dynamic(func() {
+			if x.data.HasAddons || len(x.themes.Get().Themes) > 0 {
+				button(tr("addons.themes"), func() { x.manager.Set(true) })
+			}
+		})
+	})
 	x.themeSelector()
 	line(func() {
 		note(tr("settings.listDensityOnThisDevice"))

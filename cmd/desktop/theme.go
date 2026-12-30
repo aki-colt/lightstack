@@ -26,7 +26,16 @@ func (x *screen) applyTheme(mode string) {
 	dark.AccentHover = s.RGB(148, 221, 214)
 	dark.AccentPressed = s.RGB(91, 188, 179)
 	dark.AccentText = s.RGB(9, 36, 36)
-	if p := x.data.Palette; p.Valid() && settings.NewDevice(x.instance, x.data.Account).UsePalette() {
+	p := x.data.Palette
+	if !settings.NewDevice(x.instance, x.data.Account).UsePalette() {
+		p = nil
+	}
+	if x.themes != nil {
+		if selected := x.themes.Peek().Current(); selected != nil {
+			p = &selected.Palette
+		}
+	}
+	if p.Valid() {
 		for target, tokens := range map[*ui.Theme]settings.Colors{light: p.Light, dark: p.Dark} {
 			target.Background = s.Hex(tokens.Background)
 			target.Surface = s.Hex(tokens.Surface)
@@ -51,6 +60,9 @@ func (x *screen) themeSelector() {
 	if p := x.data.Palette; p.Valid() {
 		enabled := ui.NewSignal(d.UsePalette())
 		ui.Dynamic(func() {
+			if x.themes.Get().Current() != nil {
+				return
+			}
 			use := enabled.Get()
 			label := tr("theme.useLibraryColors")
 			if use {

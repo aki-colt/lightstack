@@ -11,9 +11,10 @@ import (
 
 // A package carries no code, URLs, archive entries or destination paths.
 type Package struct {
-	ID, Name, Version string
-	Palette           settings.Palette
-	Banner            []byte
+	ID, Name, Version  string
+	Palette            settings.Palette
+	Backgrounds, Icons map[Slot][]byte
+	Layout             Layout
 }
 type State struct {
 	Themes   []Package
@@ -23,15 +24,17 @@ type State struct {
 
 func (p Package) valid() bool {
 	return len(p.ID) <= 96 && idPattern.MatchString(p.ID) && label(p.Name, 100) && p.Version == p.Palette.Version && p.Palette.Valid() &&
-		(len(p.Banner) == 0 || validPicture(p.Banner, 128<<10))
+		p.validSkin()
 }
 func (e Entry) decode(data []byte) (Package, error) {
 	var p Package
 	if !e.Compatible() || !e.valid() || len(data) > packageLimit || digest(data) != e.Package.SHA256 || json.Unmarshal(data, &p, json.RejectUnknownMembers(true)) != nil || p.ID != e.ID || p.Name != e.Name || p.Version != e.Version || !p.valid() {
 		return Package{}, ErrInvalid
 	}
-	if len(p.Banner) > 0 && !slices.Contains(e.Capabilities, "theme.header") {
-		return Package{}, ErrInvalid
+	for name, used := range map[string]bool{"theme.header": len(p.Backgrounds) > 0, "theme.icons": len(p.Icons) > 0, "theme.layout": p.Layout != (Layout{})} {
+		if used && !slices.Contains(e.Capabilities, name) {
+			return Package{}, ErrInvalid
+		}
 	}
 	return p, nil
 }

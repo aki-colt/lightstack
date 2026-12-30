@@ -77,6 +77,7 @@ func (x *screen) selectLibrary(api backend, r *client.Remote, identity string) {
 	x.covers.reset()
 	x.collectionTrail = nil
 	x.api, x.remote, x.instance = api, r, identity
+	x.resetThemes()
 	x.current, x.entry, x.data = wire.Item{}, wire.Reply{}, wire.Reply{}
 	x.tab, x.density = "", ""
 	x.applyTheme("system")

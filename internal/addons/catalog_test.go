@@ -19,7 +19,7 @@ func sample(t *testing.T, version string) (Entry, []byte, []byte) {
 	if err := jpeg.Encode(&art, image.NewGray(image.Rect(0, 0, 180, 60)), nil); err != nil {
 		t.Fatal(err)
 	}
-	p := Package{ID: "org.demo.spring", Version: version, Name: "Spring", Banner: art.Bytes(), Palette: settings.Palette{Version: version, Light: settings.Colors{Background: "#F7EAF1", Surface: "#FFFCFD", Accent: "#32645C"}, Dark: settings.Colors{Background: "#19192D", Surface: "#292A45", Accent: "#FFB6CE"}}}
+	p := Package{ID: "org.demo.spring", Version: version, Name: "Spring", Backgrounds: map[Slot][]byte{LibraryHeader: art.Bytes()}, Palette: settings.Palette{Version: version, Light: settings.Colors{Background: "#F7EAF1", Surface: "#FFFCFD", Accent: "#32645C"}, Dark: settings.Colors{Background: "#19192D", Surface: "#292A45", Accent: "#FFB6CE"}}}
 	body, err := json.Marshal(p)
 	if err != nil {
 		t.Fatal(err)

@@ -1,9 +1,28 @@
 ## Decisions
 
-Use a catalog separate from the theme repository, with stable IDs, release metadata, preview and package hashes. Resolve only bounded relative filenames in an approved static directory. The host can mirror independent package files beside the index without putting them in its source repository. Disable redirects and never send account data. Treat previews and JSON packages as untrusted data.
+Use a catalog separate from the theme repository, with stable IDs, release metadata, preview and package hashes. Resolve bounded sibling filenames or immutable files at pinned GitHub commits. The host can mirror independent package files beside the index without putting them in its source repository. Disable redirects and never send account data. Treat previews and JSON packages as untrusted data.
 
 The client verifies identity and bytes against the displayed revision, persists an atomic device-scoped snapshot, and keeps one previous version for explicit rollback. Limit JPEG size and dimensions. Never unpack archives, execute code, or overlay the reader or video. Each installed theme can be removed offline. Restoring defaults keeps the selection of light or dark mode.
 
 ## Constraints
 
 This preview trusts the configured publisher and its connection. Checksums do not authenticate a malicious index. Public distribution requires ownership review and signed metadata. Source plugins stay outside the installer.
+
+## Extension surface
+
+The [Playnite theme guide](https://api.playnite.link/docs/tutorials/themes/introduction.html), [reference theme](https://github.com/aki-colt/playnite-gensokyo-sunflower-field) and [addon database](https://github.com/JosefNemec/PlayniteAddonDatabase) inform the boundaries below. The reference separates resources, overrides for top and side panels, and installer metadata. MyGo beta.15 supports theme palettes, bitmap and SVG image elements, style functions and reactive layout. Both builds use the same Go presentation code.
+
+| Playnite concept | Shared MyGo implementation | Remaining work |
+|---|---|---|
+| Constants, brushes | Validated light/dark background, surface and accent plus host contrast checks | Extend to paired primary/muted text, border, focus and control states with contrast checks |
+| Media and icons | Inline bounded PNG for brand, folders, library and collections. JPEG library.header with alpha edges | More command slots and optional sanitized vector subset. Only trusted built-in SVG today |
+| Control styles | Typed navigation font size, radius, gap, underline, icon size and header height | Shared card, menu and dialog tokens, reviewed font families |
+| Views and templates | Host-owned inline and stacked tab templates, retained labels, actions and keyboard access | More named layouts per component. No general XAML, scripts or arbitrary binding |
+| Desktop / fullscreen | Shared native and WASM resolver. Cinema removes header and artwork | Optional compact presets |
+| Installer metadata | Opt-in catalog, stable ID, device-local snapshot, one latest rollback | Signed public feed, publisher trust and broader version negotiation |
+
+Only the desktop skin package knows about MyGo images. Portable validation runs before persistence. A signal updates the header and navigation independently of page and playback state. Unknown keys fail validation. Omitted icons keep the built-in logo or text-only tab. Restoring defaults reveals the previous operator palette if the user had enabled it.
+
+## Exercise
+
+Serve a test catalog on loopback. Pass `-addons http://127.0.0.1:8765/index.json` on the standalone desktop or server. Open Settings → Themes, inspect the preview and install. Reopen through the mark during paused playback. Test a malformed update, a valid update, rollback, restore and removal. Verify that media, seek position and appearance mode persist. Check narrow widths and tab navigation.

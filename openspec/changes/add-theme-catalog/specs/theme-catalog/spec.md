@@ -21,3 +21,14 @@ A client SHALL support explicit install, activation, default colors, upgrades, r
 #### Scenario: Uninstall offline
 - **WHEN** the user uninstalls an active theme without an index connection
 - **THEN** the device drops its package, keeps its appearance and stops displaying the illustration
+
+### Requirement: Semantic theme slots
+The host SHALL resolve only declared, bounded bitmap slots and presentation tokens. Themes cannot replace commands or execute code.
+
+#### Scenario: Partial skin
+- **WHEN** a package contributes a library header and one icon
+- **THEN** other navigation actions retain their labels and built-in presentation
+
+#### Scenario: Invalid skin
+- **WHEN** a package uses unknown slots, oversized images, arbitrary markup or out-of-range dimensions
+- **THEN** installation fails before device storage changes
