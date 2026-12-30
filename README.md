@@ -1,72 +1,48 @@
-<img src="web/lightstack.svg" width="68" height="68" alt="">
+<p align="center">
+  <img src="./web/lightstack.svg" width="88" height="88" alt="LightStack" />
+</p>
 
-# LightStack
+<h1 align="center">LightStack</h1>
 
-[简体中文](README.zh-CN.md) · Developer preview
+<p align="center">
+  <strong>A personal media library for your computer or home server</strong><br />
+  English · <a href="./README.zh-CN.md">简体中文</a>
+</p>
 
-Keep a personal media library offline or host it at home. Resume a film or a book from a browser or a native client. Both use the same MyGo interface in English and Simplified Chinese.
+<p align="center">
+  <strong><a href="https://github.com/aki-colt/lightstack/releases/latest">Download LightStack</a></strong> ·
+  <a href="./docs/operations/install.md">Installation</a> ·
+  <a href="./docs/user/guide.md">User guide</a>
+</p>
 
-- Organize files on disk and find works by title, creator or tag. Save one work in multiple collections without copying it.
-- Play music and videos, browse images and read TXT, text EPUB and CBZ. Progress stays with each account.
-- Family members can organize each other’s collections and view bookmarks. Only authors can edit their bookmarks.
+LightStack brings your videos, music, photos, comics, and books into one library. Keep your folders the way you like them. A film can belong to both **Weekend picks** and **Documentaries** with just one copy on disk.
 
-**Choose a package**　Client includes desktop and CLI for offline or connected use. Server includes the headless host and browser UI. Choose Both for all three programs. Installation starts no services.
+## On your computer
 
-[Installation and PATH](docs/operations/install.md) · [CLI reference and coverage](docs/user/cli.md)
+**Client** includes a native desktop app for Windows, macOS, and Linux. [Open a local folder](docs/operations/server.md#run-locally) and use it offline without an account or a running server.
 
-Select adjacent ASS or WebVTT tracks from video details or the player. [Subtitle support and limits](docs/user/guide.md).
+- Browse by cover, search by title or creator, and combine tags to find works across folders.
+- Watch a film with ASS or WebVTT subtitles, play music, or read a CBZ comic, TXT file, or text-based EPUB.
+- Save a named bookmark for a scene or page you want to revisit. Your place is saved separately as you go.
 
-## Build from source
+## At home
 
-Use Go 1.27.5 at the repository root. Each build needs a fresh output directory.
+Run **Server** on a NAS or home computer. It watches the folders you choose and adds new media as it arrives. Connect from the desktop app or open the library in a browser.
+
+Start a film on your laptop and pick it up in a browser with the same account. Invite family members to organize collections together and see each other’s bookmarks. Everyone keeps their own playback and reading progress.
+
+[Set up the server and connect your devices](docs/operations/server.md)
+
+## Scripts and AI agents
+
+The `lightstack` CLI ships with **Client**. It provides JSON output and stable exit codes so scripts and AI agents can search a local or hosted library, edit metadata, and organize collections.
+
+To search for “Ocean”, close the desktop app and run this from the unpacked Client directory. Use the same media folder and database as your local library.
 
 ```sh
-go run ./cmd/bundle -component both
+./lightstack --json --media ./Media --state ./local.db library search Ocean
 ```
 
-Open `out/lightstack-<os>-<arch>` and keep `web/` beside `server`. Build targets are macOS, Linux and Windows on amd64 and arm64. Playback depends on device and browser codecs. Canvas screen reader support is partial.
+[CLI commands and authentication](docs/user/cli.md) · [Development and contributions](docs/development/README.md) · [Architecture](docs/architecture/README.md)
 
-## Local desktop
-
-Run in Bash from the package directory. Start with a fresh folder and add a UTF-8 text book to try the reader.
-
-```bash
-mkdir -p Media
-./desktop -media ./Media -state ./local.db
-```
-
-In Windows PowerShell use `mkdir Media` and `.\desktop.exe -media .\Media -state .\local.db`.
-
-Close the desktop before using the same profile from the terminal. PATH registration is optional. Windows Setup selects it initially and updates user PATH without a PowerShell script. Portable and macOS clients include a registration script. Open a fresh terminal to check `lightstack --help`.
-
-```sh
-./lightstack --version
-./lightstack --json --media ./Media --state ./local.db library list
-```
-
-## Headless server and browser
-
-For the first run, create an account in Bash from the package directory. Keep private files and state outside the repository and media folder.
-
-```bash
-state="$HOME/.lightstack-preview"
-mkdir -p Media
-if mkdir -m 700 "$state"; then
-  (
-    read -rs -p 'Password: ' password || exit 1
-    printf '\n'
-    printf '%s' "$password" | ./server create-account viewer "$state/viewer.json"
-  )
-fi
-LIGHTSTACK_ACCOUNTS="$(cat "$state/viewer.json")" ./server -media ./Media -state "$state/server.db"
-```
-
-Open the [Web client](http://127.0.0.1:8174/) and sign in as `viewer` with that password, or connect via `./desktop -server http://127.0.0.1:8174`. Reuse the account file on restart. The server binds to loopback with uploads and external catalogs off by default. All accounts can read indexed media. Keep this preview off the public internet.
-
-## Documentation and contributions
-
-[User guide](docs/user/guide.md) · [Windows, storage, scans and upgrades](docs/operations/server.md) · [Development and tests](docs/development/README.md) · [Architecture](docs/architecture/README.md)
-
-Start contributions with an acceptance case, then run `go test ./...` and `go vet ./...`. Use shareable test fixtures only.
-
-[MIT](LICENSE) · [NOTICE](NOTICE.md) · [Third-party licenses](third_party/notices/THIRD-PARTY.txt)
+[MIT license](LICENSE) · [Notices](NOTICE.md) · [Third-party licenses](third_party/notices/THIRD-PARTY.txt)
