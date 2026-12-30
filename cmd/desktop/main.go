@@ -134,6 +134,7 @@ func (x *screen) view() {
 			})
 		})
 		ui.ScrollView().Style(full, s.Grow(1)).Children(func() {
+			size := x.context.Size()
 			ui.Column().Style(full, s.MaxWidth(func() float32 {
 				if x.cinema.Get() {
 					return 10000
@@ -142,6 +143,9 @@ func (x *screen) view() {
 			}), s.AlignSelf(s.Center), s.Padding(func() float32 {
 				if x.cinema.Get() {
 					return 0
+				}
+				if size.Get().Width < 390 {
+					return 12
 				}
 				return 22
 			}), s.Gap(func() float32 {
@@ -515,66 +519,4 @@ func (x *screen) workRow(it wire.Item, edge *wire.Membership, selected *ui.Signa
 			}
 		})
 	})
-}
-func (x *screen) preferences() {
-	x.languages()
-	x.familySettings()
-	x.connectionButton()
-	if x.data.CanManageFolders {
-		button(tr("scan.scanAndStorage"), func() {
-			if !x.busy {
-				x.notice.Set("")
-				x.page.Set("folders")
-			}
-		})
-	}
-	line(func() {
-		x.heading(tr("settings.displayAndCollections"))
-		button(tr("addons.themes"), func() { x.manager.Set(true) })
-	})
-	x.themeSelector()
-	line(func() {
-		note(tr("settings.listDensityOnThisDevice"))
-		for _, p := range []struct{ id, title string }{{"compact", tr("settings.compact")}, {"comfortable", tr("settings.spacious")}} {
-			label := p.title
-			if x.density == p.id {
-				label = "✓ " + label
-			}
-			button(label, func() {
-				if settings.NewDevice(x.instance, x.data.Account).Save(p.id) != nil {
-					x.notice.Set(tr("settings.couldNotSaveDeviceSettings"))
-					return
-				}
-				x.refresh()
-			})
-		}
-	})
-	line(func() {
-		note(tr("settings.collectionOrder"))
-		for _, v := range []string{"recent", "title"} {
-			label := map[string]string{"recent": tr("settings.recentlyAdded"), "title": tr("settings.title")}[v]
-			if x.data.Sort == v {
-				label = "✓ " + label
-			}
-			button(label, func() { x.update(wire.Command{Op: "preferences", Enabled: x.data.Enabled, Sort: v}) })
-		}
-	})
-	line(func() {
-		label := tr("settings.enableCollectionTools")
-		if x.data.Enabled {
-			label = tr("settings.disableCollectionTools")
-		}
-		button(label, func() { x.update(wire.Command{Op: "preferences", Enabled: !x.data.Enabled, Sort: x.data.Sort}) })
-		note(x.data.Extension.Version)
-	})
-	if x.remote != nil {
-		button(tr("settings.manageDevices"), func() {
-			if !x.busy {
-				x.page.Set("devices")
-			}
-		})
-	}
-	if len(x.data.Providers) > 0 {
-		x.sourcePreferences()
-	}
 }

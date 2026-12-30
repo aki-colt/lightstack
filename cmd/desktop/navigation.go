@@ -49,7 +49,7 @@ func (x *screen) navigation(tab *ui.Signal[string], choose func(string)) {
 				link(discoveryLabel(x.data.DiscoveryTitle), discoveryTab)
 			}
 			ui.Box().Style(s.Grow(1))
-			styled(ui.Row().Style(s.Align(s.Center), s.Gap(4)), "toolbar", "").Children(func() {
+			styled(ui.Row().Style(s.MaxWidth(s.Percent(100)), s.Wrap(true), s.Align(s.Center), s.Gap(4)), "toolbar", "").Children(func() {
 				if x.data.DownloadsEnabled {
 					navCommand("nav.downloads", func() {
 						if !x.busy {

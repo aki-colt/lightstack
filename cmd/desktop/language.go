@@ -8,28 +8,16 @@ import (
 func tr(key string) string { return locale.Text(key) }
 
 func (x *screen) languages() {
-	line(func() {
-		note(tr("language.label"))
-		for _, tag := range locale.Languages() {
-			label := locale.Name(tag)
-			if tag == locale.Current() {
-				note("✓ " + label)
-				continue
-			}
-			tool(label, func() {
-				if x.busy {
-					return
-				}
-				if err := settings.SaveLanguage(tag); err != nil {
-					x.notice.Set(tr("language.error"))
-					return
-				}
-				locale.Select(tag)
-				syncDocumentLanguage(tag)
-				x.notice.Set("")
-				x.language.Set(tag)
-			})
+	x.preferenceChoice(tr("language.label"), locale.Current(), locale.Languages(), locale.Name, func(tag string, restore func()) {
+		if err := settings.SaveLanguage(tag); err != nil {
+			restore()
+			x.notice.Set(tr("language.error"))
+			return
 		}
+		locale.Select(tag)
+		syncDocumentLanguage(tag)
+		x.notice.Set("")
+		x.language.Set(tag)
 	})
 }
 

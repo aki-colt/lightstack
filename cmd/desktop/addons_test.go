@@ -21,5 +21,6 @@ func TestThemeManagerEntry(t *testing.T) {
 	wait("Browse themes")
 	wait("Install from ZIP")
 	click("Close")
-	wait("Display and collections")
+	wait("Interface")
+	wait("Collection settings")
 }

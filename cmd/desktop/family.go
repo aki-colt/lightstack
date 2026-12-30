@@ -13,9 +13,6 @@ func (x *screen) familySettings() {
 	if f == nil || x.remote == nil {
 		return
 	}
-	rule()
-	x.heading(tr("family.title"))
-	note(tr("family.info"))
 	pending := ui.NewSignal[*wire.Command](nil)
 	send := func(c wire.Command) {
 		if !x.busy {
@@ -23,6 +20,10 @@ func (x *screen) familySettings() {
 		}
 	}
 	if f.Owner == "" {
+		line(func() {
+			ui.Text(tr("family.info")).Style(s.FontSize(14), s.TextColor(quiet), s.MinWidth(210), s.Grow(1), s.Width(0))
+			primary(tr("family.create"), func() { send(wire.Command{Op: "family.create"}) })
+		})
 		for _, inv := range f.Incoming {
 			line(func() {
 				note(tr("family.inviter") + inv.From + tr("family.inviteSuffix"))
@@ -30,13 +31,14 @@ func (x *screen) familySettings() {
 				tool(tr("family.decline"), func() { send(wire.Command{Op: "family.decline", Invitation: inv.ID}) })
 			})
 		}
-		button(tr("family.create"), func() { send(wire.Command{Op: "family.create"}) })
+
 		return
 	}
+	note(tr("family.info"))
 	owner := f.Owner == x.data.Account
 	for _, member := range f.Members {
 		line(func() {
-			ui.Text(member).Style(s.TextColor(ink), s.MaxLines(1)).TooltipTruncated()
+			ui.Text(member).Style(s.TextColor(ink), s.MaxWidth(s.Percent(80)), s.MaxLines(1)).TooltipTruncated()
 			if member == f.Owner {
 				note(tr("family.owner"))
 			} else if owner {
@@ -61,7 +63,7 @@ func (x *screen) familySettings() {
 			send(wire.Command{Op: "family.invite", Target: name})
 		}
 		line(func() {
-			textField(target).OnSubmit(invite).Label(tr("family.target")).Placeholder(tr("family.account")).Style(s.Width(204))
+			textField(target).OnSubmit(invite).Label(tr("family.target")).Placeholder(tr("family.account")).Style(s.Width(204), s.MaxWidth(s.Percent(100)))
 			primary(tr("family.invite"), invite)
 		})
 	}
@@ -78,9 +80,9 @@ func (x *screen) familySettings() {
 			return
 		}
 		if owner {
-			tool(tr("family.disband"), func() { pending.Set(&wire.Command{Op: "family.disband"}) })
+			line(func() { tool(tr("family.disband"), func() { pending.Set(&wire.Command{Op: "family.disband"}) }) })
 		} else {
-			tool(tr("family.leave"), func() { pending.Set(&wire.Command{Op: "family.leave"}) })
+			line(func() { tool(tr("family.leave"), func() { pending.Set(&wire.Command{Op: "family.leave"}) }) })
 		}
 	})
 }

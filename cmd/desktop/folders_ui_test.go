@@ -72,7 +72,8 @@ func TestFolderPickerInteraction(t *testing.T) {
 		}
 	}
 	click("设置")
-	wait("显示和收藏")
+	wait("界面与外观")
+	wait("收藏偏好")
 	if win.HasText("扫描与存储") {
 		t.Fatal("reader has folder controls")
 	}
@@ -135,5 +136,6 @@ func TestFolderPickerInteraction(t *testing.T) {
 	click("刷新目录")
 	wait("尚未添加其他扫描目录")
 	click("返回设置")
-	wait("显示和收藏")
+	wait("界面与外观")
+	wait("收藏偏好")
 }

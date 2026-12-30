@@ -90,7 +90,8 @@ func TestEnglishFamilyNavigation(t *testing.T) {
 	wait("设置")
 	click("Settings")
 	wait("Language")
-	wait("Display and collections")
+	wait("Interface")
+	wait("Collection settings")
 }
 
 func TestMessageSourcesIncludeNestedPlatforms(t *testing.T) {

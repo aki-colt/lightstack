@@ -62,7 +62,7 @@ func (x *screen) connectionButton() {
 	if x.switcher == nil {
 		return
 	}
-	button(tr("connections.switchLibrary"), func() {
+	preferenceLink(tr("connections.switchLibrary"), nil, func() {
 		if x.busy {
 			return
 		}

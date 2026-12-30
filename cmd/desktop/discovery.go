@@ -13,30 +13,23 @@ import (
 )
 
 func (x *screen) sourcePreferences() {
-	x.heading(tr("discover.searchSources"))
 	note(tr("discover.onlyAffectsThisAccountSearchTerms"))
-	change := func(id string, on bool) {
+	change := func(id string, on bool, restore func()) {
 		if x.busy {
 			return
 		}
-		cmd := sourceSettings(x.data, id, on)
 		x.notice.Set(tr("discover.savingSourceSettings"))
-		x.update(cmd)
+		x.saveAccountSetting(sourceSettings(x.data, id, on), restore)
 	}
-	line(func() {
-		for _, p := range x.data.Providers {
-			label := tr("discover.enable") + locale.Builtin(p.Label, "discover.artic")
-			if p.Enabled {
-				label = tr("discover.disable") + locale.Builtin(p.Label, "discover.artic")
-			}
-			button(label, func() { change(p.ID, !p.Enabled) })
-		}
-		if len(x.data.Providers) > 1 {
-			ui.Box().Style(s.Grow(1))
-			button(tr("discover.enableAll"), func() { change("", true) })
-			button(tr("discover.disableAll"), func() { change("", false) })
-		}
-	})
+	for _, p := range x.data.Providers {
+		x.preferenceSwitch(locale.Builtin(p.Label, "discover.artic"), p.Enabled, func(on bool, restore func()) { change(p.ID, on, restore) })
+	}
+	if len(x.data.Providers) > 1 {
+		line(func() {
+			tool(tr("discover.enableAll"), func() { change("", true, func() {}) }).Style(s.TextColor(accent))
+			tool(tr("discover.disableAll"), func() { change("", false, func() {}) }).Style(s.TextColor(accent))
+		})
+	}
 }
 
 // One library view owns its search state. Refresh and account changes create

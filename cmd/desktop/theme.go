@@ -39,7 +39,7 @@ func (x *screen) applyTheme(mode string) {
 	}
 	light.InactiveAccent, dark.InactiveAccent = s.Color{}, s.Color{}
 	light.Focus, dark.Focus = light.Accent, dark.Accent
-	x.skin.Apply(light,dark)
+	x.skin.Apply(light, dark)
 	switch mode {
 	case "light":
 		x.context.SetTheme(light)
@@ -52,55 +52,34 @@ func (x *screen) applyTheme(mode string) {
 
 func (x *screen) themeSelector() {
 	d := settings.NewDevice(x.instance, x.data.Account)
-	selected := ui.NewSignal(d.Appearance())
+	names := map[string]string{"system": tr("theme.system"), "light": tr("theme.light"), "dark": tr("theme.dark")}
+	x.preferenceChoice(tr("theme.appearanceOnThisDevice"), d.Appearance(), []string{"system", "light", "dark"}, func(v string) string { return names[v] }, func(v string, restore func()) {
+		if d.SaveAppearance(v) != nil {
+			restore()
+			x.notice.Set(tr("theme.couldNotSaveAppearanceCheckLocal"))
+			return
+		}
+		x.applyTheme(v)
+	})
+	preferenceLink(tr("addons.themes"), func() string {
+		if current := x.themes.Get().Current(); current != nil {
+			return current.Name
+		}
+		return tr("settings.defaultTheme")
+	}, func() { x.manager.Set(true) })
 	if p := x.data.Palette; p.Valid() {
-		enabled := ui.NewSignal(d.UsePalette())
 		ui.Dynamic(func() {
 			if x.themes.Get().Current() != nil {
 				return
 			}
-			use := enabled.Get()
-			label := tr("theme.useLibraryColors")
-			if use {
-				label = tr("theme.restoreDefaultColors")
-			}
-			line(func() {
-				note(tr("theme.libraryColors") + p.Version)
-				button(label, func() {
-					if x.busy {
-						return
-					}
-					if d.SetPalette(!use) != nil {
-						x.notice.Set(tr("theme.couldNotSaveDeviceColors"))
-						return
-					}
-					x.applyTheme(selected.Peek())
-					enabled.Set(!use)
-				})
+			x.preferenceSwitch(tr("theme.libraryColors")+p.Version, d.UsePalette(), func(use bool, restore func()) {
+				if d.SetPalette(use) != nil {
+					restore()
+					x.notice.Set(tr("theme.couldNotSaveDeviceColors"))
+					return
+				}
+				x.applyTheme(d.Appearance())
 			})
 		})
 	}
-	ui.Dynamic(func() {
-		current := selected.Get()
-		line(func() {
-			note(tr("theme.appearanceOnThisDevice"))
-			for _, choice := range []struct{ id, title string }{{"system", tr("theme.system")}, {"light", tr("theme.light")}, {"dark", tr("theme.dark")}} {
-				label := choice.title
-				if current == choice.id {
-					label = "✓ " + label
-				}
-				button(label, func() {
-					if x.busy || current == choice.id {
-						return
-					}
-					if d.SaveAppearance(choice.id) != nil {
-						x.notice.Set(tr("theme.couldNotSaveAppearanceCheckLocal"))
-						return
-					}
-					x.applyTheme(choice.id)
-					selected.Set(choice.id)
-				})
-			}
-		})
-	})
 }
