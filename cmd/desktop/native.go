@@ -62,11 +62,11 @@ func setup() *screen {
 	remote := flag.String("server", "", "remote LightStack address")
 	profile := flag.String("state", "", "local SQLite file outside media")
 	ext := flag.String("extensions", "", "local extension directory")
-	index := flag.String("addons", "", "trusted theme catalog index.json URL for a local library")
+	index := flag.String("addons", addons.Official, "theme index for a local library (empty disables online browsing)")
 	mirror := flag.String("source-addons", "", "local source package directory outside media")
 	flag.Parse()
 	if *remote != "" {
-		if len(trees) > 0 || len(providers) > 0 || len(targets) > 0 || *dir != "" || *profile != "" || *ext != "" || *index != "" || *mirror != "" {
+		if len(trees) > 0 || len(providers) > 0 || len(targets) > 0 || *dir != "" || *profile != "" || *ext != "" || *index != addons.Official || *mirror != "" {
 			log.Fatal("choose local or remote mode")
 		}
 		return desktop(nil, *remote)

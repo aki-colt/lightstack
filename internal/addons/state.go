@@ -32,7 +32,13 @@ func (p Package) valid() bool {
 }
 func (e Entry) decode(data []byte) (Package, error) {
 	var p Package
-	if !e.Compatible() || !e.valid() || len(data) > packageLimit || digest(data) != e.Package.SHA256 || json.Unmarshal(data, &p, json.RejectUnknownMembers(true)) != nil || p.ID != e.ID || p.Name != e.Name || p.Version != e.Version || !p.valid() {
+	if !e.Compatible() || !e.valid() || len(data) > ArchiveLimit || digest(data) != e.Package.SHA256 {
+		return Package{}, ErrInvalid
+	}
+	if strings.HasSuffix(e.Package.URL, ".zip") {
+		return e.decodeArchive(data)
+	}
+	if len(data) > packageLimit || json.Unmarshal(data, &p, json.RejectUnknownMembers(true)) != nil || p.ID != e.ID || p.Name != e.Name || p.Version != e.Version || !p.valid() {
 		return Package{}, ErrInvalid
 	}
 	for name, used := range map[string]bool{

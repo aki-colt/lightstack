@@ -11,7 +11,9 @@ import (
 	"time"
 )
 
-// An operator supplies the only network authority. Clients can request an
+const Official = "https://raw.githubusercontent.com/aki-colt/lightstack-addons/main/index.json"
+
+// The host supplies the only network authority. Clients can request an
 // indexed ID and digest, never an address. Each operation rechecks the index.
 type Catalog struct {
 	base  string
@@ -88,7 +90,7 @@ func (c *Catalog) Fetch(ctx context.Context, op, id, hash string) ([]byte, error
 			}
 		}
 		if op == "package" && hash == e.Package.SHA256 {
-			b, err := c.get(ctx, e.Package.URL, packageLimit)
+			b, err := c.get(ctx, e.Package.URL, ArchiveLimit)
 			if err == nil {
 				if _, err = e.decode(b); err == nil {
 					return b, nil

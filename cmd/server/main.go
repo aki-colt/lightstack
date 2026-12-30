@@ -71,7 +71,7 @@ func main() {
 	driver := flag.String("db", "sqlite", "sqlite, postgres or mariadb")
 	path := flag.String("state", "lightstack.db", "SQLite file outside media")
 	ext := flag.String("extensions", "", "administrator-managed collection package")
-	index := flag.String("addons", "", "trusted theme catalog index.json URL (opt-in)")
+	index := flag.String("addons", addons.Official, "on-demand theme index (empty disables online browsing)")
 	mirror := flag.String("source-addons", "", "operator-managed local source package directory")
 	var check string
 	flag.Func("check-extensions", "validate an extension directory offline and exit", func(dir string) error {

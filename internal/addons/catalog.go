@@ -18,6 +18,7 @@ import (
 const (
 	API          = ">=1.0.0 <2.0.0"
 	Host         = ">=0.0.1 <1.0.0"
+	SheetHost    = ">=0.0.2 <1.0.0"
 	indexLimit   = 256 << 10
 	packageLimit = 192 << 10
 	previewLimit = 512 << 10
@@ -52,7 +53,7 @@ func (a Asset) valid() bool {
 	return err == nil && len(a.SHA256) == 64 && (filename.MatchString(a.URL) || pinned.MatchString(a.URL))
 }
 func (e Entry) Compatible() bool {
-	if e.Type != "theme" || e.API != API || e.LightStack != Host || e.Permissions == nil || len(e.Permissions) != 0 {
+	if e.Type != "theme" || e.API != API || (e.LightStack != Host && e.LightStack != SheetHost) || e.Permissions == nil || len(e.Permissions) != 0 {
 		return false
 	}
 	seen := map[string]bool{}
