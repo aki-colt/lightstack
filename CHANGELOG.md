@@ -13,4 +13,4 @@ First public release. Packages are unsigned and macOS builds are not notarized.
 - Move media filtering and collection navigation into focused Go packages. Capture the active family scope before dispatch.
 - Add native release automation, component archives, installer projects and bilingual setup guides.
 
-Review [release checks](docs/development/release.md) before tagging. Signing and full platform verification are pending.
+See [installation and rollback](docs/operations/install.md) for platform requirements and upgrade instructions.

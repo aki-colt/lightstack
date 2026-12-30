@@ -74,6 +74,11 @@ LightStack 用 **Go 和 MyGo** 构建轻量的原生桌面应用，界面直接�
 - **数据库**　本机和服务端默认使用 SQLite，服务端还可选 PostgreSQL 或 MariaDB。
 - **[扩展机制](internal/extensions/README.md)**　插件通过清单定义主题配色、收藏视图和菜单操作。内置来源适配器使用 Lua，实验性的插件逻辑由 wazero 在受限的 WebAssembly 环境中运行。
 
-[开发与贡献](docs/development/README.md) · [架构](docs/architecture/README.md)
+## 路线图
+
+- **来源搜索**　提升跨来源搜索的稳定性，减少单个来源响应慢或不可用时对其他结果的影响，简化来源的接入和维护。
+- **按来源自动匹配作品资料**　计划让 LightStack 从你指定的来源自动匹配作品。你可以核对并确认匹配结果，也可以手动改写单个字段。
+
+[开发与贡献](docs/development/README.md) · [扩展开发指南](internal/extensions/README.md)
 
 [MIT 许可证](LICENSE) · [版权声明](NOTICE.md) · [第三方许可](third_party/notices/THIRD-PARTY.txt)

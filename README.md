@@ -74,6 +74,11 @@ To search for “Ocean”, close the desktop app and run this from the unpacked 
 - **SQLite** is the default for local and hosted libraries. Servers can also use **PostgreSQL** or **MariaDB**.
 - **[Extensions](internal/extensions/README.md)** use manifests to define palettes, collection views, and menu actions. LightStack runs built-in source adapters in Lua and uses wazero for experimental, restricted WebAssembly logic.
 
-[Development and contributions](docs/development/README.md) · [Architecture](docs/architecture/README.md)
+## Roadmap
+
+- **Discovery.** Keep searches reliable when a catalog is slow or unavailable. Make it easier for contributors to add and maintain source adapters.
+- **Automatic metadata matching.** Let you pick a catalog to match against your library, review and confirm the suggested matches, and override individual fields by hand.
+
+[Development and contributions](docs/development/README.md) · [Extension guide](internal/extensions/README.md)
 
 [MIT license](LICENSE) · [Notices](NOTICE.md) · [Third-party licenses](third_party/notices/THIRD-PARTY.txt)

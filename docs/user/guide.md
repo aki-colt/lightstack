@@ -72,11 +72,12 @@ Choose **Add bookmark** in the reader or player. The editor captures the current
 For write access see [upload destinations](../operations/server.md).
 
 - Choose one work, or select 2–512 JPEG, PNG, still GIF or still WebP files for one CBZ in the order returned by the picker. Select the destination, confirm the title, add comma-separated collection names and expand **More details** for author, year, alias, tags and description. Choose **Upload and import**. All library users can see the work and metadata. Collections are visible to the account and its family.
-- Limits per upload are 4 GiB for a supported self-contained MP4, M4V, MOV, MKV or WebM movie ([container limits](../../openspec/changes/movie-formats/proposal.md)), 8 MiB for UTF-8 TXT or one still image, 64 MiB for text EPUB and 128 MiB for CBZ or a set of images including archive overhead. Image limits above also apply. The host checks structure and does not transcode. Actual playback depends on the device. Only one import can run at a time, with a 30-minute request limit.
+- Upload up to 4 GiB for a self-contained MP4, M4V, MOV, MKV or WebM movie, 8 MiB for UTF-8 TXT or one still image, 64 MiB for text EPUB and 128 MiB for CBZ or a set of images including archive overhead. The image limits above also apply. Only one import can run at a time, with a 30-minute request limit.
+- Use a finished video file with a local video track. MKV and WebM need a finite segment and a declared duration. Fragmented movies, encrypted tracks and references to external media are unsupported. LightStack checks the file structure and plays the original without transcoding. Playback depends on your device's codecs.
 
 ## Discover books and papers
 
-External sources are off by default. To offer both catalogs, append `-source openlibrary -source crossref` to the server command above or to a standalone desktop command. A remote desktop uses the server's catalog. No request is made on startup.
+External sources are off by default. To offer both catalogs, append `-source openlibrary -source crossref` to the [server or standalone desktop command](../operations/server.md). A remote desktop uses the server's catalog. No request is made on startup.
 
 1. In **Settings → Search sources**, enable one source or use **Enable all**. Accounts have separate selections. **Disable all** cancels the account's pending searches.
 2. Open **Discover** and enter a title or keywords. Both enabled catalogs are checked by default. Clear a checkbox to exclude a catalog from this query. Switch results without searching again. Paging and manual retries affect only that catalog.
