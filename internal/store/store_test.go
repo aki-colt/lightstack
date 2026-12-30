@@ -43,6 +43,30 @@ func TestContract(t *testing.T) {
 			peer := mustStore(t, tc.driver, dsn)
 			ctx := t.Context()
 			user := rand.Text()
+			{
+				initial, rev, err := s.WebThemes(ctx, user)
+				if err != nil || initial != "{}" || rev != "" {
+					t.Fatal(initial, rev, err)
+				}
+				first, err := s.SaveWebThemes(ctx, user, "sample", "")
+				if err != nil || first == "" {
+					t.Fatal(err)
+				}
+				if got, v, err := peer.WebThemes(ctx, user); err != nil || got != "sample" || v != first {
+					t.Fatal(got, v, err)
+				}
+				if _, err := peer.SaveWebThemes(ctx, user, "second", first); err != nil {
+					t.Fatal(err)
+				}
+				for _, stale := range []string{"", first} {
+					if _, err := s.SaveWebThemes(ctx, user, "lost", stale); !errors.Is(err, ErrConflict) {
+						t.Fatal("stale themes", err)
+					}
+				}
+				if other, _, err := s.WebThemes(ctx, user+"x"); err != nil || other != "{}" {
+					t.Fatal("cross-account", err)
+				}
+			}
 			const family = "{\"demo\":{}}"
 			if err := s.SaveFamilyState(ctx, user, family, ""); err != nil {
 				t.Fatal(err)
