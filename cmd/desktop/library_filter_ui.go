@@ -96,7 +96,7 @@ func (f libraryControls) fields(items []wire.Item) {
 }
 
 func (x *screen) libraryResults(controls libraryControls) {
-	items := x.data.Items
+	items := mediafilter.Works(x.data.Items, x.data.Memberships)
 	controls.fields(items)
 	pending := 0
 	for _, it := range items {

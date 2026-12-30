@@ -31,10 +31,11 @@ func (q request) perform(ctx context.Context, s session, shelf string) (any, err
 	case "library.list":
 		return lib.Items, nil
 	case "library.search":
-		result := mediafilter.Filter{Query: q.args[0]}.Select(lib.Items)
+		works := mediafilter.Works(lib.Items, lib.Memberships)
+		result := mediafilter.Filter{Query: q.args[0]}.Select(works)
 		items := make([]wire.Item, 0, len(result.Indexes))
 		for _, i := range result.Indexes {
-			items = append(items, lib.Items[i])
+			items = append(items, works[i])
 		}
 		return map[string]any{"items": items, "partial": result.Partial}, nil
 	case "progress.get":
