@@ -5,3 +5,5 @@
 ## 2. UI
 - [x] 2.1 Add localized theme browsing and a library-only illustration.
 - [x] 2.2 Verify native and browser installation, updates, rollback, defaults and removal.
+- [ ] 2.3 Validate control roles, icon slots and interaction states. Keep editors mounted during changes.
+- [ ] 2.4 Exercise search, breadcrumbs and upload with a temporary library on both renderers.

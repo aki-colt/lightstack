@@ -43,3 +43,14 @@ The host SHALL resolve local font families, validated foreground pairs, decorati
 #### Scenario: Unreadable override
 - **WHEN** a package requests an external font URL, a hidden title or low contrast muted text
 - **THEN** the host rejects the package before activation
+
+### Requirement: Live semantic controls
+The host SHALL apply validated role styles, state colors and optional icons to shared native and WASM controls without rebuilding editors or replacing host actions.
+
+#### Scenario: Preserve an ongoing interaction
+- **WHEN** a theme changes during search, directory navigation or upload preparation
+- **THEN** focus on a mounted editor, query, location and pending selections survive and missing overrides inherit host defaults
+
+#### Scenario: Reject unsafe customization
+- **WHEN** a package requests an unknown role, appearance, asset slot, external font or unsafe dimension
+- **THEN** installation fails without changing the active theme

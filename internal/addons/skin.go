@@ -35,6 +35,11 @@ func (l Layout) valid() bool {
 }
 
 func (p Package) validSkin() bool {
+	for role, c := range p.Controls {
+		if !slices.Contains(roles, role) || !c.valid() {
+			return false
+		}
+	}
 	if !p.Layout.valid() || !p.Type.valid() || !p.Light.valid(p.Palette.Light) || !p.Dark.valid(p.Palette.Dark) {
 		return false
 	}
@@ -44,7 +49,7 @@ func (p Package) validSkin() bool {
 		}
 	}
 	for slot, data := range p.Icons {
-		if !slices.Contains([]Slot{Brand, "nav.folders", "nav.library", "nav.collections"}, slot) || len(data) > 24<<10 {
+		if !slices.Contains(iconSlots, slot) || len(data) > 24<<10 {
 			return false
 		}
 		cfg, err := png.DecodeConfig(bytes.NewReader(data))
