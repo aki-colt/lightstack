@@ -151,6 +151,12 @@ func CheckMirror(media, dir string, grants []string) error {
 	if err != nil {
 		return invalid
 	}
+	// Compare both roots using the same canonical spelling, including Windows
+	// short names. CheckDirectory has already rejected links and junctions.
+	mirror, err = filepath.EvalSymlinks(mirror)
+	if err != nil {
+		return invalid
+	}
 	if strings.EqualFold(filepath.VolumeName(root), filepath.VolumeName(mirror)) {
 		for _, pair := range [][2]string{{root, mirror}, {mirror, root}} {
 			rel, err := filepath.Rel(pair[0], pair[1])
