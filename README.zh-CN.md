@@ -15,7 +15,11 @@
   <a href="./docs/user/guide.zh-CN.md">使用指南</a>
 </p>
 
-用 LightStack 管理散落在不同目录里的视频、音乐、照片、漫画和电子书。保留原来的文件夹结构，同一部电影可以同时加入「周末片单」和「纪录片」，硬盘里只存一份。
+用 LightStack 管理散落在不同目录里的视频、音乐、照片、漫画和电子书。保留原来的文件夹结构，像《Currents》这样的海洋短片，既可以收进「水下世界」，也可以加入「周末片单」，硬盘里只存一份。
+
+LightStack 用 **Go 和 MyGo** 构建轻量的原生桌面应用，界面直接绘制，无需 WebView。从浏览封面到打开影片、翻阅漫画，操作都在同一个窗口里，响应轻快。
+
+<img src="./docs/assets/screenshots/collections-zh.webp" alt="Windows 浅色模式下的收藏夹。六个收藏夹共用同一批影片、漫画和书籍。" />
 
 ## 核心特色
 
@@ -24,6 +28,19 @@
 - **换台设备接着看**　用同一账号连接家里的媒体库，就能继续上次的播放或阅读。想重温某个镜头或书页，还可以加个书签，写上名字和备注。
 - **给媒体库换一套配色**　从[主题插件示例](internal/extensions/theme.json)开始，分别为浅色和深色模式设置背景色、面板色和强调色。安装后，每台设备都能在「设置 → 使用资料库配色」里独立选择是否启用。
 - **发现**　可以同时搜索多个来源，这项功能仍在完善中。
+
+## 界面一览
+
+在「资源库」里点开作品，就能原地查看所在目录、作者、标签和简介，收起后接着浏览。
+
+<img src="./docs/assets/screenshots/details-zh.webp" alt="资源库里展开的《A Summer Frequency》，显示作者、标签、简介和编辑资料入口。" />
+
+<p>
+  <img src="./docs/assets/screenshots/player-zh.webp" width="49%" alt="深色模式下播放《Currents》，画面下方显示进度条、字幕控制和进度同步状态。" />
+  <img src="./docs/assets/screenshots/reader-zh.webp" width="49%" alt="漫画《A Summer Frequency》的第一页，可以翻页和添加书签。" />
+</p>
+
+*深色模式下的视频播放器和漫画阅读器。[查看 Windows 客户端大图](https://github.com/aki-colt/lightstack/tree/main/docs/assets/screenshots)*
 
 ## 在自己的电脑上用
 
@@ -35,7 +52,7 @@
 
 在 NAS 或家里的电脑上运行 **Server**，选好要自动扫描的目录。以后放进去的媒体会自动入库。家人可以用桌面客户端连接，也可以直接用浏览器打开。
 
-桌面端和浏览器共用一套界面。加入家庭后，大家可以一起整理收藏夹、打开彼此的书签，各自的观看和阅读进度互不影响。
+加入家庭后，大家可以一起整理收藏夹、打开彼此的书签，各自的观看和阅读进度互不影响。
 
 [配置家庭服务器并连接设备](docs/operations/server.zh-CN.md)
 
@@ -53,7 +70,7 @@
 
 ## 技术栈
 
-- **Go 与 MyGo**　同一套界面代码构建原生桌面应用，也能编译成 WebAssembly 在浏览器中运行。无头 Go 服务端提供网页客户端和 HTTP API。
+- **Go 与 MyGo**　同一套界面代码在桌面端编译为原生应用，在浏览器里以 WebAssembly（WASM）运行。无头 Go 服务端提供网页客户端和 HTTP API。
 - **数据库**　本机和服务端默认使用 SQLite，服务端还可选 PostgreSQL 或 MariaDB。
 - **[扩展机制](internal/extensions/README.md)**　插件通过清单定义主题配色、收藏视图和菜单操作。内置来源适配器使用 Lua，实验性的插件逻辑由 wazero 在受限的 WebAssembly 环境中运行。
 

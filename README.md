@@ -15,7 +15,11 @@
   <a href="./docs/user/guide.md">User guide</a>
 </p>
 
-LightStack brings your videos, music, photos, comics, and books into one library. Keep your folders the way you like them. A film can belong to both **Weekend picks** and **Documentaries** with just one copy on disk.
+LightStack brings your videos, music, photos, comics, and books into one library. Keep your folders the way you like them. A film like *Currents* can sit in both **Underwater** and **Weekend picks** with just one copy on disk.
+
+Built with **Go and MyGo**, the lightweight desktop app renders its interface natively, without a WebView. Browse covers, open a film, or turn a page in the same responsive window.
+
+<img src="./docs/assets/screenshots/collections.webp" alt="LightStack on Windows in light mode. Six collections share a library of films, comics, and books." />
 
 ## Features
 
@@ -24,6 +28,19 @@ LightStack brings your videos, music, photos, comics, and books into one library
 - **Pick up where you left off.** Sign in to the same server account to resume a film or book on another device. Give a favorite scene or page a named bookmark and a note so you can find it again later.
 - **Make the library yours.** Customize the background, surface, and accent colors for light and dark modes with the [sample theme plugin](internal/extensions/theme.json). After you install it, choose **Settings → Use library colors** on each device that should use the palette.
 - **Discovery** supports multi-catalog search, a feature still in development.
+
+## Inside LightStack
+
+Open a title in **Library** to see its folder, creator, tags, and synopsis without losing your place in the list.
+
+<img src="./docs/assets/screenshots/details.webp" alt="A Summer Frequency expanded in the library, with its author, tags, and synopsis alongside the Edit details action." />
+
+<p>
+  <img src="./docs/assets/screenshots/player.webp" width="49%" alt="Playing Currents in dark mode with a seek bar, subtitle controls, and synced progress." />
+  <img src="./docs/assets/screenshots/reader.webp" width="49%" alt="Reading the first page of A Summer Frequency with page navigation and bookmarks." />
+</p>
+
+*The video player and comic reader in dark mode. [View the full-size Windows screenshots](https://github.com/aki-colt/lightstack/tree/main/docs/assets/screenshots).*
 
 ## On your computer
 
@@ -35,7 +52,7 @@ Play music, switch between ASS and WebVTT subtitles while watching a film, or op
 
 Run **Server** on a NAS or home computer. It watches the folders you choose and adds new media as it arrives. Connect from the desktop app or open the library in a browser.
 
-The desktop app and browser share the same interface. Family members can organize collections together and open each other’s bookmarks while keeping their own playback and reading progress.
+Family members can organize collections together and open each other’s bookmarks while keeping their own playback and reading progress.
 
 [Set up the server and connect your devices](docs/operations/server.md)
 
@@ -53,7 +70,7 @@ To search for “Ocean”, close the desktop app and run this from the unpacked 
 
 ## Tech stack
 
-- **Go and MyGo** power a single UI that builds as a native desktop app and as WebAssembly for the browser. The headless Go server hosts the web app and HTTP API.
+- **Go and MyGo** power one interface that compiles to native code on desktop and WebAssembly (WASM) in the browser. The headless Go server hosts the web app and HTTP API.
 - **SQLite** is the default for local and hosted libraries. Servers can also use **PostgreSQL** or **MariaDB**.
 - **[Extensions](internal/extensions/README.md)** use manifests to define palettes, collection views, and menu actions. LightStack runs built-in source adapters in Lua and uses wazero for experimental, restricted WebAssembly logic.
 
