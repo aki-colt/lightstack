@@ -161,6 +161,11 @@ func openLibrary(ctx context.Context, exclusive bool, dir, driver, dsn string, p
 	return a, nil
 }
 func (a *App) Close() error {
+	if a.catalog != nil {
+		if host, ok := a.catalog.service.(interface{ Close() }); ok {
+			host.Close()
+		}
+	}
 	a.downloads.close()
 	err := errors.Join(a.db.Close(), a.Media.Close())
 	if a.owner != nil {

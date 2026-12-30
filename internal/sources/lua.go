@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -14,19 +15,27 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
-// Only embedded programs run here. JSON containers are opaque handles, not
-// mutable Lua tables. No standard library, module loader or I/O is installed.
-func parse(ctx context.Context, script string, data []byte, out *wire.SourceResult) error {
+// Only host-compiled adapters run here. Every invocation receives a new
+// environment. JSON containers are opaque, and no libraries are opened.
+func (p *pool) run(ctx context.Context, program *lua.FunctionProto, data []byte, out *wire.SourceResult) error {
+	ctx, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
+	defer cancel()
+	v, err := p.take(ctx)
+	if err != nil {
+		return err
+	}
+	healthy := false
+	defer func() { p.put(v, healthy) }()
 	var root map[string]any
 	if json.Unmarshal(data, &root) != nil || root == nil {
 		return unavailable
 	}
-	l := lua.NewState(lua.Options{SkipOpenLibs: true, CallStackSize: 32, RegistrySize: 256})
-	defer l.Close()
+	l := v.vm
 	l.SetContext(ctx)
-	l.SetGlobal("get", l.NewFunction(get))
-	l.SetGlobal("size", l.NewFunction(size))
-	l.SetGlobal("emit", l.NewFunction(func(l *lua.LState) int {
+	env := l.NewTable()
+	env.RawSetString("get", l.NewFunction(get))
+	env.RawSetString("size", l.NewFunction(size))
+	env.RawSetString("emit", l.NewFunction(func(l *lua.LState) int {
 		if len(out.Hits) >= pageSize {
 			return 0
 		}
@@ -56,10 +65,8 @@ func parse(ctx context.Context, script string, data []byte, out *wire.SourceResu
 		out.Hits = append(out.Hits, hit)
 		return 0
 	}))
-	fn, err := l.LoadString(script)
-	if err != nil {
-		return unavailable
-	}
+	fn := l.NewFunctionFromProto(program)
+	l.SetFEnv(fn, env)
 	l.Push(fn)
 	l.Push(value(l, root))
 	l.Push(lua.LNumber(out.Page))
@@ -72,6 +79,12 @@ func parse(ctx context.Context, script string, data []byte, out *wire.SourceResu
 		return unavailable
 	}
 	out.More = bool(more) && out.Page < pageLimit
+	l.SetTop(0)
+	l.RemoveContext()
+	healthy = ctx.Err() == nil
+	if !healthy {
+		return timeout
+	}
 	return nil
 }
 

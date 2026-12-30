@@ -22,6 +22,7 @@ import (
 
 	"github.com/aki-colt/lightstack/internal/picture"
 	"github.com/aki-colt/lightstack/internal/wire"
+	lua "github.com/yuin/gopher-lua"
 )
 
 const (
@@ -53,17 +54,18 @@ const (
 )
 
 type Host struct {
+	pool      *pool
 	client    *http.Client
 	providers map[string]*provider
 	now       func() time.Time
 }
 
 type provider struct {
-	script string
-	mu     sync.Mutex
-	active bool
-	next   time.Time
-	cache  map[cacheKey]entry
+	program *lua.FunctionProto
+	mu      sync.Mutex
+	active  bool
+	next    time.Time
+	cache   map[cacheKey]entry
 }
 type cacheKey struct {
 	query [32]byte
@@ -74,18 +76,33 @@ type entry struct {
 	result  wire.SourceResult
 }
 
-func New() *Host {
+func New() *Host { return newHost(newPool(1, 0)) }
+func NewServer(size int) (*Host, error) {
+	if size < 1 || size > MaxVMs {
+		return nil, invalid
+	}
+	return newHost(newPool(size, time.Minute)), nil
+}
+func (h *Host) Close() { h.pool.close() }
+func embedded(code string) *provider {
+	program, err := compile(code)
+	if err != nil {
+		panic(err)
+	}
+	return &provider{program: program, cache: make(map[cacheKey]entry)}
+}
+func newHost(pool *pool) *Host {
 	// A dedicated transport avoids the default proxy environment and reuse
 	// of stale connections that could cause an implicit retry.
-	return &Host{
+	return &Host{pool: pool,
 		client: &http.Client{
 			Transport:     &http.Transport{DisableKeepAlives: true, MaxResponseHeaderBytes: 32 << 10, TLSHandshakeTimeout: 5 * time.Second},
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 		providers: map[string]*provider{
-			"openlibrary": {script: openLibrary, cache: make(map[cacheKey]entry)},
-			"crossref":    {script: crossref, cache: make(map[cacheKey]entry)},
-			"artic":       {script: artic, cache: make(map[cacheKey]entry)},
+			"openlibrary": embedded(openLibrary),
+			"crossref":    embedded(crossref),
+			"artic":       embedded(artic),
 		},
 		now: time.Now,
 	}
@@ -122,7 +139,7 @@ func (h *Host) Search(ctx context.Context, user, id, query string, page int) wir
 	}
 	data, retry, err := h.fetch(ctx, id, endpoint(id, query, page), "application/json")
 	if err == nil {
-		err = parse(ctx, p.script, data, &out)
+		err = h.pool.run(ctx, p.program, data, &out)
 	}
 	if ctx.Err() != nil {
 		err = timeout

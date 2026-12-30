@@ -61,6 +61,7 @@ func main() {
 	flag.Func("storage-tree", "repeatable writable alias=directory, first is initial primary", grantTree(false, false))
 	flag.Func("watch-storage", "repeatable writable alias=directory, indexed in the background", grantTree(false, true))
 	var providers []string
+	luaPoolSize := flag.Int("lua-vm-pool-size", sources.DefaultServerVMs, "maximum concurrent Lua VMs across all accounts and sources (1-16)")
 	flag.Func("source", "repeatable approved catalog (openlibrary, crossref or artic)", func(id string) error { providers = append(providers, id); return nil })
 	flag.Func("upload-to", "repeatable label=existing/relative/directory", func(v string) error { targets = append(targets, v); return nil })
 	flag.Func("uploader", "repeatable account allowed to upload", func(v string) error { users = append(users, v); return nil })
@@ -83,6 +84,10 @@ func main() {
 	key := flag.String("key", "", "TLS private key")
 	scanInterval := flag.Duration("scan-interval", app.DefaultScanInterval, "fallback reconciliation interval for watched folders (e.g. 10m, 1h)")
 	flag.Parse()
+	if *luaPoolSize < 1 || *luaPoolSize > sources.MaxVMs {
+		fmt.Fprintln(os.Stderr, "-lua-vm-pool-size must be between 1 and 16")
+		os.Exit(2)
+	}
 	if *scanInterval < time.Second || *scanInterval%time.Second != 0 {
 		fmt.Fprintln(os.Stderr, "-scan-interval requires a positive whole number of seconds")
 		os.Exit(2)
@@ -177,8 +182,11 @@ func main() {
 	if err := a.ConfigureManaged(ctx, app.FolderGrants{ScanLogger: slog.New(slog.NewJSONHandler(os.Stderr, nil)), Trees: trees, Managers: managers, Excluded: []string{*ext}, ReadOnly: watched, WatchStorage: watchStorage, Initial: initial, WatchPrefix: "nas-", ScanInterval: *scanInterval}); err != nil {
 		log.Fatal("check folder grants and -folder-manager")
 	}
-	if len(providers) > 0 && a.ConfigureSources(providers, sources.New()) != nil {
-		log.Fatal("unknown or duplicate source")
+	if len(providers) > 0 {
+		host, err := sources.NewServer(*luaPoolSize)
+		if err != nil || a.ConfigureSources(providers, host) != nil {
+			log.Fatal("unknown or duplicate source")
+		}
 	}
 	if *ext != "" {
 		go func() {
