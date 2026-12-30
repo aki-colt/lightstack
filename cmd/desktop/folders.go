@@ -166,7 +166,7 @@ func (p *folderPanel) overview(v wire.FolderView) {
 	}
 	pending := ui.NewSignal("")
 	for _, root := range v.Roots {
-		ui.Column().Style(full, s.Padding(14), s.Gap(8), s.Background(surface), control("form")).Children(func() {
+		styled(ui.Column().Style(full, s.Padding(14), s.Gap(8), s.Background(surface)), "form", "").Children(func() {
 			name := ui.Text("/"+root.Path).Style(full, s.TextColor(ink), s.FontSize(16)).Selectable()
 			label, status := tr("scan.allowUploads"), tr("scan.scanOnly")
 			if root.Storage {
@@ -235,13 +235,13 @@ func (p *folderPanel) picker(v wire.FolderView) {
 	if p.original != "" {
 		note(tr("scan.changeScanLocationFor") + p.original + tr("scan.filesWillStayInTheirOriginal"))
 	}
-	pathLine(func() {
+	pathLine("", func() {
 		button(tr("scan.cancelSelection"), p.load)
 		if v.Path != "" {
 			pathAction("path.up", tr("disk.up"), "↑", func() { p.enter(v.Parent) })
 		}
 	})
-	ui.Text("/"+v.Path).Style(full, s.TextColor(ink), s.FontSize(17), control("current")).Selectable()
+	styled(ui.Text("/"+v.Path).Style(full, s.TextColor(ink), s.FontSize(17)), "current", "").Selectable()
 	if v.Path != "" {
 		line(func() {
 			if v.ReadOnly {
@@ -284,7 +284,7 @@ func (p *folderPanel) picker(v wire.FolderView) {
 				}
 			})
 		}
-		ui.Column().Style(full, s.Padding(12), s.Gap(8), s.Background(surface), control("form")).Children(func() {
+		styled(ui.Column().Style(full, s.Padding(12), s.Gap(8), s.Background(surface)), "form", "").Children(func() {
 			for _, child := range children {
 				line(func() {
 					name := ui.Text(child).Style(s.Grow(1), s.MaxLines(2), s.FontSize(16), s.TextColor(ink)).TooltipTruncated()

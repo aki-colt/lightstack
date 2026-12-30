@@ -14,11 +14,12 @@ import (
 
 // Resolver owns decoded assets for just the active theme.
 type Resolver struct {
+	page               string
+	cache              *sheetCache
 	Layout             addons.Layout
 	Type               addons.Typography
 	current            *addons.Package
 	controls           map[addons.Role]s.Attr
-	insets             map[addons.Role]s.Attr
 	cinema, caption    s.Color
 	icons, backgrounds map[addons.Slot]*ui.Bitmap
 }
@@ -42,20 +43,20 @@ func Resolve(p *addons.Package) Resolver {
 		r.Type = p.Type
 		r.Layout = p.Layout
 		r.icons = map[addons.Slot]*ui.Bitmap{}
+		if p.Sheet != nil {
+			r.cache = &sheetCache{rules: make(map[selector]visual), textures: make(map[addons.Texture]*texture)}
+			for k, data := range p.Sheet.Images {
+				if b, err := ui.DecodeBitmap(data); err == nil {
+					r.icons[k] = b
+				}
+			}
+		}
 		for k, data := range p.Icons {
 			if b, err := ui.DecodeBitmap(data); err == nil {
 				r.icons[k] = b
 			}
 		}
 		r.backgrounds = map[addons.Slot]*ui.Bitmap{}
-		for role, key := range fieldIcons {
-			if r.icons[key] != nil {
-				if r.insets == nil {
-					r.insets = make(map[addons.Role]s.Attr)
-				}
-				r.insets[role] = fieldInset(p.Controls[role])
-			}
-		}
 		for k, data := range p.Backgrounds {
 			r.backgrounds[k] = feather(data)
 		}

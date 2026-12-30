@@ -25,31 +25,45 @@ func Current() Live {
 }
 
 func Control(role addons.Role) s.Attr {
-	read := Current()
-	return s.Dynamic(func() s.Attr { return read().controls[role] })
+	read, ctx := Current(), ui.Current()
+	return s.Dynamic(func() s.Attr { return read().resolve(role, "", ctx.Theme().Dark).style })
 }
 
-var fieldIcons = map[addons.Role]addons.Slot{"search": "action.search"}
+func (r Resolver) picture(v visual, key addons.Slot) *ui.Bitmap {
+	if v.icon != "" {
+		key = v.icon
+	}
+	return r.icons[key]
+}
 
 // FieldIcon reserves space on the selected edge and draws over the editor
 // without intercepting text selection or changing its focus target.
-func FieldIcon(el ui.Element, role addons.Role) {
-	key := fieldIcons[role]
-	read := Current()
-	el.Style(s.Dynamic(func() s.Attr { return read().insets[role] }))
-	ui.Dynamic(func() {
+func FieldIcon(el ui.Element, role addons.Role, id string) {
+	read, ctx := Current(), ui.Current()
+	picture := func() (*ui.Bitmap, addons.Control) {
 		r := read()
-		if r.icons[key] == nil {
+		v := r.resolve(role, id, ctx.Theme().Dark)
+		return r.picture(v, "action.search"), v.metrics
+	}
+	el.Style(s.Dynamic(func() s.Attr {
+		b, c := picture()
+		if b == nil {
+			return s.Attr{}
+		}
+		return fieldInset(c)
+	}))
+	ui.Dynamic(func() {
+		b, spec := picture()
+		if b == nil {
 			return
 		}
-		spec := r.current.Controls[role]
 		n := iconSize(spec, 20)
 		edge := s.Left(10)
 		if spec.IconSide == "trailing" {
 			edge = s.Right(10)
 		}
 		ui.Box().Style(s.Position(s.Absolute), edge, s.Top(0), s.Bottom(0), s.Justify(s.Center)).PassThrough(true).Children(func() {
-			ui.Image(r.icons[key]).Style(s.Width(n), s.Height(n)).PassThrough(true)
+			ui.Image(b).Style(s.Width(n), s.Height(n)).PassThrough(true)
 		})
 	})
 }
@@ -148,17 +162,22 @@ func (r Resolver) compile(c addons.Control) s.Attr {
 // Only the decorative child is remounted. Keep the host's label, focus,
 // pointer target, text selection and callbacks on their existing elements.
 func Icon(role addons.Role, key addons.Slot, size float32, fallback func()) {
-	read := Current()
+	Part(role, "", key, size, fallback)
+}
+
+func Part(role addons.Role, id string, key addons.Slot, size float32, fallback func()) {
+	read, ctx := Current(), ui.Current()
 	ui.Dynamic(func() {
 		r := read()
-		b := r.icons[key]
+		v := r.resolve(role, id, ctx.Theme().Dark)
+		b := r.picture(v, key)
 		if b == nil {
 			if fallback != nil {
 				fallback()
 			}
 			return
 		}
-		spec := r.current.Controls[role]
+		spec := v.metrics
 		n := iconSize(spec, size)
 		order := 0
 		if spec.IconSide == "trailing" {

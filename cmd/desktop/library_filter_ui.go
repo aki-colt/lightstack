@@ -74,13 +74,13 @@ func filterSummary(f mediafilter.Filter) string {
 
 func (f libraryControls) fields(items []wire.Item) {
 	line(func() {
-		searchInput(f.query, tr("library.titleAliasAuthorOrTag"), tr("library.searchLibrary"), nil, s.Grow(1), s.MinWidth(150))
+		searchInput("library.search", f.query, tr("library.titleAliasAuthorOrTag"), tr("library.searchLibrary"), nil, s.Grow(1), s.MinWidth(150))
 		ui.Dynamic(func() {
 			label := tr("library.filterAndSort")
 			if f.expanded.Get() {
 				label = tr("filters.hideFilters")
 			}
-			action("filter", "action.filter", label, func() { f.expanded.Set(!f.expanded.Peek()) }, s.Attr{})
+			command("library.filter", "filter", "action.filter", label, func() { f.expanded.Set(!f.expanded.Peek()) }, s.Attr{})
 		})
 	})
 	ui.Dynamic(func() {
@@ -184,6 +184,6 @@ func (f libraryControls) sortAndTags(tags []string, label string) {
 	}
 	selectField(f.order, []string{"", "title", "-title", "year", "-year"}, orderLabel).Label(tr("library.sortBy")).Style(s.Width(134))
 	if len(tags) > 0 {
-		ui.Autocomplete(f.tag, choices, ui.AutocompleteOptions{OpenOnClick: true}).Label(label).Placeholder(tr("library.commaSeparatedTagsMatchAll")).Style(s.Grow(1), s.MinWidth(164), control("input"))
+		styled(ui.Autocomplete(f.tag, choices, ui.AutocompleteOptions{OpenOnClick: true}).Label(label).Placeholder(tr("library.commaSeparatedTagsMatchAll")).Style(s.Grow(1), s.MinWidth(164)), "input", "")
 	}
 }

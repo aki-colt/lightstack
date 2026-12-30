@@ -190,9 +190,9 @@ func (x *screen) upload() {
 			})
 			return
 		}
-		ui.Column().Style(full, s.Padding(18), s.Gap(12), s.Background(surface), control("form")).Children(func() {
+		styled(ui.Column().Style(full, s.Padding(18), s.Gap(12), s.Background(surface)), "form", "").Children(func() {
 			line(func() {
-				uploadAction(tr("upload.chooseFiles"), choose)
+				uploadAction("upload.choose", tr("upload.chooseFiles"), choose)
 				if canPickDirectory && x.data.CanManageFolders && len(x.data.DiskRoots) > 0 {
 					button(tr("upload.chooseFolder"), func() {
 						if !x.busy {
@@ -225,7 +225,7 @@ func (x *screen) upload() {
 					}
 					return
 				}
-				pathLine(func() {
+				pathLine("upload.path", func() {
 					currentPath(tr("upload.saveTo") + target.Get())
 					button(tr("scan.changeFolder"), func() { browsing.Set(true) })
 				})
@@ -259,7 +259,7 @@ func (x *screen) upload() {
 					textArea(summary).Label(tr("metadata.summary")).Placeholder(tr("metadata.summary")).Style(full, s.Height(66))
 				})
 				line(func() {
-					uploadAction(tr("upload.uploadAndImport"), submit)
+					uploadAction("upload.submit", tr("upload.uploadAndImport"), submit)
 					note(tr("upload.existingFilesAreKeptCollectionsAre"))
 				})
 			})

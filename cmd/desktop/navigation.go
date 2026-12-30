@@ -49,29 +49,29 @@ func (x *screen) navigation(tab *ui.Signal[string], choose func(string)) {
 				link(discoveryLabel(x.data.DiscoveryTitle), discoveryTab)
 			}
 			ui.Box().Style(s.Grow(1))
-			ui.Row().Style(s.Align(s.Center), s.Gap(4), control("toolbar")).Children(func() {
+			styled(ui.Row().Style(s.Align(s.Center), s.Gap(4)), "toolbar", "").Children(func() {
 				if x.data.DownloadsEnabled {
-					tool(tr("nav.downloads"), func() {
+					navCommand("nav.downloads", func() {
 						if !x.busy {
 							x.notice.Set("")
 							x.page.Set("downloads")
 						}
 					})
 				}
-				tool(tr("nav.refresh"), func() {
+				navCommand("nav.refresh", func() {
 					if !x.busy {
 						x.covers.reset()
 						x.refresh()
 					}
 				})
-				tool(tr("nav.settings"), func() { choose("nav.settings") }).Style(s.TextColor(func() s.Color {
+				navCommand("nav.settings", func() { choose("nav.settings") }, s.TextColor(func() s.Color {
 					if tab.Get() == "nav.settings" {
 						return accent
 					}
 					return quiet
 				}))
 				if len(x.data.Destinations) > 0 {
-					uploadAction(tr("nav.upload"), func() {
+					uploadAction("nav.upload", tr("nav.upload"), func() {
 						if !x.busy {
 							x.notice.Set("")
 							if x.data.Shelf != "" {

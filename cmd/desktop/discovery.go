@@ -118,7 +118,7 @@ func (x *screen) discovery(d discoveryControls, settings func()) {
 		}
 	})
 	line(func() {
-		searchInput(query, tr("discover.titleAuthorOrKeyword"), tr("discover.keywords"), search, s.Grow(1), s.MinWidth(170))
+		searchInput("discovery.search", query, tr("discover.titleAuthorOrKeyword"), tr("discover.keywords"), search, s.Grow(1), s.MinWidth(170))
 		primary(tr("discover.search"), search)
 	})
 	ui.Dynamic(func() {

@@ -45,6 +45,7 @@ type screen struct {
 	current         wire.Item
 	density         string
 	tab             string
+	activeTab       *ui.Signal[string]
 	generation      uint64
 	announce        func()
 }
@@ -96,7 +97,7 @@ func (x *screen) view() {
 	x.language = ui.NewSignal("")
 	x.cinema = ui.NewSignal(false)
 	x.context = ui.Current()
-	skin.Bind(x.styles())
+	skin.Bind(x.scopedSkin)
 	x.applyTheme("system")
 	x.page = ui.NewSignal("loading")
 	x.notice = ui.NewSignal(tr("connections.loadingLibrary"))
@@ -189,7 +190,7 @@ func (x *screen) view() {
 func (x *screen) login() {
 	name, key := ui.NewSignal(""), ui.NewSignal("")
 	remember, deviceName := ui.NewSignal(false), ui.NewSignal("")
-	ui.Column().Style(s.MaxWidth(380), full, s.Gap(16), s.PaddingTop(45), control("form")).Children(func() {
+	styled(ui.Column().Style(s.MaxWidth(380), full, s.Gap(16), s.PaddingTop(45)), "form", "").Children(func() {
 		x.heading(tr("account.connectToLibrary"))
 		if x.remote != nil {
 			note(strings.TrimSuffix(x.remote.Base, "/api/v1/"))
@@ -274,6 +275,7 @@ func (x *screen) library() {
 		x.tab = ""
 	}
 	tab := ui.NewSignal(x.tab)
+	x.activeTab = tab
 	filters := newLibraryControls()
 	directory := ui.NewSignal("")
 	discovery := newDiscoveryControls(x.data.Providers)

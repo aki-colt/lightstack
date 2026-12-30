@@ -29,7 +29,7 @@ func playerGlyph(d string) *ui.SVG {
 }
 
 func (b *transportBar) icon(label, keys string, mark *ui.SVG, action func()) {
-	ui.Box().Focusable().Label(label).Tooltip(label+"  "+keys).Style(s.Padding(9), s.Radius(3), s.Hover(s.Background(wash)), control("transport")).OnClick(func() { b.focus.Focus(); action() }).Children(func() {
+	styled(ui.Box().Focusable().Label(label).Tooltip(label+"  "+keys).Style(s.Padding(9), s.Radius(3), s.Hover(s.Background(wash))), "transport", "").OnClick(func() { b.focus.Focus(); action() }).Children(func() {
 		skin.Icon("transport", transportSlots[mark], 20, func() { ui.Icon(mark).Style(s.Width(20), s.Height(20), s.TextColor(playerInk())) })
 	})
 }

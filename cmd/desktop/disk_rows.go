@@ -87,16 +87,15 @@ func (p *diskPanel) entry(dir string, e wire.DiskEntry, small bool) {
 		var clicks int
 		var touch bool
 		over := ui.NewSignal(false)
-		row := ui.Row().Style(full, s.PaddingX(14), s.PaddingY(9), s.Align(s.Center), s.Gap(10), control("row"),
-			s.Background(func() s.Color {
-				if over.Get() {
-					return dropWash
-				}
-				if selected() {
-					return s.RGBA(45, 161, 151, .21)
-				}
-				return s.Transparent
-			}))
+		row := styled(ui.Row().Style(full, s.PaddingX(14), s.PaddingY(9), s.Align(s.Center), s.Gap(10), s.Background(func() s.Color {
+			if over.Get() {
+				return dropWash
+			}
+			if selected() {
+				return s.RGBA(45, 161, 151, .21)
+			}
+			return s.Transparent
+		})), "row", "")
 		row.Focusable().Label(e.Name).OnPointer(func(ev ui.PointerEvent) {
 			if ev.Kind == ui.PointerPress {
 				clicks = ev.Clicks

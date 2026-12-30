@@ -88,7 +88,7 @@ func (b *transportBar) keyboard() {
 
 func (b *transportBar) render() {
 	b.keyboard()
-	b.focus = ui.Column().Focusable().AutoFocus().Label(tr("player.playbackControls")).Style(full, s.Padding(12), s.Gap(5), s.Background(barColor), control("player"))
+	b.focus = styled(ui.Column().Focusable().AutoFocus().Label(tr("player.playbackControls")).Style(full, s.Padding(12), s.Gap(5), s.Background(barColor)), "player", "player.bar")
 	size := b.focus.Size()
 	ui.Effect(func() {
 		if h := size.Get().Height; h > 0 {
@@ -96,7 +96,7 @@ func (b *transportBar) render() {
 		}
 	})
 	b.focus.Children(func() {
-		slider := ui.Slider(b.ratio, 0, 1).Style(control("slider")).Label(tr("player.playbackProgress")).Style(full)
+		slider := styled(ui.Slider(b.ratio, 0, 1), "slider", "player.seek").Label(tr("player.playbackProgress")).Style(full)
 		slider.OnKey(func(k ui.KeyEvent) bool {
 			if k.Mods != 0 {
 				return false
@@ -155,8 +155,8 @@ func (b *transportBar) render() {
 					b.icon(tr("library.play"), tr("player.spaceK"), playIcon, b.toggle)
 				}
 			})
-			tool("−10", func() { b.focus.Focus(); b.step(-10000) }).Style(s.TextColor(playerInk()), control("transport")).Tooltip(tr("player.back10SJ"))
-			tool("+10", func() { b.focus.Focus(); b.step(10000) }).Style(s.TextColor(playerInk()), control("transport")).Tooltip(tr("player.forward10SL"))
+			subTool("transport", "−10", func() { b.focus.Focus(); b.step(-10000) }, s.TextColor(playerInk())).Tooltip(tr("player.back10SJ"))
+			subTool("transport", "+10", func() { b.focus.Focus(); b.step(10000) }, s.TextColor(playerInk())).Tooltip(tr("player.forward10SL"))
 			ui.Text(func() string {
 				d := b.duration.Get()
 				if d <= 0 {

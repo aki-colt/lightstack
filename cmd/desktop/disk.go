@@ -81,7 +81,7 @@ func (p *diskPanel) navigate(dir string, back bool) {
 }
 
 func (p *diskPanel) pathBar(dir string) {
-	ui.Row().Style(full, s.Align(s.Center), s.Wrap(true), s.Padding(6), s.Gap(3), control("path")).Children(func() {
+	styled(ui.Row().Style(full, s.Align(s.Center), s.Wrap(true), s.Padding(6), s.Gap(3)), "path", "disk.path").Children(func() {
 		if len(p.history) > 0 {
 			pathAction("path.back", tr("common.back"), "←", func() { p.navigate(p.history[len(p.history)-1], true) })
 		}
@@ -94,10 +94,10 @@ func (p *diskPanel) pathBar(dir string) {
 		}
 		slices.Reverse(trail)
 		if dir == "" {
-			ui.Text(tr("disk.storage")).Style(s.FontSize(14), s.TextColor(quiet), control("current"))
+			styled(ui.Text(tr("disk.storage")).Style(s.FontSize(14), s.TextColor(quiet)), "current", "")
 			return
 		}
-		tool(tr("disk.storage"), func() { p.open("") }).Style(s.TextColor(quiet), control("crumb"))
+		subTool("crumb", tr("disk.storage"), func() { p.open("") }, s.TextColor(quiet))
 		for _, target := range trail {
 			separator()
 			label := path.Base(target)
@@ -105,10 +105,10 @@ func (p *diskPanel) pathBar(dir string) {
 				label = target
 			}
 			if target == dir {
-				ui.Text(label).Style(s.TextColor(ink), s.FontSize(15), s.MaxLines(2), control("current"))
+				styled(ui.Text(label).Style(s.TextColor(ink), s.FontSize(15), s.MaxLines(2)), "current", "")
 				continue
 			}
-			tool(label, func() { p.open(target) }).Style(control("crumb"))
+			subTool("crumb", label, func() { p.open(target) })
 		}
 	})
 }
@@ -133,7 +133,7 @@ func (p *diskPanel) render() {
 			rule()
 			if v.Path == "" {
 				for _, root := range p.data.DiskRoots {
-					ui.Row().Style(full, s.PaddingX(14), s.PaddingY(4), s.Align(s.Center), s.Gap(8), s.Hover(s.Background(wash)), control("row")).OnClick(func() { p.open(root) }).Children(func() {
+					styled(ui.Row().Style(full, s.PaddingX(14), s.PaddingY(4), s.Align(s.Center), s.Gap(8), s.Hover(s.Background(wash))), "row", "").OnClick(func() { p.open(root) }).Children(func() {
 						fileGlyph(true)
 						tool(root, func() { p.open(root) }).Style(s.FontSize(16))
 						ui.Box().Style(s.Grow(1))

@@ -48,7 +48,7 @@ func (p *diskPanel) actions(dir string, e wire.DiskEntry, add func(string, func(
 }
 
 func (p *diskPanel) commands(dir string, items []wire.DiskEntry) {
-	ui.Row().Style(full, s.PaddingX(8), s.PaddingY(4), s.Wrap(true), s.Align(s.Center), s.Gap(6), control("toolbar")).Children(func() {
+	styled(ui.Row().Style(full, s.PaddingX(8), s.PaddingY(4), s.Wrap(true), s.Align(s.Center), s.Gap(6)), "toolbar", "").Children(func() {
 		if p.pick != nil {
 			primary(tr("disk.useThisFolder"), func() { p.pick(dir) })
 		}

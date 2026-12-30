@@ -132,7 +132,7 @@ func (p *subtitlePicker) render(player bool) {
 				label += " · " + name
 			}
 		}
-		b := ui.Button(label).Style(s.BorderWidth(0), s.Background(s.Transparent), s.TextColor(color), s.Hover(s.Background(wash)), s.Padding(8), s.MaxLines(1)).Style(control("menu")).PopoverMenuButton(p.menu)
+		b := styled(ui.Button(label).Style(s.BorderWidth(0), s.Background(s.Transparent), s.TextColor(color), s.Hover(s.Background(wash)), s.Padding(8), s.MaxLines(1)), "menu", "").PopoverMenuButton(p.menu)
 		if msg != "" {
 			b.Tooltip(msg)
 			if !player {

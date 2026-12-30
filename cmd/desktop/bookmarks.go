@@ -133,7 +133,7 @@ func (x *screen) titleAndMarks(q *progress, back func(), capture func() (int64, 
 		if mode.Get() == "" {
 			return
 		}
-		ui.Column().Style(full, s.Padding(14), s.Gap(10), s.Background(surface), control("form")).Children(func() {
+		styled(ui.Column().Style(full, s.Padding(14), s.Gap(10), s.Background(surface)), "form", "").Children(func() {
 			switch mode.Get() {
 			case "edit":
 				note(locationLabel(kind, selection.Position) + tr("bookmarks.nameUpTo80CharactersDescription"))

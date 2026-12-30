@@ -68,7 +68,7 @@ func (p *diskPanel) branch(current, dir, label string, depth int) {
 			}
 		})
 	}
-	node := ui.Row().Style(full, s.Align(s.Center), s.Gap(4), control("row"), s.PaddingLeft(min(depth, 5)*12), s.Background(func() s.Color {
+	node := styled(ui.Row().Style(full, s.Align(s.Center), s.Gap(4), s.PaddingLeft(min(depth, 5)*12), s.Background(func() s.Color {
 		if over.Get() {
 			return dropWash
 		}
@@ -76,7 +76,7 @@ func (p *diskPanel) branch(current, dir, label string, depth int) {
 			return selectedWash
 		}
 		return s.Transparent
-	}))
+	})), "row", "")
 	p.target(node, dir, over)
 	node.Children(func() {
 		ui.Dynamic(func() {

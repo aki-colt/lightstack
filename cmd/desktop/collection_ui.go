@@ -50,7 +50,7 @@ func (x *screen) collectionBrowser() {
 		options := g.LinkOptions(parent)
 		line(func() {
 			x.heading(title)
-			searchInput(query, tr("collections.searchCollectionsTitlesOrTags"), tr("collections.searchCollections"), nil, s.Width(210))
+			searchInput("collections.search", query, tr("collections.searchCollectionsTitlesOrTags"), tr("collections.searchCollections"), nil, s.Width(210))
 			ui.Box().Style(s.Grow(1))
 			if len(options) > 0 {
 				tool(tr("collections.linkExisting"), func() { mode.Set("link") })
@@ -115,9 +115,9 @@ func (x *screen) collectionBrowser() {
 // Keep each separator with its label when a long path wraps. Use the actual
 // trail because the same folder can be reached through several parents.
 func collectionPath(g shelf.Index, trail []string, open func([]string)) {
-	ui.Row().Style(full, s.Align(s.Center), s.Wrap(true), s.Gap(3), control("path")).Children(func() {
+	styled(ui.Row().Style(full, s.Align(s.Center), s.Wrap(true), s.Gap(3)), "path", "collections.path").Children(func() {
 		link := func(label string, path []string) {
-			tool(label, func() { open(path) }).Style(s.TextColor(accent), s.MaxWidth(230), s.MaxLines(1), control("crumb")).TooltipTruncated()
+			subTool("crumb", label, func() { open(path) }, s.TextColor(accent), s.MaxWidth(230), s.MaxLines(1)).TooltipTruncated()
 		}
 		link(tr("collections.allCollections"), nil)
 		for i, id := range trail {
@@ -125,7 +125,7 @@ func collectionPath(g shelf.Index, trail []string, open func([]string)) {
 				separator()
 				name := g.CardName(id)
 				if i == len(trail)-1 {
-					ui.Text(name).Style(s.PaddingX(8), s.PaddingY(8), s.MaxWidth(230), s.FontSize(16), s.TextColor(ink), s.MaxLines(1), control("current")).TooltipTruncated()
+					styled(ui.Text(name).Style(s.PaddingX(8), s.PaddingY(8), s.MaxWidth(230), s.FontSize(16), s.TextColor(ink), s.MaxLines(1)), "current", "").TooltipTruncated()
 					return
 				}
 				link(name, trail[:i+1])

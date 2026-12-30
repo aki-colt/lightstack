@@ -32,7 +32,7 @@ func (x *screen) byDirectory(at *ui.Signal[string]) {
 			parts[child] = true
 		}
 	}
-	pathLine(func() {
+	pathLine("disk.path", func() {
 		if current != "" {
 			pathAction("path.up", tr("disk.up"), "↑", func() {
 				parent := path.Dir(current)
