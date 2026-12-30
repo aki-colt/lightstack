@@ -1,5 +1,12 @@
 # Change notes
 
+## 0.0.2
+
+- Browse LightStack Addons in Settings → Themes. Preview, install, activate and switch themes without restarting. Import the theme ZIP directly for offline use.
+- Desktop stores themes locally. Web installations and active themes follow your server account. Back up the database before upgrading from schema 18 to 19. The new table stores web themes separately from media, family membership and progress.
+- The official catalog is contacted on request. Use `-addons=` to disable online browsing or specify a trusted mirror. [Theme guide](docs/operations/addons.md).
+- Add bounded Lua execution and operator-managed source adapter updates. Theme installation does not enable media sources.
+
 ## 0.0.1
 
 First public release. Packages are unsigned and macOS builds are not notarized.

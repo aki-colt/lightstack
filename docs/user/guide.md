@@ -40,7 +40,9 @@ Choose English or Simplified Chinese at sign-in or under **Settings → Language
 
 Choose system, light or dark under **Settings → Appearance on this device**. The device saves appearance independently from density by account and instance. WebVTT captions and timed comments keep white text on a dark backing.
 
-Place the [example palette](../../internal/extensions/theme.json) in the server or local desktop `-extensions` directory. Refresh and choose **Use library colors** in settings. See the [extension guide](../../internal/extensions/README.md) for supported fields, hot updates and rollback.
+Open **Settings → Themes → Browse themes** to preview and enable a theme. For offline installation choose **Install from ZIP**, select the theme release asset and choose **Enable**. Themes stay on the desktop or, in a browser, on your server account. [Theme guide](../operations/addons.md).
+
+For an operator palette, place the [example palette](../../internal/extensions/theme.json) in the server or local desktop `-extensions` directory. Refresh and choose **Use library colors** in settings. [Extension guide](../../internal/extensions/README.md).
 
 ## Playback controls
 

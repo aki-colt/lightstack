@@ -11,3 +11,8 @@
 ## 3. Scoped styles
 - [x] 3.1 Validate resource dictionaries, bounded inheritance, page and ID resolution, paint states and visual parts.
 - [x] 3.2 Render scoped templates on both platforms and verify legacy fallback, keyboard, editing and playback.
+
+## 4. Public distribution
+- [x] 4.1 Exercise a digest-pinned release ZIP, a manual import and malformed archives.
+- [x] 4.2 Persist web themes with server-side validation and revision checks, keep native installs local.
+- [x] 4.3 Verify default discovery, activation, recovery and offline installation before tagging.

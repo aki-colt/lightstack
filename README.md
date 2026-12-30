@@ -26,7 +26,7 @@ Built with **Go and MyGo**, the lightweight desktop app renders its interface na
 - **Search across folders.** Browse covers, search by title or creator, or combine tags. Edit the details once and every collection shows the update.
 - **Organize a series in more than one place.** A collection can sit under both a genre and a creator. Each parent counts a work once, even if it appears in several subcollections.
 - **Pick up where you left off.** Sign in to the same server account to resume a film or book on another device. Give a favorite scene or page a named bookmark and a note so you can find it again later.
-- **Make the library yours.** Customize the background, surface, and accent colors for light and dark modes with the [sample theme plugin](internal/extensions/theme.json). After you install it, choose **Settings → Use library colors** on each device that should use the palette.
+- **Make the library yours.** Open **Settings → Themes** to browse [LightStack Addons](https://github.com/aki-colt/lightstack-addons), preview a theme, or [install a ZIP](docs/operations/addons.md). Switch instantly without leaving your film or book.
 - **Discovery** supports multi-catalog search, a feature still in development.
 
 ## Inside LightStack

@@ -1,14 +1,16 @@
-# Add-ons preview
+# LightStack Addons
 
 [中文](addons.zh-CN.md)
 
-## Device themes
+## Install a theme
 
-Configure the **server or standalone desktop** with `-addons https://example.org/catalog/index.json`. Use a trusted operator mirror. For local testing, HTTP is allowed on literal loopback only. No catalog is contacted on startup. A remote client uses its server. The URL must end in `/index.json` without credentials, redirects, query strings or fragments.
+Open **Settings → Themes → Browse themes**. Choose Preview or Install and enable. To install offline, choose **Install from ZIP**, select the theme release asset (not the source archive) and click Enable. Try [Hakugyokurou](https://github.com/aki-colt/lightstack-hakugyokurou-theme/releases/latest). The header mark reopens the manager during playback.
 
-In Settings → Themes, browse and inspect a screenshot. Choose Install or Install and enable. The header mark reopens the manager during playback. Restore shows the previous appearance, including an operator palette if selected. The last update across the five installed themes can be rolled back. Removing an active theme reverts the device without modifying media, progress or other accounts. Browser storage clearing also clears installed themes.
+Desktop themes stay in the local profile per library and account, even for remote connections. Browser themes and the active selection are stored on the server under your account. Other browsers get the saved selection on next login or reload. Appearance mode stays device-local. Keep up to five themes and roll back the most recent update. Restore default or uninstall without affecting media or other accounts.
 
-A schema 1 index lists immutable metadata with SHA-256 digests. Serve files beside the index or use a commit-pinned raw GitHub URL. The preview accepts API `>=1.0.0 <2.0.0` and host `>=0.0.1 <1.0.0` as exact contract strings. The package is data-only JSON up to 192 KiB. Inline PNG icons are limited to 128×128 and 24 KiB each. The library header is a bounded JPEG. Checksums bind the selected version to bytes. They do not authenticate the publisher.
+The standalone client or server contacts the [official index](https://github.com/aki-colt/lightstack-addons) on request. Disable browsing with `-addons=` or use `-addons https://example.org/catalog/index.json`. Remote clients use the server catalog. Only literal loopback allows HTTP. URLs must end in `/index.json` and exclude credentials, redirects, queries and fragments.
+
+Schema 1 metadata uses SHA-256 and sibling filenames or commit-pinned GitHub Raw URLs. Supported ranges are exactly `>=1.0.0 <2.0.0` for API and either `>=0.0.2 <1.0.0` or legacy `>=0.0.1 <1.0.0` for the host. A ZIP (≤256 KiB) contains only manifest.json (≤16 KiB, one entry with Package.URL set to theme.json and its SHA-256) and theme.json (≤192 KiB). The online entry pins the whole ZIP. The legacy JSON format still works for catalogs. Icons are PNG (≤128×128, ≤24 KiB each). Use trusted publishers. Checksums detect changed bytes but do not sign a package.
 
 ### Theme contributions
 

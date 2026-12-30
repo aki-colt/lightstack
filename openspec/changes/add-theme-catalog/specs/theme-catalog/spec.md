@@ -1,5 +1,18 @@
 ## ADDED Requirements
 
+### Requirement: Official catalog and portable installation
+The host SHALL default to the LightStack Addons index without fetching at startup. Operators MAY replace it or disable browsing. A bounded data-only ZIP SHALL work both offline and from a digest-pinned listing.
+
+#### Scenario: Two installation destinations
+- **WHEN** a user imports a ZIP or installs a listing in a native client, including a remote client
+- **THEN** only the local profile changes
+- **WHEN** a browser installs either form
+- **THEN** the authenticated library account on the server retains the themes and selection across browser sessions
+
+#### Scenario: Invalid archive or stale tab
+- **WHEN** an archive contains unexpected members, links, excessive data, mismatched identity or a stale write revision
+- **THEN** nothing is extracted or committed and the last valid theme remains usable
+
 ### Requirement: Opt-in theme catalog
 The library SHALL fetch data only from the configured catalog in response to a client request.
 

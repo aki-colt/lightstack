@@ -40,7 +40,9 @@
 
 在「设置 → 当前设备的外观」选择跟随系统、浅色或深色。选择和列表密度分别保存在本机或当前浏览器，按账号和资料库隔离。WebVTT 字幕和弹幕保持白字深底。
 
-本机或服务端可指定 `-extensions` 目录，放入[示例配色](../../internal/extensions/theme.json)，刷新后在设置里点击「使用资料库配色」。管理员可升版本更新，或通过 `rollback` 文件恢复内置配色。[扩展说明](../../internal/extensions/README.md)列出了可用字段和限制。
+进入「设置 → 主题扩展 → 浏览主题」，预览后选择「安装并启用」。离线安装时点「从 ZIP 安装」，选择主题发行页提供的 ZIP，安装后点「启用」。桌面端主题保存在本机，网页端保存在服务端当前账号下。[主题指南](../operations/addons.zh-CN.md)。
+
+管理员也可指定 `-extensions` 目录，放入[示例配色](../../internal/extensions/theme.json)，刷新后在设置里点击「使用资料库配色」。[扩展说明](../../internal/extensions/README.md)列出了可用字段和限制。
 
 ## 播放控制
 
