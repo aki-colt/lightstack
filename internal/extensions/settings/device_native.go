@@ -17,6 +17,10 @@ func directory() (string, error) {
 }
 
 func read(key string) string {
+	return readLimited(key, 32)
+}
+
+func readLimited(key string, limit int64) string {
 	dir, err := directory()
 	if err != nil {
 		return ""
@@ -26,7 +30,7 @@ func read(key string) string {
 		return ""
 	}
 	defer f.Close()
-	b, err := io.ReadAll(io.LimitReader(f, 32))
+	b, err := io.ReadAll(io.LimitReader(f, limit))
 	if err != nil {
 		return ""
 	}

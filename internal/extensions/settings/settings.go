@@ -32,6 +32,22 @@ func (a Account) Validate() error {
 // account identifier nor the server address becomes a filename.
 type Device struct{ key string }
 
+const themeLimit = 1200 << 10
+
+func (d Device) Themes() string {
+	if d.key == "" {
+		return ""
+	}
+	return readLimited(d.key+"-themes", themeLimit+1)
+}
+
+func (d Device) SaveThemes(raw string) error {
+	if d.key == "" || len(raw) > themeLimit {
+		return errors.New("invalid device themes")
+	}
+	return write(d.key+"-themes", raw)
+}
+
 func NewDevice(instance, account string) Device {
 	sum := sha256.Sum256(fmt.Appendf(nil, "%q/%q/%q", ID, instance, account))
 	return Device{key: fmt.Sprintf("lightstack-density-%x", sum)}

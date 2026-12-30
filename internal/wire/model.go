@@ -115,6 +115,8 @@ type Subtitles struct {
 	Cues                   []Cue            `json:",omitempty"`
 }
 type Reply struct {
+	HasAddons               bool              `json:",omitempty"`
+	AddonData               []byte            `json:",omitempty"`
 	Shelf                   string            `json:",omitempty"`
 	Family                  *Family           `json:",omitempty"`
 	FamilyMarks             []FamilyMark      `json:",omitempty"`

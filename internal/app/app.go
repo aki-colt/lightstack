@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aki-colt/lightstack/internal/addons"
 	"github.com/aki-colt/lightstack/internal/extensions"
 	"github.com/aki-colt/lightstack/internal/extensions/settings"
 	"github.com/aki-colt/lightstack/internal/media"
@@ -53,6 +54,7 @@ type activeClaim struct {
 	epoch   int64
 }
 type App struct {
+	Addons       *addons.Catalog
 	owner        *os.File
 	familyMu     sync.RWMutex
 	visible      map[string]wire.Item
@@ -203,6 +205,9 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 		}
 	}
 	switch c.Op {
+	case "addons.list", "addons.preview", "addons.package":
+		r.AddonData, e = a.Addons.Fetch(ctx, strings.TrimPrefix(c.Op, "addons."), c.Item, c.Revision)
+		return r, e
 	case "downloads.add", "downloads.list", "downloads.cancel", "downloads.retry", "downloads.clear":
 		return a.downloadCommand(ctx, account, user, session, c)
 	case "disk.list", "disk.mkdir", "disk.move":
@@ -357,6 +362,7 @@ func (a *App) library(ctx context.Context, user, account, shelf string) (r wire.
 	a.publishMu.RLock()
 	defer a.publishMu.RUnlock()
 	r.Palette = a.Extensions.Theme()
+	r.HasAddons = a.Addons != nil
 	r.CanManageFolders = a.scan.managers[account]
 	r.Destinations = a.destinations(account)
 	r.DiskRoots = a.disks(account)

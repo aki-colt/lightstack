@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/aki-colt/lightstack/internal/accounts"
+	"github.com/aki-colt/lightstack/internal/addons"
 	"github.com/aki-colt/lightstack/internal/app"
 	"github.com/aki-colt/lightstack/internal/extensions"
 	"github.com/aki-colt/lightstack/internal/mount"
@@ -69,6 +70,7 @@ func main() {
 	driver := flag.String("db", "sqlite", "sqlite, postgres or mariadb")
 	path := flag.String("state", "lightstack.db", "SQLite file outside media")
 	ext := flag.String("extensions", "", "administrator-managed collection package")
+	index := flag.String("addons", "", "trusted theme catalog index.json URL (opt-in)")
 	var check string
 	flag.Func("check-extensions", "validate an extension directory offline and exit", func(dir string) error {
 		if dir == "" || check != "" {
@@ -163,6 +165,12 @@ func main() {
 		log.Fatal("cannot open library or configured database")
 	}
 	defer a.Close()
+	if *index != "" {
+		a.Addons, err = addons.New(*index)
+		if err != nil {
+			log.Fatal("invalid add-on catalog URL")
+		}
+	}
 	if a.ConfigureImports(targets, users) != nil {
 		log.Fatal("check -uploader and -upload-to")
 	}

@@ -5,6 +5,14 @@ import (
 	"syscall/js"
 )
 
+func readLimited(key string, limit int64) string {
+	value := read(key)
+	if int64(len(value)) > limit {
+		return ""
+	}
+	return value
+}
+
 func read(key string) (value string) {
 	// Accessing localStorage itself can throw when storage is disabled.
 	defer func() {

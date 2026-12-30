@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/aki-colt/lightstack/internal/addons"
 	"github.com/aki-colt/lightstack/internal/app"
 	"github.com/aki-colt/lightstack/internal/client"
 	"github.com/aki-colt/lightstack/internal/extensions"
@@ -61,9 +62,10 @@ func setup() *screen {
 	remote := flag.String("server", "", "remote LightStack address")
 	profile := flag.String("state", "", "local SQLite file outside media")
 	ext := flag.String("extensions", "", "local extension directory")
+	index := flag.String("addons", "", "trusted theme catalog index.json URL for a local library")
 	flag.Parse()
 	if *remote != "" {
-		if len(trees) > 0 || len(providers) > 0 || len(targets) > 0 || *dir != "" || *profile != "" || *ext != "" {
+		if len(trees) > 0 || len(providers) > 0 || len(targets) > 0 || *dir != "" || *profile != "" || *ext != "" || *index != "" {
 			log.Fatal("choose local or remote mode")
 		}
 		return desktop(nil, *remote)
@@ -71,6 +73,14 @@ func setup() *screen {
 	lib, err := openLocal(*dir, *profile, *ext, targets, trees, providers)
 	if err != nil {
 		log.Fatal(err)
+	}
+	if *index != "" {
+		catalog, err := addons.New(*index)
+		if err != nil {
+			lib.close()
+			log.Fatal("invalid add-on catalog URL")
+		}
+		lib.api.(local).App.Addons = catalog
 	}
 	return desktop(lib, "")
 }

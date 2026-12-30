@@ -1,0 +1,126 @@
+package addons
+
+import (
+	"encoding/json/v2"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/aki-colt/lightstack/internal/extensions/settings"
+)
+
+// A package carries no code, URLs, archive entries or destination paths.
+type Package struct {
+	ID, Name, Version string
+	Palette           settings.Palette
+	Banner            []byte
+}
+type State struct {
+	Themes   []Package
+	Active   string
+	Previous *Package
+}
+
+func (p Package) valid() bool {
+	return len(p.ID) <= 96 && idPattern.MatchString(p.ID) && label(p.Name, 100) && p.Version == p.Palette.Version && p.Palette.Valid() &&
+		(len(p.Banner) == 0 || validPicture(p.Banner, 128<<10))
+}
+func (e Entry) decode(data []byte) (Package, error) {
+	var p Package
+	if !e.Compatible() || !e.valid() || len(data) > packageLimit || digest(data) != e.Package.SHA256 || json.Unmarshal(data, &p, json.RejectUnknownMembers(true)) != nil || p.ID != e.ID || p.Name != e.Name || p.Version != e.Version || !p.valid() {
+		return Package{}, ErrInvalid
+	}
+	if len(p.Banner) > 0 && !slices.Contains(e.Capabilities, "theme.header") {
+		return Package{}, ErrInvalid
+	}
+	return p, nil
+}
+func (s State) Find(id string) *Package {
+	for i := range s.Themes {
+		if s.Themes[i].ID == id {
+			return &s.Themes[i]
+		}
+	}
+	return nil
+}
+func (s State) Current() *Package { return s.Find(s.Active) }
+func Newer(a, b string) bool {
+	if !versionPattern.MatchString(a) || !versionPattern.MatchString(b) {
+		return false
+	}
+	x, y := strings.Split(a, "."), strings.Split(b, ".")
+	for i := range x {
+		l, _ := strconv.Atoi(x[i])
+		r, _ := strconv.Atoi(y[i])
+		if l != r {
+			return l > r
+		}
+	}
+	return false
+}
+func (s State) Install(e Entry, data []byte) (State, error) {
+	p, err := e.decode(data)
+	if err != nil {
+		return s, err
+	}
+	s.Themes = slices.Clone(s.Themes)
+	if old := s.Find(p.ID); old != nil {
+		if !Newer(p.Version, old.Version) {
+			return s, ErrInvalid
+		}
+		prev := *old
+		s.Previous = &prev
+		*old = p
+	} else {
+		if len(s.Themes) >= 5 {
+			return s, ErrInvalid
+		}
+		s.Themes = append(s.Themes, p)
+	}
+	return s, nil
+}
+func (s State) Remove(id string) State {
+	s.Themes = slices.DeleteFunc(slices.Clone(s.Themes), func(p Package) bool { return p.ID == id })
+	if s.Previous != nil && s.Previous.ID == id {
+		s.Previous = nil
+	}
+	if s.Active == id {
+		s.Active = ""
+	}
+	return s
+}
+func (s State) Rollback(id string) State {
+	s.Themes = slices.Clone(s.Themes)
+	if p := s.Find(id); p != nil && s.Previous != nil && s.Previous.ID == id {
+		*p = *s.Previous
+		s.Previous = nil
+	}
+	return s
+}
+func (s State) valid() bool {
+	if len(s.Themes) > 5 || s.Active != "" && s.Current() == nil {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, p := range s.Themes {
+		if seen[p.ID] || !p.valid() {
+			return false
+		}
+		seen[p.ID] = true
+	}
+	return s.Previous == nil || seen[s.Previous.ID] && s.Previous.valid() && Newer(s.Find(s.Previous.ID).Version, s.Previous.Version)
+}
+func (s State) Encode() (string, error) {
+	if !s.valid() {
+		return "", ErrInvalid
+	}
+	b, err := json.Marshal(s)
+	return string(b), err
+}
+func Load(raw string) State {
+	var s State
+	if len(raw) > 1200<<10 || json.Unmarshal([]byte(raw), &s, json.RejectUnknownMembers(true)) != nil || !s.valid() {
+		return State{}
+	}
+	return s
+}
