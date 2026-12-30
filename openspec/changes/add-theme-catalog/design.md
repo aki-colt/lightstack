@@ -14,10 +14,10 @@ The [Playnite theme guide](https://api.playnite.link/docs/tutorials/themes/intro
 
 | Playnite concept | Shared MyGo implementation | Remaining work |
 |---|---|---|
-| Constants, brushes | Validated light/dark background, surface and accent plus host contrast checks | Extend to paired primary/muted text, border, focus and control states with contrast checks |
-| Media and icons | Inline bounded PNG for brand, folders, library and collections. JPEG library.header with alpha edges | More command slots and optional sanitized vector subset. Only trusted built-in SVG today |
-| Control styles | Typed navigation font size, radius, gap, underline, icon size and header height | Shared card, menu and dialog tokens, reviewed font families |
-| Views and templates | Host-owned inline and stacked tab templates, retained labels, actions and keyboard access | More named layouts per component. No general XAML, scripts or arbitrary binding |
+| Constants, brushes | Light/dark background, surface, accent, text, muted, accent text and border. Validate text pairs and derive interaction colors | Status palettes and per-control state overrides |
+| Media and icons | Inline bounded PNG for brand, folders, library and collections. JPEG library.header with alpha edges and a non-interactive library.canvas | More command slots and optional sanitized vector subset. Only trusted built-in SVG today |
+| Control styles | Typed navigation, card and cover metrics. System font families, display size and weight. Active MyGo theme handles controls | Font asset lifetime management and per-menu presets |
+| Views and templates | Inline and stacked tabs, leading or trailing covers. Fixed command bindings and keyboard access | More named layouts per component. No general XAML, scripts or arbitrary binding |
 | Desktop / fullscreen | Shared native and WASM resolver. Cinema removes header and artwork | Optional compact presets |
 | Installer metadata | Opt-in catalog, stable ID, device-local snapshot, one latest rollback | Signed public feed, publisher trust and broader version negotiation |
 

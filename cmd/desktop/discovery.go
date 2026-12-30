@@ -13,7 +13,7 @@ import (
 )
 
 func (x *screen) sourcePreferences() {
-	heading(tr("discover.searchSources"))
+	x.heading(tr("discover.searchSources"))
 	note(tr("discover.onlyAffectsThisAccountSearchTerms"))
 	change := func(id string, on bool) {
 		if x.busy {
@@ -61,7 +61,7 @@ func newDiscoveryControls(providers []wire.Provider) discoveryControls {
 }
 
 func (x *screen) discovery(d discoveryControls, settings func()) {
-	heading(discoveryLabel(x.data.DiscoveryTitle))
+	x.heading(discoveryLabel(x.data.DiscoveryTitle))
 	selected, labels := d.selected, d.labels
 	if len(selected) == 0 {
 		note(tr("discover.noSourcesEnabledChoosePublicCatalogs"))

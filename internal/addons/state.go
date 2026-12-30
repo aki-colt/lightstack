@@ -15,6 +15,8 @@ type Package struct {
 	Palette            settings.Palette
 	Backgrounds, Icons map[Slot][]byte
 	Layout             Layout
+	Type               Typography
+	Light, Dark        Inks
 }
 type State struct {
 	Themes   []Package
@@ -31,7 +33,7 @@ func (e Entry) decode(data []byte) (Package, error) {
 	if !e.Compatible() || !e.valid() || len(data) > packageLimit || digest(data) != e.Package.SHA256 || json.Unmarshal(data, &p, json.RejectUnknownMembers(true)) != nil || p.ID != e.ID || p.Name != e.Name || p.Version != e.Version || !p.valid() {
 		return Package{}, ErrInvalid
 	}
-	for name, used := range map[string]bool{"theme.header": len(p.Backgrounds) > 0, "theme.icons": len(p.Icons) > 0, "theme.layout": p.Layout != (Layout{})} {
+	for name, used := range map[string]bool{"theme.header": len(p.Backgrounds) > 0, "theme.icons": len(p.Icons) > 0, "theme.layout": p.Layout != (Layout{}) || p.Type != (Typography{})} {
 		if used && !slices.Contains(e.Capabilities, name) {
 			return Package{}, ErrInvalid
 		}

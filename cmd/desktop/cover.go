@@ -87,7 +87,7 @@ func (x *screen) workCover(it wire.Item) {
 		return
 	}
 	show := func(b *ui.Bitmap) {
-		ui.Image(b).Fit(ui.Contain).Style(s.Width(54), s.Height(68)).Label(it.Title + tr("connections.cover"))
+		ui.Image(b).Fit(ui.Contain).Style(x.styles().Cover()).Label(it.Title + tr("connections.cover"))
 	}
 	if b := x.covers.get(id); b != nil {
 		show(b)
@@ -135,7 +135,7 @@ func (x *screen) workCover(it wire.Item) {
 func (x *screen) workTitle(it wire.Item, label string) {
 	x.workCover(it)
 	ui.Column().Style(s.Grow(1), s.MinWidth(120), s.Gap(3)).Children(func() {
-		ui.Text(it.Title).Style(s.FontSize(17), s.TextColor(ink), s.MaxLines(2))
+		ui.Text(it.Title).Style(x.styles().Title(false), s.TextColor(ink), s.MaxLines(2))
 		line := []string{label}
 		for _, part := range []string{it.Author, it.Tags} {
 			if part != "" {

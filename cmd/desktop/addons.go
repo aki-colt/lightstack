@@ -29,7 +29,7 @@ func (x *screen) loadThemes(device settings.Device) {
 func (x *screen) themeHeader() {
 	state := x.themes.Get()
 	mark := x.skin.Mark(brandMark).Style(s.Width(34), s.Height(34)).Label("LightStack")
-	if x.data.HasAddons || len(x.themes.Get().Themes) > 0 {
+	if x.data.HasAddons || len(state.Themes) > 0 {
 		mark.Focusable().Tooltip(tr("addons.menu")).OnClick(func() { x.manager.Set(true) })
 	} else {
 		mark.Tooltip("LightStack")
@@ -59,7 +59,7 @@ func (x *screen) themeDialog() {
 		d := &themeDialog{x: x, status: ui.NewSignal(""), confirm: ui.NewSignal(""), previewID: ui.NewSignal(""), preview: ui.NewSignal[*ui.Bitmap](nil), entries: ui.NewSignal[*addons.Index](nil)}
 		ui.OnCleanup(func() { d.closed = true })
 		line(func() {
-			heading(tr("addons.themes"))
+			x.heading(tr("addons.themes"))
 			ui.Box().Style(s.Grow(1))
 			button(tr("addons.close"), func() { x.manager.Set(false) })
 		})

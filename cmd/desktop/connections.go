@@ -107,7 +107,7 @@ func (x *screen) useLocal() {
 
 func (x *screen) connections() {
 	sw := x.switcher
-	heading(tr("connections.switchLibrary"))
+	x.heading(tr("connections.switchLibrary"))
 	line(func() {
 		if sw.previous != "" {
 			button(tr("common.cancel"), func() {

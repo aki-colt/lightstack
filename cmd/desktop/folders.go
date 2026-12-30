@@ -26,7 +26,7 @@ func (x *screen) folders() {
 	p := &folderPanel{screen: x, view: ui.NewSignal[*wire.FolderView](nil), message: ui.NewSignal(""), storage: ui.NewSignal(false)}
 	line(func() {
 		button(tr("scan.backToSettings"), x.refresh)
-		heading(tr("scan.scanAndStorage"))
+		x.heading(tr("scan.scanAndStorage"))
 		ui.Box().Style(s.Grow(1))
 		button(tr("scan.refreshFolders"), p.load)
 	})

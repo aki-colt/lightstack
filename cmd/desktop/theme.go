@@ -30,11 +30,6 @@ func (x *screen) applyTheme(mode string) {
 	if !settings.NewDevice(x.instance, x.data.Account).UsePalette() {
 		p = nil
 	}
-	if x.themes != nil {
-		if selected := x.themes.Peek().Current(); selected != nil {
-			p = &selected.Palette
-		}
-	}
 	if p.Valid() {
 		for target, tokens := range map[*ui.Theme]settings.Colors{light: p.Light, dark: p.Dark} {
 			target.Background = s.Hex(tokens.Background)
@@ -44,6 +39,7 @@ func (x *screen) applyTheme(mode string) {
 	}
 	light.InactiveAccent, dark.InactiveAccent = s.Color{}, s.Color{}
 	light.Focus, dark.Focus = light.Accent, dark.Accent
+	x.skin.Apply(light,dark)
 	switch mode {
 	case "light":
 		x.context.SetTheme(light)

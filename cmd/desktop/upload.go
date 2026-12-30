@@ -171,7 +171,7 @@ func (x *screen) upload() {
 				x.page.Set("library")
 			}
 		})
-		heading(tr("upload.uploadMedia"))
+		x.heading(tr("upload.uploadMedia"))
 	})
 	ui.Dynamic(func() {
 		if msg := problem.Get(); msg != "" {

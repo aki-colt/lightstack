@@ -32,3 +32,14 @@ The host SHALL resolve only declared, bounded bitmap slots and presentation toke
 #### Scenario: Invalid skin
 - **WHEN** a package uses unknown slots, oversized images, arbitrary markup or out-of-range dimensions
 - **THEN** installation fails before device storage changes
+
+### Requirement: Readable component templates
+The host SHALL resolve local font families, validated foreground pairs, decorative library scenery and bounded card metrics through shared reactive styles.
+
+#### Scenario: Hot switch while inspecting a work
+- **WHEN** a reader switches from a skin with a trailing cover and display type to the built-in appearance
+- **THEN** the open details remain and the original cover placement, type and colors return
+
+#### Scenario: Unreadable override
+- **WHEN** a package requests an external font URL, a hidden title or low contrast muted text
+- **THEN** the host rejects the package before activation

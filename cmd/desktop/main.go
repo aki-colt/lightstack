@@ -77,8 +77,18 @@ func button(label string, fn func()) ui.Element {
 func primary(label string, fn func()) {
 	button(label, fn).Style(s.Background(accent), s.TextColor(s.Palette.AccentText), s.Hover(s.Background(s.Palette.AccentHover)), s.Pressed(s.Background(s.Palette.AccentPressed)))
 }
-func heading(text string) { ui.Text(text).Style(s.FontSize(25), s.TextColor(ink), s.MaxLines(2)) }
-func note(text string)    { ui.Text(text).Style(s.FontSize(14), s.TextColor(quiet)) }
+func (x *screen) styles() skin.Live { return x.currentSkin }
+func (x *screen) currentSkin() skin.Resolver {
+	if x.themes == nil {
+		return skin.Resolve(nil)
+	}
+	x.themes.Get()
+	return x.skin
+}
+func (x *screen) heading(text string) {
+	ui.Text(text).Style(x.styles().Title(true), s.TextColor(ink), s.MaxLines(2))
+}
+func note(text string) { ui.Text(text).Style(s.FontSize(14), s.TextColor(quiet)) }
 func line(body func()) {
 	ui.Row().Style(full, s.Align(s.Center), s.Wrap(true), s.Gap(10)).Children(body)
 }
@@ -99,6 +109,11 @@ func (x *screen) view() {
 		x.watchSessions()
 	}
 	ui.Column().Style(full, s.Height(s.Fill), s.Background(paper)).Children(func() {
+		ui.Dynamic(func() {
+			if x.page.Get() == "library" {
+				x.currentSkin().Canvas()
+			}
+		})
 		ui.Dynamic(func() {
 			x.language.Get()
 			if x.cinema.Get() {
@@ -126,7 +141,7 @@ func (x *screen) view() {
 				if x.cinema.Get() {
 					return 10000
 				}
-				return 1040
+				return float32(x.currentSkin().Layout.ContentWidth)
 			}), s.AlignSelf(s.Center), s.Padding(func() float32 {
 				if x.cinema.Get() {
 					return 0
@@ -180,7 +195,7 @@ func (x *screen) login() {
 	name, key := ui.NewSignal(""), ui.NewSignal("")
 	remember, deviceName := ui.NewSignal(false), ui.NewSignal("")
 	ui.Column().Style(s.MaxWidth(380), full, s.Gap(16), s.PaddingTop(45)).Children(func() {
-		heading(tr("account.connectToLibrary"))
+		x.heading(tr("account.connectToLibrary"))
 		if x.remote != nil {
 			note(strings.TrimSuffix(x.remote.Base, "/api/v1/"))
 		}
@@ -409,13 +424,13 @@ func (x *screen) workRow(it wire.Item, edge *wire.Membership, selected *ui.Signa
 			m.Submenu(tr("library.collection")+member.Folder, func(sub *ui.Menu) { commands(sub, member) })
 		}
 	}
-	ui.Column().Style(full, s.Padding(gap), s.Gap(8), s.Background(func() s.Color {
+	ui.Column().Style(full, x.styles().Card(), s.Padding(gap), s.Gap(8), s.Background(func() s.Color {
 		if edge != nil && selected.Get() == key {
 			return selectedWash
 		}
 		return surface
 	})).Children(func() {
-		card := ui.Row().Style(full, s.Wrap(true), s.Align(s.Center), s.Gap(10)).Focusable().Label(tr("library.workActions")).PopoverMenu(menu)
+		card := ui.Row().Style(full, s.Wrap(true), s.Align(s.Center), x.styles().Gap(10)).Focusable().Label(tr("library.workActions")).PopoverMenu(menu)
 		if edge != nil {
 			card.OnClick(pick)
 			if x.data.Collections != nil {
@@ -516,7 +531,7 @@ func (x *screen) preferences() {
 		})
 	}
 	line(func() {
-		heading(tr("settings.displayAndCollections"))
+		x.heading(tr("settings.displayAndCollections"))
 		ui.Dynamic(func() {
 			if x.data.HasAddons || len(x.themes.Get().Themes) > 0 {
 				button(tr("addons.themes"), func() { x.manager.Set(true) })

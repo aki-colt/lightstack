@@ -10,6 +10,19 @@ In Settings → Themes, browse and inspect a screenshot. Choose Install or Insta
 
 A schema 1 index lists immutable metadata with SHA-256 digests. Serve files beside the index or use a commit-pinned raw GitHub URL. The preview accepts API `>=1.0.0 <2.0.0` and host `>=0.0.1 <1.0.0` as exact contract strings. The package is data-only JSON up to 192 KiB. Inline PNG icons are limited to 128×128 and 24 KiB each. The library header is a bounded JPEG. Checksums bind the selected version to bytes. They do not authenticate the publisher.
 
+### Theme contributions
+
+The host resolves semantic keys without consulting a theme's ID. Omitted values inherit defaults. The light and dark palette can add Text, Muted, OnAccent and Border. Text pairs require contrast of at least 4.5 on the base colors. The host derives hover and focus states.
+
+| Declaration | Supported slots or choices |
+|---|---|
+| Icons | `brand`, `nav.folders`, `nav.library`, `nav.collections` |
+| Backgrounds | `library.header`, `library.canvas` with a fixed 5% wash. Both stay off media surfaces |
+| Type | Body and Display family names, BodySize, HeadingSize, TitleSize, TitleWeight. The serif alias requests a platform serif. Glyph coverage depends on the device |
+| Layout | Navigation inline or stacked, Cover leading or trailing. Gap, IconSize, Indicator, FontSize, Radius, HeaderHeight, ContentWidth, CardRadius, CardBorder, CardGap, CoverWidth and Spacing |
+
+Use the theme.header capability for both backgrounds and theme.layout for typography and component metrics. Only installed fonts are selected. No custom font binaries or scripts are loaded. The old operator palette stays independent.
+
 ## Source adapters
 
 Add `-source openlibrary -source-addons /private/adapters` to the launch command. Use a private local directory outside all media and scan roots. The account must still enable Open Library in Settings. Existing embedded adapters remain available without this option.

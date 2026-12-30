@@ -15,12 +15,16 @@ import (
 // Resolver owns decoded assets for just the active theme.
 type Resolver struct {
 	Layout             addons.Layout
+	Type               addons.Typography
+	current            *addons.Package
 	icons, backgrounds map[addons.Slot]*ui.Bitmap
 }
 
 func Resolve(p *addons.Package) Resolver {
 	var r Resolver
 	if p != nil {
+		r.current = p
+		r.Type = p.Type
 		r.Layout = p.Layout
 		r.icons = map[addons.Slot]*ui.Bitmap{}
 		for k, data := range p.Icons {
@@ -34,7 +38,10 @@ func Resolve(p *addons.Package) Resolver {
 		}
 	}
 	l := &r.Layout
-	for field, def := range map[*int]int{&l.Gap: 10, &l.FontSize: 16, &l.Indicator: 3, &l.IconSize: 24, &l.HeaderHeight: 106, &l.Radius: 3} {
+	for field, def := range map[*int]int{
+		&l.Gap: 10, &l.FontSize: 16, &l.Indicator: 3, &l.IconSize: 24, &l.HeaderHeight: 106, &l.Radius: 3,
+		&l.CoverWidth: 54, &l.ContentWidth: 1040, &r.Type.TitleSize: 17, &r.Type.HeadingSize: 25, &r.Type.TitleWeight: 400,
+	} {
 		if *field == 0 {
 			*field = def
 		}

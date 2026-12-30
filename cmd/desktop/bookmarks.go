@@ -96,7 +96,7 @@ func (x *screen) titleAndMarks(q *progress, back func(), capture func() (int64, 
 		}
 		line(func() {
 			button(tr("common.back"), leave)
-			heading(x.current.Title)
+			x.heading(x.current.Title)
 			ui.Box().Style(s.Grow(1))
 			button(tr("bookmarks.addBookmark"), func() {
 				if blocked() {

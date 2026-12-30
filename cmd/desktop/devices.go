@@ -75,7 +75,7 @@ func (x *screen) devices() {
 				x.page.Set("library")
 			}
 		})
-		heading(tr("devices.signedInDevices"))
+		x.heading(tr("devices.signedInDevices"))
 		ui.Box().Style(s.Grow(1))
 		button(tr("devices.refreshList"), list)
 	})

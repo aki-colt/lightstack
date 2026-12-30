@@ -14,7 +14,7 @@ func (x *screen) familySettings() {
 		return
 	}
 	rule()
-	heading(tr("family.title"))
+	x.heading(tr("family.title"))
 	note(tr("family.info"))
 	pending := ui.NewSignal[*wire.Command](nil)
 	send := func(c wire.Command) {

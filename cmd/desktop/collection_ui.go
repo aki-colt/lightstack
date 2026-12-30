@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/aki-colt/lightstack/internal/mediafilter"
 	"github.com/aki-colt/lightstack/cmd/desktop/internal/shelf"
 	"github.com/aki-colt/lightstack/internal/locale"
+	"github.com/aki-colt/lightstack/internal/mediafilter"
 	"github.com/aki-colt/lightstack/internal/wire"
 
 	s "github.com/egoist/mygo/style"
@@ -20,7 +20,7 @@ func (x *screen) collectionBrowser() {
 	}
 	snapshot := x.data.Collections
 	if snapshot == nil {
-		heading(title)
+		x.heading(title)
 		x.collectionItems(x.shelfIndex(), "", "")
 		return
 	}
@@ -49,7 +49,7 @@ func (x *screen) collectionBrowser() {
 		query := ui.NewSignal("")
 		options := g.LinkOptions(parent)
 		line(func() {
-			heading(title)
+			x.heading(title)
 			ui.TextInput(query).Placeholder(tr("collections.searchCollectionsTitlesOrTags")).Label(tr("collections.searchCollections")).Style(s.Width(210))
 			ui.Box().Style(s.Grow(1))
 			if len(options) > 0 {
@@ -232,7 +232,7 @@ func (x *screen) collectionFolder(g shelf.Index, f wire.CollectionFolder, parent
 		}
 	}
 	over := ui.NewSignal(false)
-	ui.Column().Style(s.Grow(1), s.MinWidth(248), s.Width(280), s.Gap(6), s.Padding(10), s.Background(func() s.Color {
+	ui.Column().Style(x.styles().Card(), s.Grow(1), s.MinWidth(248), s.Width(280), s.Gap(6), s.Padding(10), s.Background(func() s.Color {
 		if over.Get() {
 			return dropWash
 		}
@@ -241,7 +241,7 @@ func (x *screen) collectionFolder(g shelf.Index, f wire.CollectionFolder, parent
 		}
 		return surface
 	})).Children(func() {
-		card := ui.Row().Style(full, s.Align(s.Center), s.Gap(12)).Focusable().Label(g.CardName(f.ID)).OnClick(enter).PopoverMenu(menu)
+		card := ui.Row().Style(full, s.Align(s.Center), x.styles().Gap(12)).Focusable().Label(g.CardName(f.ID)).OnClick(enter).PopoverMenu(menu)
 		card.OnDragOver(func(edge wire.Membership, on bool) { over.Set(on && shelf.MembershipKey(edge) != f.ID) })
 		card.OnDrop(func(edge wire.Membership, _ ui.Point) {
 			edit := favoriteDrop(edge, f.ID, shelf.Choices(x.data, edge.Item))
@@ -260,7 +260,7 @@ func (x *screen) collectionFolder(g shelf.Index, f wire.CollectionFolder, parent
 				})
 			}
 			ui.Column().Style(s.Width(0), s.Grow(1), s.Gap(5)).Children(func() {
-				ui.Text(g.CardName(f.ID)).Style(full, s.FontSize(17), s.TextColor(ink), s.MaxLines(1)).TooltipTruncated()
+				ui.Text(g.CardName(f.ID)).Style(full, x.styles().Title(false), s.TextColor(ink), s.MaxLines(1)).TooltipTruncated()
 				summary := fmt.Sprintf(tr("collections.worksD"), f.Count)
 				if children > 0 {
 					summary = fmt.Sprintf(tr("collections.worksDSubcollectionsD"), f.Count, children)

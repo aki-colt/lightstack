@@ -32,7 +32,7 @@ func (x *screen) downloads() {
 			x.page.Set("loading")
 			x.refresh()
 		})
-		heading(tr("nav.downloads"))
+		x.heading(tr("nav.downloads"))
 		if x.data.DownloadsEnabled {
 			ui.Box().Style(s.Grow(1))
 			button(tr("downloads.refreshDownloads"), p.refreshList)

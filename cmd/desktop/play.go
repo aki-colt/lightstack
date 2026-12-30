@@ -242,7 +242,7 @@ func (x *screen) reader() {
 	readingStatus(x.current, pos, text)
 	q := x.newProgress()
 	if x.current.Kind == "image" {
-		line(func() { button(tr("common.back"), q.discard); heading(x.current.Title) })
+		line(func() { button(tr("common.back"), q.discard); x.heading(x.current.Title) })
 		b, err := pageBitmap(x.entry)
 		if err != nil {
 			note(tr("player.canTReadImage"))

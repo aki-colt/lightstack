@@ -35,6 +35,12 @@ func luminance(s string) float64 {
 	return .2126*linear(c[0]) + .7152*linear(c[1]) + .0722*linear(c[2])
 }
 
+// ReadablePair checks opaque sRGB contrast, including the input format.
+func ReadablePair(a, b string) bool {
+	x, y := luminance(a), luminance(b)
+	return min(x, y) >= 0 && (max(x, y)+.05)/(min(x, y)+.05) >= 4.5
+}
+
 // Body text, muted notes, links and primary controls must remain readable.
 // The host fixes all foreground colors except links, which use the accent.
 func (c Colors) valid(dark bool) bool {

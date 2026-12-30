@@ -12,26 +12,34 @@ type Slot string
 const (
 	Brand         Slot = "brand"
 	LibraryHeader Slot = "library.header"
+	LibraryCanvas Slot = "library.canvas"
 )
 
 // Layout selects a host template. Zero dimensions inherit product defaults.
 type Layout struct {
-	Navigation                                               string
-	IconSize, HeaderHeight, Gap, Radius, FontSize, Indicator int
+	Navigation                                                         string
+	Cover                                                              string
+	CardRadius, CardBorder, CardGap, CoverWidth, ContentWidth, Spacing int
+	IconSize, HeaderHeight, Gap, Radius, FontSize, Indicator           int
 }
 
+func bounded(n, lo, hi int) bool { return n == 0 || n >= lo && n <= hi }
 func (l Layout) valid() bool {
-	bounded := func(n, lo, hi int) bool { return n == 0 || n >= lo && n <= hi }
 	return slices.Contains([]string{"", "inline", "stacked"}, l.Navigation) &&
-		bounded(l.IconSize, 16, 32) && bounded(l.HeaderHeight, 64, 126) && bounded(l.Gap, 4, 16) && bounded(l.Radius, 0, 6) && bounded(l.FontSize, 14, 18) && bounded(l.Indicator, 1, 4)
+		slices.Contains([]string{"", "leading", "trailing"}, l.Cover) &&
+		bounded(l.IconSize, 16, 32) && bounded(l.HeaderHeight, 64, 126) &&
+		bounded(l.Gap, 4, 16) && bounded(l.Radius, 0, 6) &&
+		bounded(l.FontSize, 14, 18) && bounded(l.Indicator, 1, 4) &&
+		bounded(l.CardRadius, 0, 8) && bounded(l.CardBorder, 0, 2) && bounded(l.CardGap, 6, 16) &&
+		bounded(l.CoverWidth, 44, 74) && bounded(l.ContentWidth, 840, 1440) && bounded(l.Spacing, 3, 5)
 }
 
 func (p Package) validSkin() bool {
-	if !p.Layout.valid() {
+	if !p.Layout.valid() || !p.Type.valid() || !p.Light.valid(p.Palette.Light) || !p.Dark.valid(p.Palette.Dark) {
 		return false
 	}
 	for slot, data := range p.Backgrounds {
-		if slot != LibraryHeader || !validPicture(data, 128<<10) {
+		if !slices.Contains([]Slot{LibraryHeader, LibraryCanvas}, slot) || !validPicture(data, 128<<10) {
 			return false
 		}
 	}
