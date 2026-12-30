@@ -117,6 +117,7 @@ func MountAccounts(raw string, a *app.App, web string, entries map[string]accoun
 	mux.HandleFunc("POST /api/v1/devices", h.authorized)
 	mux.HandleFunc("POST /api/v1/devices/revoke", h.authorized)
 	mux.HandleFunc("POST /api/v1/action", h.authorized)
+	mux.HandleFunc("POST /api/v1/theme", h.authorized)
 	mux.HandleFunc("POST /api/v1/upload", h.authorized)
 	mux.HandleFunc("GET /api/v1/stream/{id}", h.authorized)
 	inner := http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -157,6 +158,9 @@ func parse(w http.ResponseWriter, r *http.Request, v any) bool {
 	limit := int64(8192)
 	if _, ok := v.(*wire.Command); ok {
 		limit = 96 << 10
+		if r.URL.Path == "/api/v1/theme" {
+			limit = 352 << 10
+		}
 	}
 	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	d.DisallowUnknownFields()
@@ -218,7 +222,19 @@ func (h *api) authorized(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var cmd wire.Command
+	if r.URL.Path == "/api/v1/theme" && view == "" {
+		w.WriteHeader(401)
+		return
+	}
 	if !parse(w, r, &cmd) {
+		return
+	}
+	if (r.URL.Path == "/api/v1/theme") != (cmd.Op == "addons.import") {
+		w.WriteHeader(400)
+		return
+	}
+	if strings.HasPrefix(cmd.Op, "addons.") && view == "" {
+		w.WriteHeader(401)
 		return
 	}
 	requiresView := browser && cmd.Op != "library" || cmd.Op == "metadata.set" || cmd.Op == "sources.favorite" || strings.HasPrefix(cmd.Op, "downloads.") || strings.HasPrefix(cmd.Op, "artwork.") || strings.HasPrefix(cmd.Op, "disk.") || strings.HasPrefix(cmd.Op, "folders.") || strings.HasPrefix(cmd.Op, "collections.") || strings.HasPrefix(cmd.Op, "family.") || cmd.Shelf != ""

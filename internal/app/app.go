@@ -210,6 +210,8 @@ func (a *App) Run(ctx context.Context, user, session string, c wire.Command) (r 
 		}
 	}
 	switch c.Op {
+	case "addons.state", "addons.import", "addons.install", "addons.select", "addons.remove", "addons.rollback":
+		return a.webThemes(ctx, user, c)
 	case "addons.list", "addons.preview", "addons.package":
 		r.AddonData, e = a.Addons.Fetch(ctx, strings.TrimPrefix(c.Op, "addons."), c.Item, c.Revision)
 		return r, e

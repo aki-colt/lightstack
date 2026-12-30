@@ -88,7 +88,11 @@ func (r *Remote) Run(ctx context.Context, c wire.Command) (wire.Reply, error) {
 	if current == nil && c.Op != "library" {
 		return wire.Reply{}, ErrLogin
 	}
-	reply, err := r.post(ctx, "action", c, current)
+	path := "action"
+	if c.Op == "addons.import" {
+		path = "theme"
+	}
+	reply, err := r.post(ctx, path, c, current)
 	if err != nil {
 		return wire.Reply{}, err
 	}

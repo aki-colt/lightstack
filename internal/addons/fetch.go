@@ -57,6 +57,20 @@ func (c *Catalog) get(ctx context.Context, name string, max int) ([]byte, error)
 	return data, nil
 }
 func (c *Catalog) Fetch(ctx context.Context, op, id, hash string) ([]byte, error) {
+	return c.fetch(ctx, op, id, hash, nil)
+}
+
+// Install binds a reviewed digest to the exact entry fetched for this request.
+func (c *Catalog) Install(ctx context.Context, s State, id, hash string) (State, error) {
+	var selected Entry
+	data, err := c.fetch(ctx, "package", id, hash, &selected)
+	if err != nil {
+		return s, err
+	}
+	return s.Install(selected, data)
+}
+
+func (c *Catalog) fetch(ctx context.Context, op, id, hash string, selected *Entry) ([]byte, error) {
 	if c == nil || (op != "list" && op != "preview" && op != "package") {
 		return nil, ErrInvalid
 	}
@@ -92,6 +106,10 @@ func (c *Catalog) Fetch(ctx context.Context, op, id, hash string) ([]byte, error
 		if op == "package" && hash == e.Package.SHA256 {
 			b, err := c.get(ctx, e.Package.URL, ArchiveLimit)
 			if err == nil {
+				if selected != nil {
+					*selected = e
+					return b, nil
+				}
 				if _, err = e.decode(b); err == nil {
 					return b, nil
 				}

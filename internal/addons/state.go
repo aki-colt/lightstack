@@ -138,9 +138,13 @@ func (s State) Encode() (string, error) {
 	return string(b), err
 }
 func Load(raw string) State {
+	s, _ := ParseState(raw)
+	return s
+}
+func ParseState(raw string) (State, error) {
 	var s State
 	if len(raw) > 1200<<10 || json.Unmarshal([]byte(raw), &s, json.RejectUnknownMembers(true)) != nil || !s.valid() {
-		return State{}
+		return State{}, ErrInvalid
 	}
-	return s
+	return s, nil
 }

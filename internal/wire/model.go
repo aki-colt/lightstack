@@ -42,6 +42,7 @@ type Download struct {
 	Created                                       int64
 }
 type Command struct {
+	ThemeZIP                                  []byte         `json:",omitempty"`
 	SubtitleID                                string         `json:",omitempty"`
 	Shelf                                     string         `json:",omitempty"`
 	Target                                    string         `json:",omitempty"`
@@ -115,6 +116,7 @@ type Subtitles struct {
 	Cues                   []Cue            `json:",omitempty"`
 }
 type Reply struct {
+	ThemeRevision           string            `json:",omitempty"`
 	HasAddons               bool              `json:",omitempty"`
 	AddonData               []byte            `json:",omitempty"`
 	Shelf                   string            `json:",omitempty"`
