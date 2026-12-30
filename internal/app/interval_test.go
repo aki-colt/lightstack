@@ -11,7 +11,7 @@ import (
 
 func TestWatchInterval(t *testing.T) {
 	for _, tc := range []struct{ config, want time.Duration }{{0, 10 * time.Minute}, {time.Second, time.Second}, {-1, 0}} {
-		ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
+		ctx := t.Context()
 		a, e := Open(ctx, t.TempDir(), "sqlite", filepath.Join(t.TempDir(), "state.db"))
 		if e != nil {
 			t.Fatal(e)
@@ -22,7 +22,6 @@ func TestWatchInterval(t *testing.T) {
 			if e == nil {
 				t.Fatal("negative interval accepted")
 			}
-			cancel()
 			a.Close()
 			continue
 		}
@@ -34,20 +33,22 @@ func TestWatchInterval(t *testing.T) {
 			t.Fatal(r.Folders, e)
 		}
 		if tc.config == time.Second {
+			// Time the watch loop independently of SQLite creation and migrations.
+			watch, cancel := context.WithTimeout(ctx, 4*time.Second)
 			n := 0
 			start := time.Now()
-			a.WatchFolders(ctx, func([]wire.ScanRoot) error {
+			a.WatchFolders(watch, func([]wire.ScanRoot) error {
 				n++
 				if n == 2 {
 					cancel()
 				}
 				return nil
 			})
+			cancel()
 			if n != 2 || time.Since(start) < time.Second {
 				t.Fatal("configured timer", n, time.Since(start))
 			}
 		}
-		cancel()
 		a.Close()
 	}
 }

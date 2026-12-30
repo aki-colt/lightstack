@@ -108,7 +108,13 @@ jobs:
           scratch="$(mktemp -d "$RUNNER_TEMP/lightstack.XXXXXXXX")"
           physical="$(cd "$scratch" && pwd -P)"
           printf 'GOTMPDIR=%s\nTMPDIR=%s\n' "$physical" "$physical" >> "$GITHUB_ENV"
-      - run: go test -count=1 ./...
+      - name: Native tests
+        shell: bash
+        run: |
+          # Keep concurrent SQLite fixture creation bounded on shared Windows disks.
+          opts=()
+          if [[ "$RUNNER_OS" == Windows ]]; then opts+=(-p 2); fi
+          go test "${opts[@]}" -count=1 ./...
       - name: Native build and isolated CLI smoke test
         shell: bash
         run: python scripts/release.py build "$TARGET" "$VERSION"
