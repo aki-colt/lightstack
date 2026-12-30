@@ -54,3 +54,14 @@ The host SHALL apply validated role styles, state colors and optional icons to s
 #### Scenario: Reject unsafe customization
 - **WHEN** a package requests an unknown role, appearance, asset slot, external font or unsafe dimension
 - **THEN** installation fails without changing the active theme
+
+### Requirement: Scoped visual resources
+The host SHALL resolve versioned resources by type, role, page and stable component ID, then apply state paints without changing commands, labels or editor lifetime.
+
+#### Scenario: Neighbor isolation
+- **WHEN** a theme derives a style for nav.settings and changes the library search layout
+- **THEN** nav.refresh and other pages keep their own inherited defaults, and switching themes retains text and keyboard focus
+
+#### Scenario: Safe parts
+- **WHEN** a package contains an invalid template, cycle, missing resource, unsupported version or untrusted image
+- **THEN** the host rejects it before changing device settings

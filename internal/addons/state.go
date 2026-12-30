@@ -17,6 +17,7 @@ type Package struct {
 	Layout             Layout
 	Type               Typography
 	Controls           map[Role]Control
+	Sheet              *Sheet `json:",omitempty"`
 	Light, Dark        Inks
 }
 type State struct {
@@ -34,7 +35,11 @@ func (e Entry) decode(data []byte) (Package, error) {
 	if !e.Compatible() || !e.valid() || len(data) > packageLimit || digest(data) != e.Package.SHA256 || json.Unmarshal(data, &p, json.RejectUnknownMembers(true)) != nil || p.ID != e.ID || p.Name != e.Name || p.Version != e.Version || !p.valid() {
 		return Package{}, ErrInvalid
 	}
-	for name, used := range map[string]bool{"theme.header": len(p.Backgrounds) > 0, "theme.icons": len(p.Icons) > 0, "theme.layout": p.Layout != (Layout{}) || p.Type != (Typography{}) || len(p.Controls) > 0} {
+	for name, used := range map[string]bool{
+		"theme.header": len(p.Backgrounds) > 0,
+		"theme.icons":  len(p.Icons) > 0 || p.Sheet != nil && len(p.Sheet.Images) > 0,
+		"theme.layout": p.Sheet != nil || p.Layout != (Layout{}) || p.Type != (Typography{}) || len(p.Controls) > 0,
+	} {
 		if used && !slices.Contains(e.Capabilities, name) {
 			return Package{}, ErrInvalid
 		}
@@ -121,6 +126,9 @@ func (s State) Encode() (string, error) {
 		return "", ErrInvalid
 	}
 	b, err := json.Marshal(s)
+	if len(b) > 1200<<10 {
+		return "", ErrInvalid
+	}
 	return string(b), err
 }
 func Load(raw string) State {

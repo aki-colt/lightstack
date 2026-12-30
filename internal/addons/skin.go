@@ -40,7 +40,7 @@ func (p Package) validSkin() bool {
 			return false
 		}
 	}
-	if !p.Layout.valid() || !p.Type.valid() || !p.Light.valid(p.Palette.Light) || !p.Dark.valid(p.Palette.Dark) {
+	if !p.Sheet.valid(p) || !p.Layout.valid() || !p.Type.valid() || !p.Light.valid(p.Palette.Light) || !p.Dark.valid(p.Palette.Dark) {
 		return false
 	}
 	for slot, data := range p.Backgrounds {
@@ -49,16 +49,23 @@ func (p Package) validSkin() bool {
 		}
 	}
 	for slot, data := range p.Icons {
-		if !slices.Contains(iconSlots, slot) || len(data) > 24<<10 {
+		if !slices.Contains(iconSlots, slot) || !validPNG(data, 128) {
 			return false
 		}
-		cfg, err := png.DecodeConfig(bytes.NewReader(data))
-		if err != nil || cfg.Width > 128 || cfg.Height > 128 || cfg.Width < 1 || cfg.Height < 1 {
-			return false
-		}
-		if _, err = png.Decode(bytes.NewReader(data)); err != nil {
-			return false
-		}
+	}
+	return true
+}
+
+func validPNG(data []byte, limit int) bool {
+	if len(data) > 24<<10 {
+		return false
+	}
+	cfg, err := png.DecodeConfig(bytes.NewReader(data))
+	if err != nil || cfg.Width > limit || cfg.Height > limit || cfg.Width < 1 || cfg.Height < 1 {
+		return false
+	}
+	if _, err = png.Decode(bytes.NewReader(data)); err != nil {
+		return false
 	}
 	return true
 }

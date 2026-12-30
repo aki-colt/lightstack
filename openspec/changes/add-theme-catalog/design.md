@@ -25,4 +25,12 @@ Only the desktop skin package knows about MyGo images. Portable validation runs 
 
 ## Exercise
 
+### Scoped resources
+
+Playnite's DefaultControls/Button.xaml reads brushes and uses a ContentPresenter. DerivedStyles/PlayButton.xaml inherits a named base. Views/LibraryDetailsView.xaml supplies named parts to Controls/Views/BaseGamesView.cs. See the [official guide](https://api.playnite.link/docs/tutorials/themes/introduction.html) and [source](https://github.com/JosefNemec/Playnite/tree/4bd8314f74b8cf9a4fb2001263e7629b93cd6169/source/Playnite.DesktopApp).
+
+Use an optional versioned sheet. Pure Go validates bounded keys, local resources and acyclic named styles before persistence. Templates select an arrangement of fixed host parts. Every editor, action, accessible name, event and decoder stays owned by the host. A per-window resolver caches only used page/role/ID combinations for the active package. MyGo draws textures under content and clips to the control. No dynamic code or filesystem references. Legacy packages need no conversion.
+
+### Local verification
+
 Serve a test catalog on loopback. Pass `-addons http://127.0.0.1:8765/index.json` on the standalone desktop or server. Open Settings → Themes, inspect the preview and install. Reopen through the mark during paused playback. Test a malformed update, a valid update, rollback, restore and removal. Verify that media, seek position and appearance mode persist. Check narrow widths and tab navigation.
