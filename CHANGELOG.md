@@ -1,5 +1,11 @@
 # Change notes
 
+## 0.0.3
+
+- Find language, appearance, density and collection order in labeled dropdowns. Settings now groups related choices, uses switches for on/off options and adapts to narrow windows.
+- Browse community themes or install a ZIP from a more compact dialog that explains where the theme is saved.
+- Keep cover images with their works in the library and CLI search. You can still find the image in its original folder, or edit or collect it as a separate work.
+
 ## 0.0.2
 
 - Browse LightStack Addons in Settings → Themes. Preview, install, activate and switch themes without restarting. Import the theme ZIP directly for offline use.
