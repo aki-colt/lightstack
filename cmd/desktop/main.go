@@ -29,6 +29,7 @@ type screen struct {
 	themes          *ui.Signal[*addons.State]
 	manager         *ui.Signal[bool]
 	themeScope      settings.Device
+	themeRevision   string
 	language        *ui.Signal[string]
 	covers          coverCache
 	cinema          *ui.Signal[bool]
@@ -529,11 +530,7 @@ func (x *screen) preferences() {
 	}
 	line(func() {
 		x.heading(tr("settings.displayAndCollections"))
-		ui.Dynamic(func() {
-			if x.data.HasAddons || len(x.themes.Get().Themes) > 0 {
-				button(tr("addons.themes"), func() { x.manager.Set(true) })
-			}
-		})
+		button(tr("addons.themes"), func() { x.manager.Set(true) })
 	})
 	x.themeSelector()
 	line(func() {

@@ -1,8 +1,12 @@
 package main
 
 import (
+	"errors"
+	"runtime"
+
 	"github.com/aki-colt/lightstack/cmd/desktop/internal/skin"
 	"github.com/aki-colt/lightstack/internal/addons"
+	"github.com/aki-colt/lightstack/internal/client"
 	"github.com/aki-colt/lightstack/internal/extensions/settings"
 	"github.com/aki-colt/lightstack/internal/wire"
 	s "github.com/egoist/mygo/style"
@@ -15,12 +19,17 @@ func (x *screen) resetThemes() {
 	}
 	x.manager.Set(false)
 	x.themeScope = settings.Device{}
+	x.themeRevision = ""
 	x.setThemes(&addons.State{})
 }
 
 func (x *screen) loadThemes(device settings.Device) {
 	if x.themes != nil && device != x.themeScope {
 		x.themeScope = device
+		if runtime.GOOS == "js" {
+			x.syncWebThemes()
+			return
+		}
 		state := addons.Load(device.Themes())
 		x.setThemes(&state)
 	}
@@ -29,7 +38,7 @@ func (x *screen) loadThemes(device settings.Device) {
 func (x *screen) themeHeader() {
 	state := x.themes.Get()
 	mark := x.skin.Mark(brandMark).Style(s.Width(34), s.Height(34)).Label("LightStack")
-	if x.data.HasAddons || len(state.Themes) > 0 {
+	if x.data.Account != "" {
 		mark.Focusable().Tooltip(tr("addons.menu")).OnClick(func() { x.manager.Set(true) })
 	} else {
 		mark.Tooltip("LightStack")
@@ -68,12 +77,13 @@ func (x *screen) themeDialog() {
 				ui.Dynamic(func() {
 					st := x.themes.Get()
 					if len(st.Themes) > 0 {
-						note(tr("addons.installed"))
+						note(themeLabel("addons.installed", "addons.onServer"))
 					}
 					for _, p := range st.Themes {
 						d.installed(p, *st)
 					}
 				})
+				button(tr("addons.zip"), d.importZIP)
 				if x.data.HasAddons {
 					ui.Dynamic(func() {
 						title := tr("addons.browse")
@@ -108,6 +118,91 @@ func (x *screen) themeDialog() {
 	})
 }
 
+func themeLabel(local, web string) string {
+	if runtime.GOOS == "js" {
+		return tr(web)
+	}
+	return tr(local)
+}
+
+func (x *screen) applyWebThemes(r wire.Reply) bool {
+	s, err := addons.ParseState(string(r.AddonData))
+	if err != nil {
+		return false
+	}
+	x.themeRevision = r.ThemeRevision
+	x.setThemes(&s)
+	x.applyTheme(x.themeScope.Appearance())
+	return true
+}
+
+func (x *screen) syncWebThemes() {
+	fail := func(error) { x.notice.Set(tr("addons.syncError")) }
+	x.withFeedback(x.command(wire.Command{Op: "addons.state"}), func(r wire.Reply) {
+		if !x.applyWebThemes(r) {
+			fail(nil)
+		}
+	}, fail)
+}
+
+func (d *themeDialog) web(cmd wire.Command) {
+	x := d.x
+	if x.busy || d.closed {
+		return
+	}
+	cmd.Stamp = x.themeRevision
+	d.status.Set(tr("addons.loading"))
+	x.withFeedback(x.command(cmd), func(r wire.Reply) {
+		ok := x.applyWebThemes(r)
+		if !d.closed {
+			d.confirm.Set("")
+			if ok {
+				d.status.Set(tr("addons.serverSaved"))
+			} else {
+				d.status.Set(tr("addons.syncError"))
+			}
+		}
+	}, func(err error) {
+		if errors.Is(err, client.ErrConflict) {
+			x.syncWebThemes()
+			if !d.closed {
+				d.status.Set(tr("addons.changed"))
+			}
+		} else if !d.closed {
+			d.status.Set(tr("addons.error"))
+		}
+	})
+}
+
+func (d *themeDialog) importZIP() {
+	if d.x.busy {
+		return
+	}
+	gen := d.x.generation
+	d.x.pickTheme(func(data []byte, err error) {
+		if d.closed || gen != d.x.generation {
+			return
+		}
+		if err != nil || d.x.busy {
+			d.status.Set(tr("addons.error"))
+			return
+		}
+		if data == nil {
+			return
+		}
+		if runtime.GOOS == "js" {
+			d.web(wire.Command{Op: "addons.import", ThemeZIP: data})
+			return
+		}
+		next, err := d.x.themes.Peek().Import(data)
+		if err != nil {
+			d.status.Set(tr("addons.error"))
+			return
+		}
+		d.save(next)
+	})
+}
+
 func (d *themeDialog) save(s addons.State) {
 	x := d.x
 	raw, err := s.Encode()
@@ -122,6 +217,13 @@ func (d *themeDialog) save(s addons.State) {
 }
 
 func (d *themeDialog) installed(p addons.Package, snapshot addons.State) {
+	change := func(op, id string, s addons.State) {
+		if runtime.GOOS == "js" {
+			d.web(wire.Command{Op: op, Item: id})
+			return
+		}
+		d.save(s)
+	}
 	ui.Column().Style(full, s.Background(surface), s.Padding(12), s.Gap(8)).Children(func() {
 		line(func() {
 			ui.Text(p.Name + "  " + p.Version).Style(s.TextColor(ink))
@@ -131,17 +233,17 @@ func (d *themeDialog) installed(p addons.Package, snapshot addons.State) {
 		})
 		line(func() {
 			if d.confirm.Get() == p.ID {
-				button(tr("addons.confirm"), func() { d.save(snapshot.Remove(p.ID)) })
+				button(tr("addons.confirm"), func() { change("addons.remove", p.ID, snapshot.Remove(p.ID)) })
 				tool(tr("addons.cancel"), func() { d.confirm.Set("") })
 				return
 			}
 			if snapshot.Active == p.ID {
-				button(tr("addons.restore"), func() { snapshot.Active = ""; d.save(snapshot) })
+				button(tr("addons.restore"), func() { snapshot.Active = ""; change("addons.select", "", snapshot) })
 			} else {
-				primary(tr("addons.use"), func() { snapshot.Active = p.ID; d.save(snapshot) })
+				primary(tr("addons.use"), func() { snapshot.Active = p.ID; change("addons.select", p.ID, snapshot) })
 			}
 			if snapshot.Previous != nil && snapshot.Previous.ID == p.ID {
-				button(tr("addons.rollback"), func() { d.save(snapshot.Rollback(p.ID)) })
+				button(tr("addons.rollback"), func() { change("addons.rollback", p.ID, snapshot.Rollback(p.ID)) })
 			}
 			tool(tr("addons.remove"), func() { d.confirm.Set(p.ID) })
 		})
@@ -217,12 +319,16 @@ func (d *themeDialog) listing(e addons.Entry) {
 	})
 }
 func (d *themeDialog) install(e addons.Entry, enable bool) {
+	if old := d.x.themes.Peek(); len(old.Themes) >= 5 && old.Find(e.ID) == nil {
+		d.status.Set(tr("addons.limit"))
+		return
+	}
+	if runtime.GOOS == "js" {
+		d.web(wire.Command{Op: "addons.install", Item: e.ID, Revision: e.Package.SHA256, Enabled: enable})
+		return
+	}
 	d.request(wire.Command{Op: "addons.package", Item: e.ID, Revision: e.Package.SHA256}, func(data []byte) bool {
 		old := d.x.themes.Peek()
-		if len(old.Themes) >= 5 && old.Find(e.ID) == nil {
-			d.status.Set(tr("addons.limit"))
-			return true
-		}
 		next, err := old.Install(e, data)
 		if err != nil {
 			return false
