@@ -7,5 +7,7 @@
 - [x] 2.2 Verify native and browser installation, updates, rollback, defaults and removal.
 - [x] 2.3 Validate control roles, icon slots and interaction states. Keep editors mounted during changes.
 - [x] 2.4 Exercise search, breadcrumbs and upload with a temporary library on both renderers.
-- [ ] 3.1 Validate resource dictionaries, bounded inheritance, page and ID resolution, paint states and visual parts.
-- [ ] 3.2 Render scoped templates on both platforms and verify legacy fallback, keyboard, editing and playback.
+
+## 3. Scoped styles
+- [x] 3.1 Validate resource dictionaries, bounded inheritance, page and ID resolution, paint states and visual parts.
+- [x] 3.2 Render scoped templates on both platforms and verify legacy fallback, keyboard, editing and playback.

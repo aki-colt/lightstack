@@ -43,6 +43,53 @@
 - 本机字体 `Font`，字号 `Size` 13–18，字重 `Weight` 400–700，步长 100。圆角 `Radius` 1–8，边框 `Border` 1–2，内边距 `PaddingX` 1–18、`PaddingY` 1–12，间隔 `Gap` 1–14，最小高度 `MinHeight` 24–48。零值继承。图标大小 `IconSize` 14–24，图文按钮和搜索框的 `IconSide` 可选 `leading` 或 `trailing`。
 - 宿主保留点击区域、选中反馈、文本截断、媒体画面和事件处理。系统文件对话框、操作系统菜单、输入法候选窗和滑杆滑块等框架内部绘制细节不在模板范围内。旧预览版会拒绝未知字段或图标。
 
+### 分层样式与控件模板
+
+可选的 `Sheet` v1 需要支持样式表的预览宿主，并声明 `theme.layout`。原有 Controls 包仍可直接使用。下面的片段还需声明 `theme.icons`，并在包的 Icons 中提供 `nav.collections`、`brand`、`action.search`、`action.upload` 四个 PNG。设置按钮继承边框并加上樱花，刷新按钮沿用原来的工具样式。
+
+```json
+{
+  "Sheet": {
+    "Version": 1,
+    "Colors": {
+      "plum": {"Light": "#793C59", "Dark": "#FAC3DB"},
+      "paper": {"Light": "#FFF8FA", "Dark": "#34304B"}
+    },
+    "Styles": {
+      "base": {"Foreground": "@plum", "Background": "@paper", "Metrics": {"Border": 1}},
+      "petal": {"BasedOn": "base", "BorderColor": "@plum", "Metrics": {"Radius": 3}}
+    },
+    "Types": {"editor": {"BorderColor": "@plum"}},
+    "Roles": {"path": {"BasedOn": "base"}},
+    "Pages": {"library": {"search": {"BasedOn": "base", "Metrics": {"MinHeight": 42}}}},
+    "IDs": {
+      "nav.settings": {"BasedOn": "petal", "Icon": "nav.collections", "Template": "icon-label"},
+      "library.search": {
+        "Template": "editor-icon", "States": {"focus": {"BorderColor": "@plum"}},
+        "Art": {"Image": "brand", "Opacity": 15, "Align": "right", "MinWidth": 360}
+      },
+      "upload.choose": {"Template": "icon-above"}
+    }
+  }
+}
+```
+
+宿主先应用默认值与 Controls，再依次应用类型 → 角色 → 页面内角色 → 组件 ID → 当前状态。每层可用 `BasedOn` 继承最多八层命名样式，只需填入想覆盖的属性。未知选择器、循环继承、缺失资源与不兼容的模板均会阻止安装。
+
+- Types 按控件类型分组。按钮用 `button`，文本框用 `editor`，容器用 `panel`，路径文字用 `label`，勾选与下拉用 `choice`，滑杆用 `range`。角色名与 Metrics 取值见上文 Controls。
+- Pages 在 `library collections folders settings discovery upload movie reader downloads devices connections login scan` 下按角色覆盖。同一角色要区分单个控件时，使用与界面语言、排列顺序无关的稳定 ID。
+
+- `nav.refresh nav.settings nav.downloads nav.upload`
+- `library.search collections.search discovery.search library.filter`
+- `disk.path collections.path upload.path upload.choose upload.submit`
+- `themes.dialog player.bar player.seek player.volume`
+
+Foreground、Background 和 BorderColor 支持 `#RRGGBB` 或 `@名称`。在 `States` 下的 hover、focus、pressed、disabled 中也可指定这三项。命名颜色须同时提供 Light 和 Dark。请成对设置清晰的前景与底色，并在实际贴图上检查叠加状态。
+
+`Icon` 和 `Art.Image` 引用包内图标或 `Sheet.Images` 中的命名资源。后者需要 `theme.icons`，最多 12 张 base64 PNG，每张不超过 256×256 和 24 KiB。整包大小限制不变，最多 16 种贴图组合、48 个颜色和 32 个命名样式。Opacity 必填，范围为 1–35%。Fit 可选 contain（默认）、cover、stretch，Align 可选 left、center（默认）、right。MinWidth 可选 1–1440 个逻辑单位，控件较窄时自动隐藏贴图。输入框保留原生文字绘制，装饰以低透明度叠加。
+
+复合按钮可选 `icon-label`、`label-icon`、`icon-above`、`icon-below`，搜索框可选 `editor-icon`、`icon-editor`。模板只排列宿主已有部件，不能注入事件、任意视图树、绑定或脚本。
+
 ## 来源适配器
 
 启动参数示例为 `-source openlibrary -source-addons /private/adapters`。目录应位于所有媒体和扫描目录外，仅管理员可写。账号仍需在设置中启用来源。不指定新目录时沿用内置适配器。

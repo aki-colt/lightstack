@@ -43,6 +43,53 @@ Declare `theme.layout` for the optional `Controls` map and `theme.icons` for PNG
 - Use an installed `Font`, `Size` 13–18, `Weight` 400–700 in steps of 100, `Radius` 1–8, `Border` 1–2, `PaddingX` 1–18, `PaddingY` 1–12, `Gap` 1–14 or `MinHeight` 24–48. Zero inherits. `IconSize` is 14–24 and `IconSide` is `leading` or `trailing` on compound actions and search.
 - The host retains hit targets, selection, text truncation, media surfaces and event handling. System file dialogs, OS menus, IME candidates and toolkit-drawn internals such as slider thumbs are outside this template API. Older preview hosts reject unknown fields or icons.
 
+### Scoped styles and templates
+
+The optional `Sheet` v1 needs a sheet-aware preview host and `theme.layout`. Older Controls packages still work. For this fragment include `theme.icons` and supply the PNGs for `nav.collections`, `brand`, `action.search` and `action.upload` in the package's Icons map. Settings inherits a border and a blossom. Refresh keeps its existing tool style.
+
+```json
+{
+  "Sheet": {
+    "Version": 1,
+    "Colors": {
+      "plum": {"Light": "#793C59", "Dark": "#FAC3DB"},
+      "paper": {"Light": "#FFF8FA", "Dark": "#34304B"}
+    },
+    "Styles": {
+      "base": {"Foreground": "@plum", "Background": "@paper", "Metrics": {"Border": 1}},
+      "petal": {"BasedOn": "base", "BorderColor": "@plum", "Metrics": {"Radius": 3}}
+    },
+    "Types": {"editor": {"BorderColor": "@plum"}},
+    "Roles": {"path": {"BasedOn": "base"}},
+    "Pages": {"library": {"search": {"BasedOn": "base", "Metrics": {"MinHeight": 42}}}},
+    "IDs": {
+      "nav.settings": {"BasedOn": "petal", "Icon": "nav.collections", "Template": "icon-label"},
+      "library.search": {
+        "Template": "editor-icon", "States": {"focus": {"BorderColor": "@plum"}},
+        "Art": {"Image": "brand", "Opacity": 15, "Align": "right", "MinWidth": 360}
+      },
+      "upload.choose": {"Template": "icon-above"}
+    }
+  }
+}
+```
+
+The resolver starts with host defaults and Controls, then applies type → role → page/role → ID → active state. A rule inherits up to eight named ancestors via `BasedOn`. Set only the fields you need. Unknown selectors, cycles, unresolved resources and incompatible templates fail installation.
+
+- Types group buttons (`button`), text fields (`editor`), containers (`panel`), path text (`label`), toggles and selects (`choice`), and sliders (`range`). Roles and Metrics follow Controls above.
+- Pages accept role maps under `library collections folders settings discovery upload movie reader downloads devices connections login scan`. Use stable IDs to target one instance regardless of language or position.
+
+- `nav.refresh nav.settings nav.downloads nav.upload`
+- `library.search collections.search discovery.search library.filter`
+- `disk.path collections.path upload.path upload.choose upload.submit`
+- `themes.dialog player.bar player.seek player.volume`
+
+Use `#RRGGBB` or `@name` for Foreground, Background and BorderColor, including in `States` under hover, focus, pressed or disabled. A named color needs both Light and Dark. Supply readable pairs and check combined states on the actual artwork.
+
+`Icon` and `Art.Image` refer to packaged icons or `Sheet.Images` (up to 12 named base64 PNGs, each ≤256×256 and ≤24 KiB, requires `theme.icons`). Up to 16 distinct fills, 48 colors and 32 named styles fit within the package budget. Set Opacity to 1–35 percent. Fit accepts contain (default), cover or stretch. Align accepts left, center (default) or right. Optional MinWidth (1–1440 logical units) hides decoration on small controls. Editors keep their own text rendering with artwork overlaid at low opacity.
+
+Use `icon-label`, `label-icon`, `icon-above` or `icon-below` on compound buttons and `editor-icon` or `icon-editor` on searches. These presets arrange existing parts. No new handlers, arbitrary view trees, bindings or scripts are accepted.
+
 ## Source adapters
 
 Add `-source openlibrary -source-addons /private/adapters` to the launch command. Use a private local directory outside all media and scan roots. The account must still enable Open Library in Settings. Existing embedded adapters remain available without this option.
