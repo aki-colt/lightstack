@@ -46,3 +46,17 @@ func TestScopedSheet(t *testing.T) {
 		t.Fatal("future sheet")
 	}
 }
+
+func TestSheetCompositionGuards(t *testing.T) {
+	s := &Sheet{Version: 1, Styles: map[string]Rule{"parent": {Paint: Paint{Foreground: "#000000"}}}}
+	for _, bad := range []Rule{
+		{BasedOn: "parent", Paint: Paint{Background: "#111111"}},
+		{BasedOn: "parent", States: map[string]Paint{"hover": {Background: "#111111"}}},
+		{Template: "icon-above"},
+	} {
+		s.IDs = map[string]Rule{"library.search": bad}
+		if s.valid(Package{}) {
+			t.Errorf("accepted incompatible search template %+v", bad)
+		}
+	}
+}

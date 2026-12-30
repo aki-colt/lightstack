@@ -23,6 +23,7 @@ type Texture struct {
 	Image      Slot
 	Fit, Align string
 	Opacity    int
+	MinWidth   int
 }
 type Rule struct {
 	BasedOn, Template string
@@ -135,7 +136,71 @@ func (s *Sheet) valid(p Package) bool {
 			return false
 		}
 	}
-	return checkRoles(s.Roles)
+	if !checkRoles(s.Roles) {
+		return false
+	}
+	for _, page := range append([]string{""}, pages...) {
+		if page != "" && s.Pages[page] == nil {
+			continue
+		}
+		for _, role := range roles {
+			if !s.composable(page, role, "") {
+				return false
+			}
+		}
+		for id := range s.IDs {
+			if !s.composable(page, components[id], id) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func (p Paint) overlay(other Paint) Paint {
+	if other.Foreground != "" {
+		p.Foreground = other.Foreground
+	}
+	if other.Background != "" {
+		p.Background = other.Background
+	}
+	if other.BorderColor != "" {
+		p.BorderColor = other.BorderColor
+	}
+	return p
+}
+
+// Check the resulting pairs as well as individual declarations. A state may
+// inherit one side of its text/background pair from a different layer.
+func (s *Sheet) composable(page string, role Role, id string) bool {
+	var base Paint
+	var template string
+	states := map[string]Paint{}
+	for _, rule := range s.Layers(page, role, id) {
+		base = base.overlay(rule.Paint)
+		if rule.Template != "" {
+			template = rule.Template
+		}
+		for name, p := range rule.States {
+			states[name] = states[name].overlay(p)
+		}
+	}
+	if !s.paintOK(base) {
+		return false
+	}
+	for _, state := range states {
+		if !s.paintOK(base.overlay(state)) {
+			return false
+		}
+	}
+	switch template {
+	case "":
+		return true
+	case "editor-icon", "icon-editor":
+		return role == "search"
+	default:
+		return class(role) == "button"
+	}
 }
 func (s *Sheet) ruleOK(p Package, r Rule) bool {
 	if _, ok := s.chain(r); !ok || !s.paintOK(r.Paint) || !r.Metrics.valid() {
@@ -151,7 +216,7 @@ func (s *Sheet) ruleOK(p Package, r Rule) bool {
 		if s.Images[a.Image] == nil && p.Icons[a.Image] == nil {
 			return false
 		}
-		if !slices.Contains([]string{"", "contain", "cover", "stretch"}, a.Fit) || !slices.Contains([]string{"", "left", "center", "right"}, a.Align) || a.Opacity < 1 || a.Opacity > 35 {
+		if !slices.Contains([]string{"", "contain", "cover", "stretch"}, a.Fit) || !slices.Contains([]string{"", "left", "center", "right"}, a.Align) || a.Opacity < 1 || a.Opacity > 35 || !bounded(a.MinWidth, 1, 1440) {
 			return false
 		}
 	}
