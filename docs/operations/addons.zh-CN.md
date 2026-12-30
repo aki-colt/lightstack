@@ -23,6 +23,26 @@
 
 两处背景声明 theme.header，字体与组件布局声明 theme.layout。仅选择设备字体，不加载字体二进制和脚本。原有管理员配色独立保留。
 
+### 控件样式
+
+可选的 `Controls` 声明需要 `theme.layout`，PNG 图标声明需要 `theme.icons`。原生和浏览器共用控件模板。下面的主题包片段会在有搜索图标时把它放在输入框右侧，给文字留出空间。
+
+```json
+{"Controls":{"search":{"Face":"paper","Focus":"surface","Border":1,"IconSide":"trailing","IconSize":20},"upload":{"Face":"accent","Hover":"shade","Pressed":"tint","Weight":600}}}
+```
+
+| 用途 | 宿主模板与可选图标 |
+|---|---|
+| `button primary tool toolbar upload filter` | 带文字的操作和工具栏。图标有 `action.upload`、`action.filter`，发现页签可使用 `nav.discovery` |
+| `input search select check form` | 单行、密码、多行、自动补全、选择、勾选与表单容器。搜索继承输入框样式，内嵌 `action.search` |
+| `path crumb current separator row` | 磁盘、上传目标、收藏路径和树形、列表行。图标有 `path.back`、`path.up`、`path.separator`、`file.folder`、`file.document` |
+| `menu dialog` | 更多、倍速、字幕菜单入口和主题弹窗。`action.menu` 可替换省略号 |
+| `player transport slider` | 播放栏、播放操作和滑杆容器。图标有 `player.play`、`player.pause`、`player.mute`、`player.sound`、`player.expand`、`player.shrink` |
+
+- 常态、悬停、焦点、按下和禁用分别用 `Face`、`Hover`、`Focus`、`Pressed`、`Disabled`，只在具有该状态的控件生效。前景与底色成对选用 `plain`、`paper`、`surface`、`muted`、`tint`、`shade`、`accent` 或 `cinema`。播放栏建议用 cinema，浅色模式也保持深底，文字随深色配色变化。
+- 本机字体 `Font`，字号 `Size` 13–18，字重 `Weight` 400–700，步长 100。圆角 `Radius` 1–8，边框 `Border` 1–2，内边距 `PaddingX` 1–18、`PaddingY` 1–12，间隔 `Gap` 1–14，最小高度 `MinHeight` 24–48。零值继承。图标大小 `IconSize` 14–24，图文按钮和搜索框的 `IconSide` 可选 `leading` 或 `trailing`。
+- 宿主保留点击区域、选中反馈、文本截断、媒体画面和事件处理。系统文件对话框、操作系统菜单、输入法候选窗和滑杆滑块等框架内部绘制细节不在模板范围内。旧预览版会拒绝未知字段或图标。
+
 ## 来源适配器
 
 启动参数示例为 `-source openlibrary -source-addons /private/adapters`。目录应位于所有媒体和扫描目录外，仅管理员可写。账号仍需在设置中启用来源。不指定新目录时沿用内置适配器。

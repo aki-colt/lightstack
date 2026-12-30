@@ -23,6 +23,26 @@ The host resolves semantic keys without consulting a theme's ID. Omitted values 
 
 Use the theme.header capability for both backgrounds and theme.layout for typography and component metrics. Only installed fonts are selected. No custom font binaries or scripts are loaded. The old operator palette stays independent.
 
+### Control styles
+
+Declare `theme.layout` for the optional `Controls` map and `theme.icons` for PNGs. Both renderers keep the host actions and editor state. For example, the following package fragment gives a search field an inset trailing icon when one is available.
+
+```json
+{"Controls":{"search":{"Face":"paper","Focus":"surface","Border":1,"IconSide":"trailing","IconSize":20},"upload":{"Face":"accent","Hover":"shade","Pressed":"tint","Weight":600}}}
+```
+
+| Roles | Host template and optional icon keys |
+|---|---|
+| `button primary tool toolbar upload filter` | Labeled actions and command groups. `action.upload`, `action.filter`, and the optional discovery tab `nav.discovery` |
+| `input search select check form` | Single-line, password, multiline and autocomplete editors, plus field groups. Search inherits input styles and reserves space for `action.search` |
+| `path crumb current separator row` | Disk, destination and collection paths, tree and list rows. `path.back`, `path.up`, `path.separator`, `file.folder`, `file.document` |
+| `menu dialog` | Overflow, speed and subtitle triggers, theme dialog. `action.menu` replaces the overflow dots |
+| `player transport slider` | Playback bar, transport actions and slider containers. `player.play`, `player.pause`, `player.mute`, `player.sound`, `player.expand`, `player.shrink` |
+
+- `Face`, `Hover`, `Focus`, `Pressed` and `Disabled` pair text with a background. Choose `plain`, `paper`, `surface`, `muted`, `tint`, `shade`, `accent` or `cinema` (dark surface even in light mode). Use cinema on the player for coordinated captions. States apply where the host supports them.
+- Use an installed `Font`, `Size` 13–18, `Weight` 400–700 in steps of 100, `Radius` 1–8, `Border` 1–2, `PaddingX` 1–18, `PaddingY` 1–12, `Gap` 1–14 or `MinHeight` 24–48. Zero inherits. `IconSize` is 14–24 and `IconSide` is `leading` or `trailing` on compound actions and search.
+- The host retains hit targets, selection, text truncation, media surfaces and event handling. System file dialogs, OS menus, IME candidates and toolkit-drawn internals such as slider thumbs are outside this template API. Older preview hosts reject unknown fields or icons.
+
 ## Source adapters
 
 Add `-source openlibrary -source-addons /private/adapters` to the launch command. Use a private local directory outside all media and scan roots. The account must still enable Open Library in Settings. Existing embedded adapters remain available without this option.
