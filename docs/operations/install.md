@@ -1,6 +1,8 @@
 # Installation and rollback
 
-Choose the operating system and CPU first. macOS is labeled darwin, Intel/AMD 64-bit is amd64 and Apple silicon is arm64. All six target pairs are build targets. A built package does not guarantee native codec, GPU, accessibility or installer compatibility. These preview artifacts have no distributor signature or notarization.
+[Download the latest release](https://github.com/aki-colt/lightstack/releases/latest) for Windows, macOS (`darwin`) or Linux. Choose `amd64` for 64-bit Intel or AMD processors and `arm64` for Apple silicon or other 64-bit ARM processors.
+
+LightStack is in developer preview. Packages are unsigned and macOS builds are not notarized. Playback depends on your device and browser codecs. See the [user guide](../user/guide.md) for playback and accessibility details.
 
 | Selection | Programs | First run |
 | --- | --- | --- |
@@ -9,6 +11,8 @@ Choose the operating system and CPU first. macOS is labeled darwin, Intel/AMD 64
 | Both | Both selections | Choose the local profile or the hosted library explicitly. Use different state files. |
 
 Verify the files against the matching SHA-256 manifest. Use a new, trusted folder per build. Keep the documents and licenses. Use a separate private data directory outside the program and media folders. No installer provisions accounts, changes network interfaces or registers background services.
+
+For first launch, follow the [desktop and server guide](server.md) or [中文启动指南](server.zh-CN.md). Keep the server on a trusted network. It listens on loopback by default.
 
 ## Platforms
 

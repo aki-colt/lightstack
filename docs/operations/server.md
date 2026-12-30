@@ -1,6 +1,6 @@
 # Server and storage
 
-[Quick start](../../README.md) · [User guide](../user/guide.md) · [Offline transfer](transfer.md)
+[Installation](install.md) · [User guide](../user/guide.md) · [Offline transfer](transfer.md)
 
 Use a private working directory outside the repository. The examples use a fresh media folder and separate local and server databases.
 
@@ -13,11 +13,18 @@ New-Item -ItemType Directory -Path .\Media
 .\desktop.exe -media .\Media -state .\local.db
 ```
 
-On Linux and macOS use `./desktop` and `./server` with the same options. The client can work offline. It temporarily exposes only the selected movie to the system decoder on a random loopback port.
+On Linux and macOS, run these commands from the unpacked Client directory. Replace `./Media` with an existing library folder or add media to the new folder.
+
+```sh
+mkdir -p ./Media
+./desktop -media ./Media -state ./local.db
+```
+
+The client can work offline. It temporarily exposes only the selected movie to the system decoder on a random loopback port.
 
 Switch libraries in **Settings → Switch library**. Enter the complete HTTPS service URL including its mount, choose **Check connection** and verify the instance before connecting. HTTP is allowed only on loopback. **Back to local library** reopens the initial local profile or the default one for a remote-only launch. Switching keeps any remembered device active. Choose **Sign out** to revoke it. Web clients stay on their original server.
 
-Desktop verifies the deployment ID and API version without sending cookies before each authenticated request. TLS authenticates the host. A database copy retains the same instance ID for the same library and mount. This preview uses schema 17 and scopes native credentials and device preferences by instance. Sign in once again if upgrading from an earlier desktop preview. Back up the database while the server is stopped before upgrading.
+Desktop verifies the deployment ID and API version without sending cookies before each authenticated request. TLS authenticates the host. A database copy retains the same instance ID for the same library and mount. Native credentials and device preferences are scoped by instance. Sign in once again if upgrading from an earlier desktop preview.
 
 ## Connect a browser or remote desktop
 
@@ -57,7 +64,7 @@ For a path such as `/apps/library/`, start the server with `-base-path /apps/lib
 
 - SQLite is the default. For `-db postgres` or `-db mariadb`, configure `LIGHTSTACK_DSN` with a dedicated database using a pgx connection string or MySQL driver DSN respectively.
 
-Schema 17 adds families and invitations. Stop the service before upgrading. Keep the matching binaries, Web assets, configuration, media and a consistent database snapshot including SQLite sidecars. To roll back, restore the set together. Changes after the snapshot may be lost.
+Schema 18 adds per-account subtitle selections to the family and invitation support in schema 17. Stop the service before upgrading. Keep the matching binaries, Web assets, configuration, media and a consistent database snapshot including SQLite sidecars. To roll back, restore the set together. Changes after the snapshot may be lost.
 
 ## Scan and storage folders
 

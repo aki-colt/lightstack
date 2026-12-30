@@ -4,6 +4,14 @@
 
 Use Go 1.27.5, Node.js 22 for the shell tests and the OpenSpec CLI for specification checks. Run from the source root with disposable libraries. Keep personal paths, keys, accounts, logs and media out of fixtures, issues and screenshots.
 
+## Build from source
+
+Run `go run ./cmd/bundle -component both` to build the desktop, CLI, server and Web client for your machine. Use `client` or `server` to build a single component. Choose a fresh output directory with `-out` for repeated builds.
+
+The combined package is in `out/lightstack-<os>-<arch>`. Keep `web/` beside the server executable. See [running LightStack](../operations/server.md) and [building installers](release.md).
+
+## Contribute
+
 1. Check the [change records](../../openspec/changes). Capture the behavior and failure cases in a proposal and scenarios. Keep decisions and task lists with their change.
 2. Write a failing test, make the smallest behavior change and run the relevant tests. Keep Go tests beside their package. Exercise the packaged entry point separately.
 3. Include the reproduction steps, platform, results and untested cases in the pull request. Update both languages for user-facing changes.
