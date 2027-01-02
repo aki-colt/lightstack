@@ -3,16 +3,16 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"github.com/egoist/mygo/ui"
 	"path"
 	"strings"
 	"syscall/js"
 
 	"github.com/aki-colt/lightstack/internal/client"
 	"github.com/aki-colt/lightstack/internal/wire"
+	"github.com/egoist/mygo/ui"
 )
 
-const canPickDirectory = true
+const canDropMedia = true
 
 type chosenFile struct {
 	relative string
@@ -28,7 +28,7 @@ func (x *screen) chooseFiles(folder bool, done func([]chosenFile, error)) {
 	if folder {
 		input.Set("webkitdirectory", true)
 	}
-	input.Set("accept", ".mp4,.webm,.mkv,.mov,.m4v,.mp3,.flac,.wav,.m4a,.aac,.ogg,.oga,.opus,.txt,.epub,.cbz,.jpeg,.jpg,.png,.gif,.webp")
+	input.Set("accept", "."+strings.Join(uploadExtensions, "."))
 	input.Set("hidden", true)
 	doc.Get("body").Call("appendChild", input)
 	var finish js.Func
@@ -38,8 +38,12 @@ func (x *screen) chooseFiles(folder bool, done func([]chosenFile, error)) {
 		input.Set("oncancel", js.Null())
 		list := input.Get("files")
 		files := browserFiles(list)
+		var err error
+		if list.Length() > 0 && len(files) == 0 {
+			err = errNoMedia
+		}
 		input.Call("remove")
-		x.context.Post(func() { done(files, nil) })
+		x.context.Post(func() { done(files, err) })
 		return nil
 	})
 	input.Set("onchange", finish)
@@ -95,7 +99,7 @@ func settle(promise js.Value) js.Value {
 
 func browserFiles(list js.Value) []chosenFile {
 	var files []chosenFile
-	for i := 0; i < list.Length() && len(files) <= 512; i++ {
+	for i := 0; i < list.Length() && len(files) <= maxUploadFiles; i++ {
 		v := list.Index(i)
 		name := v.Get("name").String()
 		dir := ""
@@ -105,8 +109,7 @@ func browserFiles(list js.Value) []chosenFile {
 				dir = ""
 			}
 		}
-		switch strings.ToLower(path.Ext(name)) {
-		case ".mp4", ".webm", ".mkv", ".mov", ".m4v", ".mp3", ".flac", ".wav", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".txt", ".epub", ".cbz", ".jpeg", ".jpg", ".png", ".gif", ".webp":
+		if uploadMediaFile(name) && (dir == "" || (!strings.HasPrefix(name, ".") && !strings.Contains("/"+dir+"/", "/."))) {
 			files = append(files, chosenFile{dir, name, v})
 		}
 	}
@@ -120,7 +123,11 @@ func (x *screen) installDrop(done func([]chosenFile, error)) {
 		e.Call("preventDefault")
 		if e.Get("type").String() == "drop" {
 			files := browserFiles(e.Get("dataTransfer").Get("files"))
-			x.context.Post(func() { done(files, nil) })
+			var err error
+			if len(files) == 0 {
+				err = errNoMedia
+			}
+			x.context.Post(func() { done(files, err) })
 		}
 		return nil
 	})

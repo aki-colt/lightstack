@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -34,8 +33,14 @@ func parseYear(raw string) (int, bool) {
 	return year, e == nil && year > 0 && year <= 9999
 }
 
+var errNoMedia = errors.New("no uploadable media")
+
 func (x *screen) upload() {
-	var files []chosenFile
+	x.uploadForm(x.chooseFiles)
+}
+
+func (x *screen) uploadForm(picker func(bool, func([]chosenFile, error))) {
+	selection := ui.NewSignalFunc([]chosenFile(nil), func(a, b []chosenFile) bool { return a == nil && b == nil })
 	var operation string
 	target := ui.NewSignal("")
 	browsing := ui.NewSignal(false)
@@ -44,10 +49,10 @@ func (x *screen) upload() {
 	images := ui.NewSignal(false)
 	var operations []string
 	more, pending := ui.NewSignal(false), ui.NewSignal(false)
-	fileInfo, problem := ui.NewSignal(""), ui.NewSignal("")
-	selectedShelves := ui.NewSignalFunc([]string(nil), slices.Equal[[]string])
-	title, author, folders := ui.NewSignal(""), ui.NewSignal(""), ui.NewSignal("")
-	alias, tags, year, summary := ui.NewSignal(""), ui.NewSignal(""), ui.NewSignal(""), ui.NewSignal("")
+	problem := ui.NewSignal("")
+	selecting := ui.NewSignal(true)
+	item := ui.NewSignal(1)
+	details := newUploadDetails()
 	var cancel context.CancelFunc
 	ui.OnCleanup(func() {
 		if cancel != nil {
@@ -58,6 +63,10 @@ func (x *screen) upload() {
 		if x.page.Peek() != "upload" || x.busy {
 			return
 		}
+		if errors.Is(err, errNoMedia) {
+			problem.Set(tr("upload.empty"))
+			return
+		}
 		if err != nil {
 			problem.Set(tr("upload.canTReadFileSelectIt"))
 			return
@@ -65,11 +74,11 @@ func (x *screen) upload() {
 		if len(selected) == 0 {
 			return
 		}
-		if len(selected) > 512 {
+		if len(selected) > maxUploadFiles {
 			problem.Set(tr("upload.selectUpTo512Files"))
 			return
 		}
-		files = selected
+		files := selected
 		operation = rand.Text()
 		operations = make([]string, len(files))
 		allPictures := len(files) > 1
@@ -90,17 +99,14 @@ func (x *screen) upload() {
 		target.Set("")
 		browsing.Set(true)
 		name := files[0].name
-		title.Set(strings.TrimSuffix(name, path.Ext(name)))
-		if len(files) > 1 {
-			name = fmt.Sprintf(tr("upload.selectedDFilesStartingWithS"), len(files), name)
-		}
-		fileInfo.Set(name)
+		details.title.Set(strings.TrimSuffix(name, path.Ext(name)))
 		problem.Set("")
-
+		selection.Set(files)
+		selecting.Set(false)
 	}
-	choose := func() {
-		if !x.busy {
-			x.chooseFiles(false, selectedFiles)
+	choose := func(folder bool) {
+		if !x.busy && (!folder || x.batchAllowed()) {
+			picker(folder, selectedFiles)
 		}
 	}
 	x.installDrop(selectedFiles)
@@ -108,7 +114,8 @@ func (x *screen) upload() {
 		if x.busy {
 			return
 		}
-		y, ok := parseYear(year.Peek())
+		files := selection.Peek()
+		y, ok := parseYear(details.year.Peek())
 		if !ok {
 			problem.Set(tr("upload.yearMustBeAnIntegerFrom"))
 			return
@@ -121,13 +128,20 @@ func (x *screen) upload() {
 			problem.Set(tr("upload.chooseADestination"))
 			return
 		}
-		newNames, existing, ok := x.shelfIndex().ResolveUpload(folderNames(folders.Peek()), selectedShelves.Peek())
+		newNames, existing, ok := x.shelfIndex().ResolveUpload(folderNames(details.folders.Peek()), details.selectedShelves.Peek())
 		if !ok {
 			problem.Set(tr("upload.duplicateCollectionNamePickAnExisting"))
 			return
 		}
 		bundle := comic.Peek()
-		m := wire.Upload{Physical: slices.ContainsFunc(x.data.DiskRoots, func(root string) bool { return target.Peek() == root || strings.HasPrefix(target.Peek(), root+"/") }), OutputName: output.Peek(), FolderRevision: x.data.FolderRevision, Operation: operation, Destination: target.Peek(), Count: len(files), Title: title.Peek(), Year: y, Author: author.Peek(), Tags: tags.Peek(), Alias: alias.Peek(), Summary: summary.Peek(), CollectionIDs: existing, Folders: newNames}
+		m := wire.Upload{
+			Physical: x.diskTarget(target.Peek()), OutputName: output.Peek(),
+			FolderRevision: x.data.FolderRevision, Operation: operation,
+			Destination: target.Peek(), Count: len(files),
+			Title: details.title.Peek(), Year: y, Author: details.author.Peek(),
+			Tags: details.tags.Peek(), Alias: details.alias.Peek(), Summary: details.summary.Peek(),
+			CollectionIDs: existing, Folders: newNames,
+		}
 		if files[0].relative != "" && !m.Physical {
 			problem.Set(tr("upload.chooseADiskFolder"))
 			return
@@ -135,6 +149,7 @@ func (x *screen) upload() {
 		m.Relative = files[0].relative
 		ctx, stop := context.WithTimeout(context.Background(), 30*time.Minute)
 		cancel = stop
+		item.Set(1)
 		pending.Set(true)
 		problem.Set("")
 		x.withFeedback(func() (wire.Reply, error) {
@@ -146,6 +161,7 @@ func (x *screen) upload() {
 			} else {
 				m.Title, m.OutputName, m.Count = "", "", 1
 				for i, file := range files {
+					x.context.Post(func() { item.Set(i + 1) })
 					m.Operation = operations[i]
 					m.Relative = file.relative
 					r, e = x.uploadFiles(ctx, m, []chosenFile{file})
@@ -165,102 +181,83 @@ func (x *screen) upload() {
 			x.refresh()
 		}, func(e error) { pending.Set(false); problem.Set(e.Error()) })
 	}
-	line(func() {
-		button(tr("common.back"), func() {
-			if !x.busy {
-				x.page.Set("library")
+	ui.Column().Style(full, s.MaxWidth(840), s.AlignSelf(s.Center), s.Gap(16)).Children(func() {
+		ui.Row().Style(full, s.Align(s.Center), s.Gap(12)).Children(func() {
+			pathAction("path.back", tr("common.back"), "←", func() {
+				if !x.busy {
+					x.page.Set("library")
+				}
+			})
+			x.heading(tr("upload.uploadMedia"))
+		})
+		ui.Dynamic(func() {
+			if msg := problem.Get(); msg != "" {
+				note(msg)
 			}
 		})
-		x.heading(tr("upload.uploadMedia"))
-	})
-	ui.Dynamic(func() {
-		if msg := problem.Get(); msg != "" {
-			note(msg)
-		}
-	})
-	ui.Dynamic(func() {
-		if pending.Get() {
-			line(func() {
-				note(tr("upload.uploadingAndVerifyingFiles"))
-				button(tr("upload.cancelUpload"), func() {
-					if cancel != nil {
-						cancel()
-					}
-				})
-			})
-			return
-		}
-		styled(ui.Column().Style(full, s.Padding(18), s.Gap(12), s.Background(surface)), "form", "").Children(func() {
-			line(func() {
-				uploadAction("upload.choose", tr("upload.chooseFiles"), choose)
-				if canPickDirectory && x.data.CanManageFolders && len(x.data.DiskRoots) > 0 {
-					button(tr("upload.chooseFolder"), func() {
-						if !x.busy {
-							x.chooseFiles(true, selectedFiles)
-						}
-					})
-				}
-				ui.Text(func() string { return fileInfo.Get() }).Style(s.Grow(1), s.MaxLines(2), s.TextColor(ink))
-			})
+		styled(ui.Column().Style(full, s.Padding(20), s.Gap(16), s.Background(surface)), "form", "").Children(func() {
 			ui.Dynamic(func() {
-				if fileInfo.Get() == "" {
-					note(tr("upload.chooseVideoAudioImagesTxtEpub"))
-					if canPickDirectory {
-						note(tr("upload.dropMediaHereFoldersRetainSubfolders"))
+				files := selection.Get()
+				if pending.Get() {
+					line(func() {
+						if len(files) > 1 && !comic.Peek() {
+							ui.Text(func() string { return fmt.Sprintf(tr("upload.uploadingItem"), item.Get(), len(files)) }).Style(s.TextColor(ink))
+						} else {
+							note(tr("upload.uploadingAndVerifyingFiles"))
+						}
+						button(tr("upload.cancelUpload"), func() {
+							if cancel != nil {
+								cancel()
+							}
+						})
+					})
+					return
+				}
+				if selecting.Get() {
+					x.uploadSource(choose)
+					if len(files) > 0 {
+						line(func() { tool(tr("common.cancel"), func() { problem.Set(""); selecting.Set(false) }) })
 					}
 					return
 				}
+				uploadSummary(files, func() { problem.Set(""); selecting.Set(true) })
 				if images.Get() {
 					checkField(comic, tr("upload.combineImagesIntoACbzIn"))
 				}
-				if browsing.Get() {
-					pick := func(dir string) { target.Set(dir); problem.Set(""); browsing.Set(false) }
-					if len(x.data.DiskRoots) > 0 {
-						x.diskPanel(pick).render()
-					}
-					for _, dir := range x.data.Destinations {
-						if !slices.Contains(x.data.DiskRoots, dir) {
-							action("crumb", "file.folder", dir, func() { pick(dir) }, control("button"))
-						}
-					}
-					return
-				}
-				pathLine("upload.path", func() {
-					currentPath(tr("upload.saveTo") + target.Get())
-					button(tr("scan.changeFolder"), func() { browsing.Set(true) })
-				})
-				if len(files) == 1 || comic.Get() {
-					hint := files[0].name
-					if comic.Get() {
-						hint = strings.TrimSuffix(hint, path.Ext(hint)) + ".cbz"
-					}
-					if slices.ContainsFunc(x.data.DiskRoots, func(root string) bool { return target.Get() == root || strings.HasPrefix(target.Get(), root+"/") }) {
-						textField(output).Label(tr("upload.fileNameOnDisk")).Placeholder(tr("upload.keepOriginal") + hint).Style(full)
-					}
-				} else {
-					note(tr("upload.importFilesUnderTheirOriginalNames"))
-				}
+				rule()
 				ui.Dynamic(func() {
-					if !more.Get() {
-						button(tr("upload.detailsAndCollectionsOptional"), func() { more.Set(true) })
+					if browsing.Get() {
+						x.uploadDestination(files[0].relative != "", func(dir string) { target.Set(dir); problem.Set(""); browsing.Set(false) })
 						return
 					}
-					if len(files) == 1 || comic.Get() {
-						textField(title).Label(tr("upload.title")).Placeholder(tr("upload.title")).Style(full)
+					dir := target.Get()
+					uploadLocation(dir, func() { browsing.Set(true) })
+					single := len(files) == 1 || comic.Get()
+					if single && x.diskTarget(dir) {
+						hint := files[0].name
+						if comic.Get() {
+							hint = strings.TrimSuffix(hint, path.Ext(hint)) + ".cbz"
+						}
+						uploadField(tr("upload.fileNameOnDisk")+" · "+tr("upload.keepOriginal"), func() {
+							textField(output).Label(tr("upload.fileNameOnDisk")).Placeholder(hint).Style(full)
+						})
+					} else if !single {
+						note(tr("upload.importFilesUnderTheirOriginalNames"))
 					}
-					x.uploadCollections(selectedShelves)
-					textField(folders).Label(tr("nav.collections")).Placeholder(tr("upload.collectionsSeparatedByCommas")).Style(full)
-					line(func() {
-						textField(author).Label(tr("metadata.author")).Placeholder(tr("metadata.author")).Style(s.Grow(1))
-						textField(year).Label(tr("editor.year")).Placeholder(tr("editor.year")).Style(s.Width(112))
+					rule()
+					ui.Dynamic(func() {
+						expanded := more.Get()
+						disclosure(tr("upload.detailsAndCollectionsOptional"), expanded, func() { more.Set(!expanded) })
+						if !expanded {
+							return
+						}
+						x.uploadDetails(details, single)
 					})
-					textField(alias).Label(tr("metadata.alias")).Placeholder(tr("metadata.alias")).Style(full)
-					textField(tags).Label(tr("metadata.tags")).Placeholder(tr("metadata.tags")).Style(full)
-					textArea(summary).Label(tr("metadata.summary")).Placeholder(tr("metadata.summary")).Style(full, s.Height(66))
-				})
-				line(func() {
-					uploadAction("upload.submit", tr("upload.uploadAndImport"), submit)
-					note(tr("upload.existingFilesAreKeptCollectionsAre"))
+					rule()
+					line(func() {
+						ui.Text(tr("upload.existingFilesAreKeptCollectionsAre")).Style(s.TextColor(quiet), s.FontSize(13), s.MinWidth(160), s.Grow(1))
+						uploadAction("upload.submit", tr("upload.uploadAndImport"), submit)
+					})
 				})
 			})
 		})

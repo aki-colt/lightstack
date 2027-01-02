@@ -6,7 +6,9 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -17,7 +19,7 @@ import (
 	"github.com/egoist/mygo"
 )
 
-const canPickDirectory = false
+const canDropMedia = false
 
 func (x *screen) installDrop(done func([]chosenFile, error)) {}
 
@@ -27,11 +29,72 @@ type chosenFile struct {
 	info       os.FileInfo
 }
 
-func (x *screen) chooseFiles(_ bool, done func([]chosenFile, error)) {
+// Keep the folder itself in the relative path, matching webkitRelativePath.
+func directoryMedia(dir string) ([]chosenFile, error) {
+	info, err := os.Lstat(dir)
+	if err != nil || !info.IsDir() || !fs.ValidPath(filepath.Base(dir)) || strings.ContainsAny(filepath.Base(dir), "\\:\r\n") {
+		return nil, os.ErrInvalid
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	var files []chosenFile
+	err = fs.WalkDir(root.FS(), ".", func(rel string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if rel == "." {
+			return nil
+		}
+		if strings.HasPrefix(entry.Name(), ".") || entry.Type()&fs.ModeSymlink != 0 {
+			if entry.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if entry.IsDir() || !uploadMediaFile(entry.Name()) {
+			return nil
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return nil
+		}
+		if strings.ContainsAny(rel, "\\\r\n") {
+			return os.ErrInvalid
+		}
+		files = append(files, chosenFile{relative: path.Join(filepath.Base(dir), path.Dir(rel)), name: entry.Name(), path: filepath.Join(dir, filepath.FromSlash(rel)), info: info})
+		// One extra entry signals overflow without importing a partial selection.
+		if len(files) > maxUploadFiles {
+			return fs.SkipAll
+		}
+		return nil
+	})
+	return files, err
+}
+
+func (x *screen) chooseFiles(folder bool, done func([]chosenFile, error)) {
+	opts := mygo.OpenDialogOptions{Title: tr("upload.selectMedia"), Multiple: !folder, Directory: folder}
+	if folder {
+		opts.Title = tr("upload.selectLocalFolder")
+	} else {
+		opts.Filters = []mygo.FileFilter{{Name: tr("upload.mediaFiles"), Extensions: uploadExtensions}}
+	}
 	go func() {
-		paths, e := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: tr("upload.selectMedia"), Multiple: true, Filters: []mygo.FileFilter{{Name: tr("upload.mediaFiles"), Extensions: []string{"mp4", "webm", "mkv", "mov", "m4v", "mp3", "flac", "wav", "m4a", "aac", "ogg", "oga", "opus", "txt", "epub", "cbz", "jpg", "jpeg", "png", "gif", "webp"}}}})
+		paths, e := mygo.Dialog.Open(opts)
 		var files []chosenFile
 		for _, p := range paths {
+			if folder {
+				files, e = directoryMedia(p)
+				if e == nil && len(files) == 0 {
+					e = errNoMedia
+				}
+				break
+			}
 			info, err := os.Lstat(p)
 			if err != nil || !info.Mode().IsRegular() || strings.ContainsAny(filepath.Base(p), "\r\n") {
 				e = errors.New(tr("upload.canTReadSelectedFiles"))

@@ -117,6 +117,10 @@ func (p *diskPanel) render() {
 	if p.pick != nil {
 		note(tr("disk.chooseDestination"))
 	}
+	p.renderContents(true)
+}
+
+func (p *diskPanel) renderContents(showRoot bool) {
 	panel := ui.Column().Style(full, s.Background(surface))
 	size := panel.Size()
 	wide := ui.NewMemo(func() bool { return size.Get().Width >= 875 })
@@ -129,8 +133,10 @@ func (p *diskPanel) render() {
 		})
 		ui.Dynamic(func() {
 			v := p.view.Get()
-			p.pathBar(v.Path)
-			rule()
+			if showRoot || v.Path != "" {
+				p.pathBar(v.Path)
+				rule()
+			}
 			if v.Path == "" {
 				for _, root := range p.data.DiskRoots {
 					styled(ui.Row().Style(full, s.PaddingX(14), s.PaddingY(4), s.Align(s.Center), s.Gap(8), s.Hover(s.Background(wash))), "row", "").OnClick(func() { p.open(root) }).Children(func() {
