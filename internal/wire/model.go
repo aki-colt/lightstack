@@ -90,6 +90,7 @@ type Item struct {
 	DurationMS       int64 `json:",omitempty"`
 }
 type Detail struct {
+	AudioRisk string     `json:",omitempty"`
 	Subtitles *Subtitles `json:",omitempty"`
 	Picture   []byte     `json:",omitempty"`
 	Text      string

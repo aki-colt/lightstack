@@ -305,7 +305,24 @@ func serveStream(a *app.App, id string, w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	defer f.Close()
-	w.Header().Set("Content-Type", a.Media.VideoContentType(id))
-	w.Header().Set("ETag", `"`+id+`"`)
-	http.ServeContent(w, r, item.Kind, time.Time{}, guardedFile{f, ctx})
+	mimeType := a.Media.VideoContentType(id)
+	var source io.ReadSeeker = f
+	tag := id
+	if r.URL.Query().Get("audio") == "off" {
+		st, err := f.Stat()
+		if err != nil || mimeType != "video/mp4" {
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return
+		}
+		// Never silently retry a flagged stream with the original audio.
+		source, ok = videoOnly(f, st.Size())
+		if !ok {
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return
+		}
+		tag += "-video-only"
+	}
+	w.Header().Set("Content-Type", mimeType)
+	w.Header().Set("ETag", `"`+tag+`"`)
+	http.ServeContent(w, r, item.Kind, time.Time{}, guardedFile{source, ctx})
 }

@@ -342,5 +342,9 @@ func (l *Library) Detail(id string, page int64) (Detail, error) {
 		}
 		x.digest = hex.EncodeToString(h.Sum(nil))
 	}
-	return Detail{Comments: comments(track, x.digest), Captions: captions(owner.aux(vtt))}, nil
+	detail := Detail{Comments: comments(track, x.digest), Captions: captions(owner.aux(vtt))}
+	if VideoMIME(strings.ToLower(filepath.Ext(x.name))) == "video/mp4" {
+		_, detail.AudioRisk = MP4AudioRisk(f, x.info.Size())
+	}
+	return detail, nil
 }

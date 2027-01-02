@@ -417,6 +417,7 @@ func (x *screen) playbackControls(q *progress, p playback, stop func()) {
 	ui.Column().Style(full, s.Background(barColor)).Children(func() {
 		if movie, ok := p.(*ui.VideoPlayer); ok {
 			bar.movie = movie
+			bar.videoOnly = x.videoOnly()
 			size := x.context.Size()
 			height := func() float32 {
 				v := size.Get()

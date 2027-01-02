@@ -9,9 +9,23 @@ import (
 
 func (b *transportBar) videoOptions() {
 	m := b.movie
+	if !b.videoOnly {
+		b.volumeControls()
+	}
+	rate := ui.NewSignal(1.0)
+	ui.Dynamic(func() {
+		styled(ui.Button(fmt.Sprintf("%g×", rate.Get())).Style(s.BorderWidth(0), s.Background(s.Transparent), s.TextColor(playerInk()), s.Hover(s.Background(wash)), s.Pressed(s.Background(wash)), s.Padding(8)).Label(tr("player.speed")), "menu", "").PopoverMenuButton(func(menu *ui.Menu) {
+			for _, v := range []float64{.5, .75, 1, 1.25, 1.5, 1.75, 2} {
+				menu.Item(fmt.Sprintf("%g×", v)).OnClick(func() { m.SetRate(v); rate.Set(v); b.focus.Focus() })
+			}
+		})
+	})
+}
+
+func (b *transportBar) volumeControls() {
+	m := b.movie
 	volume := ui.NewSignal(m.Volume())
 	muted := ui.NewSignal(m.Muted())
-	rate := ui.NewSignal(1.0)
 	ctx := ui.Current()
 	adjust := func(v float64) {
 		v = min(1, max(0, v))
@@ -46,13 +60,6 @@ func (b *transportBar) videoOptions() {
 		if e.Kind == ui.PointerRelease {
 			b.focus.Focus()
 		}
-	})
-	ui.Dynamic(func() {
-		styled(ui.Button(fmt.Sprintf("%g×", rate.Get())).Style(s.BorderWidth(0), s.Background(s.Transparent), s.TextColor(playerInk()), s.Hover(s.Background(wash)), s.Pressed(s.Background(wash)), s.Padding(8)).Label(tr("player.speed")), "menu", "").PopoverMenuButton(func(menu *ui.Menu) {
-			for _, v := range []float64{.5, .75, 1, 1.25, 1.5, 1.75, 2} {
-				menu.Item(fmt.Sprintf("%g×", v)).OnClick(func() { m.SetRate(v); rate.Set(v); b.focus.Focus() })
-			}
-		})
 	})
 }
 

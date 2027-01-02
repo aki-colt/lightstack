@@ -44,7 +44,10 @@ func (p *browserAudio) Buffering() bool {
 	return p.el.Get("seeking").Bool() || p.el.Get("readyState").Int() < 2
 }
 func (p *browserAudio) Err() error {
-	if p.failed || p.el.Get("error").Truthy() {
+	if media := p.el.Get("error"); media.Truthy() {
+		return browserMediaError(media.Get("code").Int())
+	}
+	if p.failed {
 		return errors.New("audio playback unavailable")
 	}
 	return nil

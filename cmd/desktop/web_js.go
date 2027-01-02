@@ -40,8 +40,14 @@ func (s *screen) watchSessions() {
 	channel.Set("onmessage", listen)
 	ui.OnCleanup(func() { channel.Call("close"); listen.Release(); s.announce = nil })
 }
+
+func (s *screen) videoOnly() bool {
+	n := js.Global().Get("navigator")
+	return browserVideoOnly(s.entry.AudioRisk, n.Get("platform").String(), n.Get("userAgent").String())
+}
+
 func (s *screen) movie(id string) (*ui.VideoPlayer, func(), error) {
-	v, e := video.OpenURL(s.remote.Base + "stream/" + id + "?view=" + s.remote.ViewID())
+	v, e := video.OpenURL(browserMovieURL(s.remote.Base, id, s.remote.ViewID(), s.videoOnly()))
 	return v, func() {}, e
 }
 

@@ -16,6 +16,7 @@ type transportBar struct {
 	toggle    func()
 	jump      func(int64) bool
 	movie     *ui.VideoPlayer
+	videoOnly bool
 	extra     func()
 	focus     ui.Element
 	wide      *ui.Signal[bool]
@@ -174,5 +175,8 @@ func (b *transportBar) render() {
 				}
 			})
 		})
+		if b.videoOnly {
+			ui.Text(tr("player.aacVideoOnly")).Style(full, s.FontSize(13), s.TextColor(playerInk()))
+		}
 	})
 }

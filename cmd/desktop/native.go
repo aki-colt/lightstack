@@ -233,4 +233,6 @@ func (s *screen) movie(id string) (*ui.VideoPlayer, func(), error) {
 	return p, stop, e
 }
 
+func (*screen) videoOnly() bool { return false }
+
 func syncDocumentLanguage(string) {}

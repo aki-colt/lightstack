@@ -8,6 +8,9 @@ import (
 // Decoder diagnostics may include private paths and authenticated URLs.
 // Only translate known capabilities. Never display the underlying message.
 func decoderMessage(system string, err error, fallback string) string {
+	if system == "js" && err != nil {
+		return browserDecoderMessage(err, fallback)
+	}
 	if system != "linux" || err == nil {
 		return fallback
 	}
