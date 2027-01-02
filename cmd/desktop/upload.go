@@ -33,6 +33,24 @@ func parseYear(raw string) (int, bool) {
 	return year, e == nil && year > 0 && year <= 9999
 }
 
+func (f chosenFile) defaultName(bundle bool) string {
+	if bundle {
+		return strings.TrimSuffix(f.name, path.Ext(f.name)) + ".cbz"
+	}
+	return f.name
+}
+
+// Relative paths distinguish identically named files in different branches.
+func (f chosenFile) uploadLabel(output string, bundle bool) string {
+	if output == "" {
+		output = f.defaultName(bundle)
+	}
+	if f.relative != "" {
+		return f.relative + "/" + output
+	}
+	return output
+}
+
 var errNoMedia = errors.New("no uploadable media")
 
 func (x *screen) upload() {
@@ -51,16 +69,18 @@ func (x *screen) uploadForm(picker func(bool, func([]chosenFile, error))) {
 	more, pending := ui.NewSignal(false), ui.NewSignal(false)
 	problem := ui.NewSignal("")
 	selecting := ui.NewSignal(true)
-	item := ui.NewSignal(1)
+	progress := ui.NewSignal(uploadProgress{})
 	details := newUploadDetails()
 	var cancel context.CancelFunc
+	closed := false
 	ui.OnCleanup(func() {
+		closed = true
 		if cancel != nil {
 			cancel()
 		}
 	})
 	selectedFiles := func(selected []chosenFile, err error) {
-		if x.page.Peek() != "upload" || x.busy {
+		if closed || x.page.Peek() != "upload" || x.busy {
 			return
 		}
 		if errors.Is(err, errNoMedia) {
@@ -149,7 +169,20 @@ func (x *screen) uploadForm(picker func(bool, func([]chosenFile, error))) {
 		m.Relative = files[0].relative
 		ctx, stop := context.WithTimeout(context.Background(), 30*time.Minute)
 		cancel = stop
-		item.Set(1)
+		initial := uploadProgress{total: uploadBytes(files), name: files[0].uploadLabel(m.OutputName, bundle), count: len(files), index: 1}
+		if bundle {
+			initial.name = tr("upload.comicBundle") + " · " + initial.name
+			initial.count = 1
+		}
+		progress.Set(initial)
+		generation := x.generation
+		post := func(snapshot uploadProgress) {
+			x.context.Post(func() {
+				if !closed && generation == x.generation && ctx.Err() == nil {
+					progress.Set(snapshot)
+				}
+			})
+		}
 		pending.Set(true)
 		problem.Set("")
 		x.withFeedback(func() (wire.Reply, error) {
@@ -157,18 +190,22 @@ func (x *screen) uploadForm(picker func(bool, func([]chosenFile, error))) {
 			var r wire.Reply
 			var e error
 			if bundle || len(files) == 1 {
-				r, e = x.uploadFiles(ctx, m, files)
+				r, e = x.uploadFiles(ctx, m, files, initial.reporter(initial.total, post))
 			} else {
 				m.Title, m.OutputName, m.Count = "", "", 1
 				for i, file := range files {
-					x.context.Post(func() { item.Set(i + 1) })
-					m.Operation = operations[i]
-					m.Relative = file.relative
-					r, e = x.uploadFiles(ctx, m, []chosenFile{file})
-					if e != nil {
-						e = fmt.Errorf(tr("upload.completedDSW"), i, file.name, e)
+					if ctx.Err() != nil {
 						break
 					}
+					initial.index, initial.name = i+1, file.uploadLabel("", false)
+					m.Operation = operations[i]
+					m.Relative = file.relative
+					r, e = x.uploadFiles(ctx, m, []chosenFile{file}, initial.reporter(file.bytes(), post))
+					if e != nil {
+						e = fmt.Errorf(tr("upload.completedDSW"), i, initial.name, e)
+						break
+					}
+					initial.sent += file.bytes()
 				}
 			}
 			if ctx.Err() != nil {
@@ -199,17 +236,10 @@ func (x *screen) uploadForm(picker func(bool, func([]chosenFile, error))) {
 			ui.Dynamic(func() {
 				files := selection.Get()
 				if pending.Get() {
-					line(func() {
-						if len(files) > 1 && !comic.Peek() {
-							ui.Text(func() string { return fmt.Sprintf(tr("upload.uploadingItem"), item.Get(), len(files)) }).Style(s.TextColor(ink))
-						} else {
-							note(tr("upload.uploadingAndVerifyingFiles"))
+					uploadIndicator(progress, func() {
+						if cancel != nil {
+							cancel()
 						}
-						button(tr("upload.cancelUpload"), func() {
-							if cancel != nil {
-								cancel()
-							}
-						})
 					})
 					return
 				}
@@ -234,10 +264,7 @@ func (x *screen) uploadForm(picker func(bool, func([]chosenFile, error))) {
 					uploadLocation(dir, func() { browsing.Set(true) })
 					single := len(files) == 1 || comic.Get()
 					if single && x.diskTarget(dir) {
-						hint := files[0].name
-						if comic.Get() {
-							hint = strings.TrimSuffix(hint, path.Ext(hint)) + ".cbz"
-						}
+						hint := files[0].defaultName(comic.Get())
 						uploadField(tr("upload.fileNameOnDisk")+" · "+tr("upload.keepOriginal"), func() {
 							textField(output).Label(tr("upload.fileNameOnDisk")).Placeholder(hint).Style(full)
 						})

@@ -51,8 +51,11 @@ func (x *screen) chooseFiles(folder bool, done func([]chosenFile, error)) {
 	input.Call("click")
 }
 
-// Hand File objects directly to Fetch so WASM never copies full videos.
-func (x *screen) uploadFiles(ctx context.Context, m wire.Upload, files []chosenFile) (wire.Reply, error) {
+func (f chosenFile) bytes() int64 { return int64(f.file.Get("size").Float()) }
+
+// Send browser File objects directly. XHR reports upload progress without
+// buffering movies in WASM. The web entry point restricts connections to self.
+func (x *screen) uploadFiles(ctx context.Context, m wire.Upload, files []chosenFile, report reportUpload) (wire.Reply, error) {
 	view := x.remote.ViewID()
 	if view == "" {
 		return wire.Reply{}, client.ErrLogin
@@ -66,25 +69,63 @@ func (x *screen) uploadFiles(ctx context.Context, m wire.Upload, files []chosenF
 	for _, f := range files {
 		form.Call("append", "file", f.file, f.name)
 	}
-	c := js.Global().Get("AbortController").New()
-	defer context.AfterFunc(ctx, func() { c.Call("abort") })()
-	options := map[string]any{"method": "POST", "credentials": "same-origin", "mode": "same-origin", "redirect": "error", "body": form, "signal": c.Get("signal"), "headers": map[string]any{"X-Lightstack": "1", "X-Lightstack-View": view}}
-	result := settle(js.Global().Call("fetch", x.remote.Base+"upload", options))
-	if !result.Truthy() {
+	req := js.Global().Get("XMLHttpRequest").New()
+	endpoint := js.Global().Get("URL").New(x.remote.Base+"upload", js.Global().Get("location").Get("href"))
+	if !endpoint.Get("origin").Equal(js.Global().Get("location").Get("origin")) {
 		return client.UploadReply(0, nil)
 	}
-	status := result.Get("status").Int()
-	if status != 200 {
-		return client.UploadReply(status, nil)
+	req.Call("open", "POST", endpoint.Get("href"), true)
+	req.Call("setRequestHeader", "X-Lightstack", "1")
+	req.Call("setRequestHeader", "X-Lightstack-View", view)
+	done := make(chan struct{}, 1)
+	finish := js.FuncOf(func(js.Value, []js.Value) any {
+		done <- struct{}{}
+		return nil
+	})
+	tick := js.FuncOf(func(_ js.Value, args []js.Value) any {
+		e := args[0]
+		// Upload load fires after the entire body is transmitted, even if
+		// incremental events lacked a computable content length.
+		if e.Get("type").String() == "load" {
+			report(1, 1)
+		} else if e.Get("lengthComputable").Bool() {
+			report(int64(e.Get("loaded").Float()), int64(e.Get("total").Float()))
+		}
+		return nil
+	})
+	upload := req.Get("upload")
+	upload.Set("onprogress", tick)
+	upload.Set("onload", tick)
+	req.Set("onloadend", finish)
+	defer func() {
+		req.Set("onloadend", js.Null())
+		upload.Set("onprogress", js.Null())
+		upload.Set("onload", js.Null())
+		finish.Release()
+		tick.Release()
+	}()
+	if ctx.Err() != nil {
+		return wire.Reply{}, ctx.Err()
 	}
-	body := settle(result.Call("text"))
+	req.Call("send", form)
+	select {
+	case <-ctx.Done():
+		req.Call("abort")
+		return wire.Reply{}, ctx.Err()
+	case <-done:
+	}
 	if x.remote.ViewID() != view {
 		return wire.Reply{}, client.ErrStale
 	}
-	if body.Type() != js.TypeString {
+	// Do not treat a redirected sign-in page as an upload or login result.
+	if !req.Get("responseURL").Equal(endpoint.Get("href")) {
 		return client.UploadReply(0, nil)
 	}
-	return client.UploadReply(status, []byte(body.String()))
+	status := req.Get("status").Int()
+	if status != 200 {
+		return client.UploadReply(status, nil)
+	}
+	return client.UploadReply(status, []byte(req.Get("responseText").String()))
 }
 
 func settle(promise js.Value) js.Value {
@@ -109,7 +150,7 @@ func browserFiles(list js.Value) []chosenFile {
 				dir = ""
 			}
 		}
-		if uploadMediaFile(name) && (dir == "" || (!strings.HasPrefix(name, ".") && !strings.Contains("/"+dir+"/", "/."))) {
+		if uploadMediaFile(name) && !temporaryUploadPath(dir) {
 			files = append(files, chosenFile{dir, name, v})
 		}
 	}

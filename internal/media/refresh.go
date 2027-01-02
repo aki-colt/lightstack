@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/aki-colt/lightstack/internal/paths"
 )
 
 // RefreshStats describes the latest completed pass without exposing paths.
@@ -28,18 +30,7 @@ type observation struct {
 	first   time.Time
 }
 
-func Temporary(name string) bool {
-	if strings.HasPrefix(name, ".") || strings.HasPrefix(name, "~") || strings.HasSuffix(name, "~") {
-		return true
-	}
-	for segment := range strings.SplitSeq(strings.ToLower(name), ".") {
-		switch segment {
-		case "part", "partial", "tmp", "temp", "incomplete", "download", "crdownload", "aria2", "filepart", "opdownload", "!qb", "!ut", "partdownload":
-			return true
-		}
-	}
-	return false
-}
+func Temporary(name string) bool { return paths.Temporary(name) }
 
 // Walk only the requested path components, without listing any ancestor.
 func openFixed(dir string) (*os.Root, error) {

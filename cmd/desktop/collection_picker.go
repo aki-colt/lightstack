@@ -1,7 +1,6 @@
 package main
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/aki-colt/lightstack/cmd/desktop/internal/shelf"
@@ -93,31 +92,5 @@ func (x *screen) organizeMembership(edge wire.Membership, close func()) {
 			note(tr("collections.alreadyInAllAvailableCollectionsYou"))
 		}
 		button(tr("common.cancel"), close)
-	})
-}
-
-func (x *screen) uploadCollections(selected *ui.Signal[[]string]) {
-	g := x.shelfIndex()
-	if len(g.IDs()) == 0 {
-		return
-	}
-	ui.Dynamic(func() {
-		ids := selected.Get()
-		var choices []string
-		for _, id := range g.IDs() {
-			if !slices.Contains(ids, id) {
-				choices = append(choices, id)
-			}
-		}
-		line(func() {
-			if len(choices) > 0 {
-				target := ui.NewSignal(choices[0])
-				selectField(target, choices, g.Label).Label(tr("collections.existingCollections")).Style(s.Grow(1), s.MinWidth(145))
-				tool(tr("collections.addToCollection"), func() { selected.Set(append(slices.Clone(ids), target.Peek())) })
-			}
-			for i, id := range ids {
-				tool(g.Label(id)+"  ×", func() { selected.Set(slices.Delete(slices.Clone(ids), i, i+1)) }).Tooltip(tr("collections.undoAddition"))
-			}
-		})
 	})
 }

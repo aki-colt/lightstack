@@ -12,12 +12,12 @@ import (
 func TestUploadDirectoryMedia(t *testing.T) {
 	parent := t.TempDir()
 	dir := filepath.Join(parent, "Album")
-	for _, d := range []string{"Season", ".hidden"} {
+	for _, d := range []string{"Season", ".hidden", "Part"} {
 		if err := os.MkdirAll(filepath.Join(dir, d), 0700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, file := range []string{"cover.JPG", "Season/episode.mp4", "skip.tmp", ".hidden/test.mp3", "../outside.txt"} {
+	for _, file := range []string{"cover.JPG", "Season/episode.mp4", "skip.tmp", "Part/skip.txt", "skip.partial.mp4", ".hidden/test.mp3", "../outside.txt"} {
 		if err := os.WriteFile(filepath.Join(dir, file), []byte("fixture"), 0600); err != nil {
 			t.Fatal(err)
 		}

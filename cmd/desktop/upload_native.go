@@ -32,7 +32,7 @@ type chosenFile struct {
 // Keep the folder itself in the relative path, matching webkitRelativePath.
 func directoryMedia(dir string) ([]chosenFile, error) {
 	info, err := os.Lstat(dir)
-	if err != nil || !info.IsDir() || !fs.ValidPath(filepath.Base(dir)) || strings.ContainsAny(filepath.Base(dir), "\\:\r\n") {
+	if err != nil || !info.IsDir() || temporaryUploadPath(filepath.Base(dir)) || !fs.ValidPath(filepath.Base(dir)) || strings.ContainsAny(filepath.Base(dir), "\\:\r\n") {
 		return nil, os.ErrInvalid
 	}
 	root, err := os.OpenRoot(dir)
@@ -48,7 +48,7 @@ func directoryMedia(dir string) ([]chosenFile, error) {
 		if rel == "." {
 			return nil
 		}
-		if strings.HasPrefix(entry.Name(), ".") || entry.Type()&fs.ModeSymlink != 0 {
+		if temporaryUploadPath(entry.Name()) || entry.Type()&fs.ModeSymlink != 0 {
 			if entry.IsDir() {
 				return fs.SkipDir
 			}
@@ -105,7 +105,31 @@ func (x *screen) chooseFiles(folder bool, done func([]chosenFile, error)) {
 		x.context.Post(func() { done(files, e) })
 	}()
 }
-func (x *screen) uploadFiles(ctx context.Context, m wire.Upload, files []chosenFile) (wire.Reply, error) {
+func (f chosenFile) bytes() int64 { return f.info.Size() }
+
+type uploadReader struct {
+	io.Reader
+	ctx    context.Context
+	sent   *int64
+	total  int64
+	report reportUpload
+}
+
+func (r uploadReader) Read(b []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	n, err := r.Reader.Read(b)
+	if n > 0 {
+		*r.sent += int64(n)
+		r.report(*r.sent, r.total)
+	}
+	return n, err
+}
+
+func (x *screen) uploadFiles(ctx context.Context, m wire.Upload, files []chosenFile, report reportUpload) (wire.Reply, error) {
+	var sent int64
+	total := uploadBytes(files)
 	var current *os.File
 	defer func() {
 		if current != nil {
@@ -113,6 +137,9 @@ func (x *screen) uploadFiles(ctx context.Context, m wire.Upload, files []chosenF
 		}
 	}()
 	next := func() (string, io.Reader, error) {
+		if err := ctx.Err(); err != nil {
+			return "", nil, err
+		}
 		if current != nil {
 			current.Close()
 			current = nil
@@ -131,7 +158,7 @@ func (x *screen) uploadFiles(ctx context.Context, m wire.Upload, files []chosenF
 		if e != nil || !os.SameFile(info, selected.info) || info.Size() != selected.info.Size() || !info.ModTime().Equal(selected.info.ModTime()) {
 			return "", nil, store.ErrConflict
 		}
-		return selected.name, current, nil
+		return selected.name, uploadReader{Reader: current, ctx: ctx, sent: &sent, total: total, report: report}, nil
 	}
 	if x.remote != nil {
 		return x.remote.Upload(ctx, m, next)
