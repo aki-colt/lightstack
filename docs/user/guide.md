@@ -50,6 +50,8 @@ Click the picture or press Space or K to play or pause. Click the timeline or dr
 
 Double-click the picture or press F for full screen. Escape exits. Use Up and Down for video volume, M for mute, and the speed menu for 0.5× to 2× playback. Browser and system support varies.
 
+In full screen the picture keeps its original proportions. Controls float over it and hide after 2.5 seconds of playback. Move the mouse or tap the picture to see them again. On a touchscreen, hold the playing picture for about half a second to watch at 2×. Lift your finger to return to your chosen speed.
+
 The Linux desktop requires GTK 4.14 or later for native windows and GStreamer for video playback. Check `gst-inspect-1.0 avdec_h264` and `gst-inspect-1.0 avdec_aac` with the optional tools package. For Debian/Ubuntu, check that `gstreamer1.0-libav` is installed alongside the base and good plugins. Restart after changing plugins. Portable packages rely on the same host runtime. When the backend reports only a generic failure or drops an unsupported audio track, an exact missing codec may be unavailable.
 
 ## Reading and bookmarks
@@ -73,7 +75,8 @@ Choose **Add bookmark** in the reader or player. The editor captures the current
 
 For write access see [upload destinations](../operations/server.md).
 
-- Choose one work, or select 2–512 JPEG, PNG, still GIF or still WebP files for one CBZ in the order returned by the picker. Select the destination, confirm the title, add comma-separated collection names and expand **More details** for author, year, alias, tags and description. Choose **Upload and import**. All library users can see the work and metadata. Collections are visible to the account and its family.
+- Choose **Batch upload** to pick a folder on your device, then choose where to store it. Expand **Details and collections** to select multiple collections in the tree. Watch the byte counter and progress bar, or cancel the transfer. Works already imported stay in the library.
+- Choose one work, or select 2–512 JPEG, PNG, still GIF or still WebP files for one CBZ in the order returned by the picker. Select the destination, confirm the title, expand **Details and collections** for author, year, alias, tags and description. Choose **Upload and import**. All library users can see the work and metadata. Collections are visible to the account and its family.
 - Upload up to 4 GiB for a self-contained MP4, M4V, MOV, MKV or WebM movie, 8 MiB for UTF-8 TXT or one still image, 64 MiB for text EPUB and 128 MiB for CBZ or a set of images including archive overhead. The image limits above also apply. Only one import can run at a time, with a 30-minute request limit.
 - Use a finished video file with a local video track. MKV and WebM need a finite segment and a declared duration. Fragmented movies, encrypted tracks and references to external media are unsupported. LightStack checks the file structure and plays the original without transcoding. Playback depends on your device's codecs.
 

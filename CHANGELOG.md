@@ -1,5 +1,12 @@
 # Change notes
 
+## 0.0.4
+
+- Watch video edge to edge in full screen. Controls float over the picture, hide after 2.5 seconds of idle playback and return on mouse movement or a tap.
+- Hold a playing video on a touchscreen for temporary 2× speed. Release to return to the selected speed.
+- Select local media or a batch folder before choosing its destination. Follow upload progress in bytes, cancel a transfer and choose collections from a nested list.
+- On Windows Web, skip a known crash-prone AAC 7.1 configuration and explain when playback is video-only. The original file stays intact.
+
 ## 0.0.3
 
 - Find language, appearance, density and collection order in labeled dropdowns. Settings now groups related choices, uses switches for on/off options and adapts to narrow windows.
