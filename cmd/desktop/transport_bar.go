@@ -9,22 +9,28 @@ import (
 )
 
 type transportBar struct {
-	ratio     *ui.Signal[float64]
-	duration  *ui.Signal[int64]
-	playing   *ui.Signal[bool]
-	scrubbing bool
-	toggle    func()
-	jump      func(int64) bool
-	movie     *ui.VideoPlayer
-	videoOnly bool
-	extra     func()
-	focus     ui.Element
-	wide      *ui.Signal[bool]
-	height    *ui.Signal[float32]
+	ratio                *ui.Signal[float64]
+	duration             *ui.Signal[int64]
+	playing              *ui.Signal[bool]
+	scrubbing, adjusting bool
+	toggle               func()
+	jump                 func(int64) bool
+	movie                *ui.VideoPlayer
+	videoOnly            bool
+	extra                func()
+	focus                ui.Element
+	wide                 *ui.Signal[bool]
+	hidden, boosting     *ui.Signal[bool]
+	wake, releaseHold    func()
 }
 
 func newTransportBar(toggle func(), jump func(int64) bool) *transportBar {
-	return &transportBar{height: ui.NewSignal(float32(90)), ratio: ui.NewSignal(0.0), duration: ui.NewSignal(int64(0)), playing: ui.NewSignal(false), toggle: toggle, jump: jump}
+	return &transportBar{
+		wide: ui.NewSignal(false), hidden: ui.NewSignal(false), boosting: ui.NewSignal(false),
+		wake: func() {}, releaseHold: func() {},
+		ratio: ui.NewSignal(0.0), duration: ui.NewSignal(int64(0)), playing: ui.NewSignal(false),
+		toggle: toggle, jump: jump,
+	}
 }
 
 func timelineMS(f float64, d int64) int64 {
@@ -43,6 +49,7 @@ func (b *transportBar) sync(at, d int64, playing bool) {
 }
 
 func (b *transportBar) seek(at int64) {
+	b.wake()
 	d := b.duration.Peek()
 	if d <= 0 {
 		return
@@ -62,6 +69,7 @@ func (b *transportBar) finish(cancel bool) {
 		return
 	}
 	b.scrubbing = false
+	b.wake()
 	if !cancel {
 		b.seek(timelineMS(b.ratio.Peek(), b.duration.Peek()))
 	}
@@ -89,13 +97,21 @@ func (b *transportBar) keyboard() {
 
 func (b *transportBar) render() {
 	b.keyboard()
-	b.focus = styled(ui.Column().Focusable().AutoFocus().Label(tr("player.playbackControls")).Style(full, s.Padding(12), s.Gap(5), s.Background(barColor)), "player", "player.bar")
-	size := b.focus.Size()
-	ui.Effect(func() {
-		if h := size.Get().Height; h > 0 {
-			b.height.Set(h)
+	b.focus = styled(ui.Column().Focusable().AutoFocus().Label(tr("player.playbackControls")).Style(full, s.Padding(12), s.Gap(5), s.Background(func() s.Color {
+		if b.movie != nil && b.wide.Get() {
+			return s.RGBA(10, 15, 19, .82)
 		}
-	})
+		return barColor
+	})), "player", "player.bar")
+	if b.movie != nil {
+		b.focus.Style(s.Position(func() s.PositionMode {
+			if b.wide.Get() {
+				return s.Absolute
+			}
+			return s.Relative
+		}), s.Bottom(0), s.Invisible(b.hidden))
+		b.trackActivity()
+	}
 	b.focus.Children(func() {
 		slider := styled(ui.Slider(b.ratio, 0, 1), "slider", "player.seek").Label(tr("player.playbackProgress")).Style(full)
 		slider.OnKey(func(k ui.KeyEvent) bool {
@@ -135,6 +151,7 @@ func (b *transportBar) render() {
 				hover.Set(-1)
 			}
 		}).OnPointerMove(func(x, y float32) {
+			b.wake()
 			if !b.scrubbing {
 				hover.Set(x)
 			}

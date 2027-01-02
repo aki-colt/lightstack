@@ -422,11 +422,11 @@ func (x *screen) playbackControls(q *progress, p playback, stop func()) {
 			height := func() float32 {
 				v := size.Get()
 				if x.cinema.Get() {
-					return max(96, v.Height-bar.height.Get())
+					return v.Height
 				}
 				return max(162, min(560, (v.Width-44)*9/16, v.Height-290))
 			}
-			picture := ui.Box().Style(full, s.Height(height), s.Overflow(s.Clip), s.Background(s.RGB(11, 17, 21)))
+			picture := ui.Box().Style(full, s.Height(height), s.Overflow(s.Clip), s.Background(s.RGB(0, 0, 0)))
 			frame := picture.Size()
 			bar.picture(picture)
 			picture.Children(func() {
@@ -450,6 +450,7 @@ func (x *screen) playbackControls(q *progress, p playback, stop func()) {
 						subs.overlay(pos, movie, v.Width, v.Height, x.entry.Captions)
 					}
 				})
+				bar.speedIndicator()
 			})
 		}
 		bar.extra = func() {
@@ -478,6 +479,12 @@ func (x *screen) playbackControls(q *progress, p playback, stop func()) {
 			return
 		}
 		if err := p.Err(); err != nil {
+			if bar.movie != nil {
+				bar.releaseHold()
+				if bar.wide.Peek() {
+					bar.fullscreen()
+				}
+			}
 			if q.failed == nil {
 				q.pending = wire.Command{}
 				q.failed = errors.New(decoderMessage(runtime.GOOS, err, tr("player.canTPlayCheckPermissionsNetwork")))

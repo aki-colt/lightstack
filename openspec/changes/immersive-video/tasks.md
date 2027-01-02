@@ -1,0 +1,3 @@
+- [x] 1. Exercise the overlay and touch lifecycle in the MyGo tester.
+- [x] 2. Render the full frame with idle controls and momentary touch speed.
+- [x] 3. Verify browser fullscreen, real media rates, cancellation, release builds and regressions.

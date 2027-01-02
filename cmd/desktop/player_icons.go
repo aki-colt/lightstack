@@ -3,7 +3,6 @@ package main
 import (
 	"github.com/aki-colt/lightstack/cmd/desktop/internal/skin"
 	"github.com/aki-colt/lightstack/internal/addons"
-	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -31,29 +30,6 @@ func playerGlyph(d string) *ui.SVG {
 func (b *transportBar) icon(label, keys string, mark *ui.SVG, action func()) {
 	styled(ui.Box().Focusable().Label(label).Tooltip(label+"  "+keys).Style(s.Padding(9), s.Radius(3), s.Hover(s.Background(wash))), "transport", "").OnClick(func() { b.focus.Focus(); action() }).Children(func() {
 		skin.Icon("transport", transportSlots[mark], 20, func() { ui.Icon(mark).Style(s.Width(20), s.Height(20), s.TextColor(playerInk())) })
-	})
-}
-
-// Defer only picture clicks so a double click never toggles twice or saves
-// an intermediate pause. Keyboard and toolbar actions remain immediate.
-func (b *transportBar) picture(el ui.Element) {
-	ctx := ui.Current()
-	var pending func()
-	cancel := func() {
-		if pending != nil {
-			pending()
-			pending = nil
-		}
-	}
-	ui.OnCleanup(cancel)
-	el.OnClick(func() {
-		b.focus.Focus()
-		if pending != nil {
-			cancel()
-			b.fullscreen()
-			return
-		}
-		pending = ctx.After(240*time.Millisecond, func() { pending = nil; b.toggle() })
 	})
 }
 
